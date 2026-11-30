@@ -1,3 +1,6 @@
+import { validateCollectedExamples } from "./command-example-validation.js"
+import { commandFramework, frameworkText } from "./command-framework.js"
+import { collectionFingerprint } from "./command-sources/document.js"
 import { cleanCommandRetrievalText } from "./command-retrieval-text.js"
 import crypto from "node:crypto"
 import { configStore } from "../config/store.js"
@@ -32,9 +35,12 @@ function normalize(input: unknown): Bundle {
     seen.add(row.id)
     if (typeof row.retrievalText !== "string" || !row.retrievalText.trim() || row.retrievalText.length > 60000) throw new Error(`检索正文不能为空且最多 60000 字符：${row.id}`)
     const metadata = cloneJsonValue(record(row.metadata))
+    const framework=commandFramework(bundle.sourceId)
+    if (framework && metadata.framework !== undefined && metadata.framework !== framework) throw new Error("框架与采集来源不一致："+row.id)
+    if (metadata.collectionFingerprint !== undefined && metadata.collectionFingerprint !== collectionFingerprint(bundle.sourceId,{id:row.id,metadata})) throw new Error("采集元数据已改变："+row.id)
     if (!cleanCommandRetrievalText(row.retrievalText, metadata)) throw new Error(`清理后的检索正文不能为空：${row.id}`)
     if (JSON.stringify(metadata).length > 100000) throw new Error(`元数据过大：${row.id}`)
-    return { id: row.id, title: String(row.title || metadata.suggestedCommand || metadata.fnc || row.id).slice(0, 500), retrievalText: cleanCommandRetrievalText(row.retrievalText, metadata), metadata }
+    return { id: row.id, title: String(row.title || metadata.suggestedCommand || metadata.fnc || row.id).slice(0, 500), retrievalText: frameworkText(cleanCommandRetrievalText(row.retrievalText, metadata),metadata.framework), metadata }
   })
   const deletedIds = bundle.deletedIds === undefined ? [] : bundle.deletedIds
   if (!Array.isArray(deletedIds) || deletedIds.length > 10000 || deletedIds.some(id => typeof id !== "string" || !id || id.length > 900 || seen.has(id))) throw new Error("deletedIds 必须是有效 ID 数组，且不能同时出现在 documents 中")
@@ -44,7 +50,7 @@ function normalize(input: unknown): Bundle {
 }
 function metadataFor(document: ImportDocument, sourceId: string): Row {
   const raw = document.metadata
-  const command = { ...raw, id: document.id, retrievalText: document.retrievalText, suggestedCommand: typeof raw.suggestedCommand === "string" ? raw.suggestedCommand : raw.example || document.title, origin: record(raw.origin), description: raw.description || document.title, imported: true }
+  const command = { ...raw, id: document.id, retrievalText: document.retrievalText, suggestedCommand: typeof raw.suggestedCommand === "string" ? raw.suggestedCommand : raw.example || document.title, origin: record(raw.origin), description: typeof raw.description === "string" ? raw.description : document.title, imported: true }
   return { commandId: document.id, importSourceId: sourceId, origin: command.origin, command, chunkOptions: { targetChars: 6000, overlapChars: 0, minChars: 1 } }
 }
 function documentFrom(row: Row): ImportDocument {
@@ -58,6 +64,7 @@ export function commandChunks(text: string): Array<{ content: string; contentHas
 async function currentRows(): Promise<Row[]> { return sqliteClient.all<Row>("SELECT * FROM knowledge_documents WHERE knowledge_base_id=? AND source_type='command'", [COMMAND_BASE]) }
 async function plan(input: unknown, options: ImportOptions): Promise<{ bundle: Bundle; rows: Row[]; changes: Row[]; summary: Row; revision: string }> {
   const bundle = normalize(input)
+  await validateCollectedExamples(bundle.documents)
   if (options.policy !== undefined && !["overwrite", "skip"].includes(options.policy)) throw new Error("未知覆盖策略")
   if (options.deleteMissing) throw new Error("导入不执行同步删除，请在列表中手动删除")
   if (bundle.deletedIds.length && options.operation !== "delete") throw new Error("导入不能删除条目，请使用列表删除操作")

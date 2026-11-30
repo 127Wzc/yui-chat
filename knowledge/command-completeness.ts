@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { setImmediate } from "node:timers/promises"
 import { cloneJsonValue } from "../core/shared/json-values.js"
-import { inspectCommandRegexp } from "./command-regexp-examples.js"
+import { inspectFrameworkExamples, prepareExternalExamples, commandSampleValues } from "./command-example-validation.js"
 
 type Row = Record<string, unknown>
 type Dimension = "A" | "B" | "C" | "D" | "E" | "regexp"
@@ -36,7 +36,7 @@ export const COMMAND_COMPLETENESS_ISSUE_LABELS: Record<string, string> = {
 
 const VERSION = "command-completeness-v3"
 const limits: Record<Dimension, number> = { A: 20, B: 20, C: 15, D: 25, E: 20, regexp: 5 }
-const labels = ["插件名称", "插件标识", "指令", "用途", "参数", "示例", "priority", "regexp", "regexpFlags", "权限", "别名", "前置条件", "可信状态"]
+const labels = ["框架", "插件名称", "插件标识", "指令", "用途", "参数", "示例", "priority", "regexp", "regexpFlags", "权限", "别名", "前置条件", "可信状态"]
 const pending = /待核实|待补充|待完善|无法确认|尚未确认/u
 const placeholder = /<[^>\n]+>|[｛{](?:内容|数字|角色名|歌曲名|参数|QQ号|UID)[｝}]|\\[dws]|\(\?:|\$\^/iu
 const fragment = /\$\^|\\[dws]|\(\?[!:<=]|(?:^|\n)\^|\$(?:$|\n)/u
@@ -46,7 +46,7 @@ let draining: Promise<void> | undefined
 const string = (value: unknown): string => typeof value === "string" ? value : String(value ?? "")
 const record = (value: unknown): Row => value && typeof value === "object" && !Array.isArray(value) ? value as Row : {}
 const useful = (value: string): boolean => Boolean(value.trim()) && !/^(?:无|暂无|未知|不详|不适用|[-—?？]+)[。.!！]?$/u.test(value.trim())
-const metadataFields = ["pluginName", "pluginKey", "priority", "regexp", "regexpFlags", "event", "fnc", "suggestedCommand", "examples"]
+const metadataFields = ["framework", "triggerType", "triggerText", "prefixes", "effectiveCommand", "wakePrefixes", "pluginName", "pluginKey", "priority", "regexp", "regexpFlags", "event", "fnc", "suggestedCommand", "examples"]
 
 function inputs(command: Row): { metadata: Row; title: string; body: string; key: string } {
   // Prefer persisted facts over derived heads/examples added by recommendation helpers.
@@ -78,14 +78,15 @@ export function evaluateCommandCompleteness(command: Row, executeRegex = true): 
   const section = (name: string): string => (fields.get(name) || []).join("\n").trim()
   const instruction = section("指令"), purpose = section("用途"), parameters = section("参数")
   const examples = fields.get("示例") || []
-  const source = string(m.regexp), flags = string(m.regexpFlags), event = string(m.event), fnc = string(m.fnc)
+  const source = string(m.regexp), event = string(m.event), fnc = string(m.fnc)
   const nonText = /^(?:notice|request|meta_event)(?:\.|$)/u.test(event)
   const eventExamples = nonText && examples.length === 1 && /^无[（(][^\n]*事件触发[）)]$/u.test(examples[0])
   const pendingExamples = examples.length === 1 && pending.test(examples[0])
   const suggestion = string(m.suggestedCommand)
   const originalExamples = Array.isArray(m.examples) ? m.examples.map(string) : []
   const sampleValues = [...new Set([...(!pendingExamples && !eventExamples ? examples : []), ...(suggestion ? [suggestion] : []), ...originalExamples])]
-  const check = inspectCommandRegexp(source, flags, nonText || pendingExamples ? [] : sampleValues, executeRegex)
+  const external = m.framework === "gscore" || m.framework === "astrbot"
+  const check = inspectFrameworkExamples(m, nonText || pendingExamples ? [] : sampleValues, executeRegex)
   const deductions: CommandDeduction[] = [], capReasons: string[] = []
   const dimensions = Object.fromEntries(Object.entries(limits).map(([name, maximum]) => [name, { maximum, deducted: 0 }])) as CommandCompleteness["dimensions"]
   let scoreCap = 100
@@ -105,10 +106,10 @@ export function evaluateCommandCompleteness(command: Row, executeRegex = true): 
     cap(60, "原始正则无法编译，最高 60 分")
   } else if (/^[a-zA-Z0-9_-]+-plugin-[a-zA-Z0-9_-]+-\d+$/u.test(source)) {
     add("source-internal", "A", 5, "regexp", "规则形似内部动态占位符，尚不能证明是独立用户指令", "核对源插件的触发入口，确认后整理或手动排除")
-  } else if (/^message(?:\.|$)/u.test(event) && ["", "(?:)", ".*", ".+", "^.*$", "^.+$", "^(.*)$", "^(.+)$", "^[\\s\\S]*$", "^[\\s\\S]+$", "^(?!#).*$"].includes(source)) {
+  } else if (!external && /^message(?:\.|$)/u.test(event) && ["", "(?:)", ".*", ".+", "^.*$", "^.+$", "^(.*)$", "^(.+)$", "^[\\s\\S]*$", "^[\\s\\S]+$", "^(?!#).*$"].includes(source)) {
     add("source-listener", "A", 10, "regexp", "普通消息使用宽泛监听规则，缺少独立触发条件", "核实入口及交互上下文，不能把任意匹配消息当成固定指令")
   }
-  if (!event) add("source-event", "A", 5, "event", "未提供事件信息，无法确认触发类型", "重新采集外层事件声明")
+  if (!event && !external) add("source-event", "A", 5, "event", "未提供事件信息，无法确认触发类型", "重新采集外层事件声明")
 
   for (const [label, name] of [["插件名称", "pluginName"], ["插件标识", "pluginKey"], ["priority", "priority"], ["regexp", "regexp"], ["regexpFlags", "regexpFlags"]]) {
     if (["priority", "regexp", "regexpFlags"].includes(name) && !fields.has(label)) continue
@@ -205,6 +206,7 @@ async function drainDeferred(): Promise<void> {
 
 /** Warm once per revision, yielding between small batches; adversarial catalogues have a total regex budget. */
 export async function prepareCommandCompleteness(commands: readonly Row[], budgetMs = 1000): Promise<void> {
+  await prepareExternalExamples(commands.map(command=>{const {metadata,body}=inputs(command);return {metadata,examples:commandSampleValues(metadata,body)}}))
   const deadline = performance.now() + Math.max(0, Math.min(2000, budgetMs))
   let slice = performance.now()
   for (const command of commands) {

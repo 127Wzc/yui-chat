@@ -1,3 +1,4 @@
+import { commandFramework } from "./command-framework.js"
 import { cleanCommandRetrievalText } from "./command-retrieval-text.js"
 import { lexicalTerms } from "./lexical-text.js"
 import { commandAvailability, commandEnabledSql, readCommandAvailability } from "./command-availability.js"
@@ -20,7 +21,7 @@ export interface KnowledgeResult {
   fieldDescription?: string; retrievalMethod?: string; lexicalRelevance?: number; vectorSimilarity?: number; distance?: number; distanceMetric?: string; rerankScore?: number; exactCommandMatch?: boolean
 }
 export interface KnowledgeSearchOptions {
-  knowledgeBaseIds?: unknown[]; candidateLimit?: unknown; vectorOnly?: boolean; useVector?: boolean; vectorCandidateLimit?: unknown; vectorWeight?: unknown; limit?: unknown; rerank?: boolean; prioritizeCommands?: boolean; signal?: AbortSignal; sendableCommandsOnly?: boolean; includeTrace?: boolean
+  knowledgeBaseIds?: unknown[]; candidateLimit?: unknown; vectorOnly?: boolean; useVector?: boolean; vectorCandidateLimit?: unknown; vectorWeight?: unknown; limit?: unknown; rerank?: boolean; prioritizeCommands?: boolean; signal?: AbortSignal; sendableCommandsOnly?: boolean; framework?: unknown; includeTrace?: boolean
 }
 export type KnowledgeProcessingResult = "returned" | "return_limit" | "recall_limit" | "below_threshold" | "candidate_limit" | "input_budget" | "command_conflict" | "unavailable"
 export interface KnowledgeRetrievalCandidate extends KnowledgeResult {
@@ -72,9 +73,12 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
   const explicit = options.knowledgeBaseIds?.map(text).filter(Boolean) || []
   const allowed = explicit.length ? await assertKnowledgeAccess(e, explicit) : await authorizedKnowledgeBaseIds(e)
   if (!allowed.length) return empty()
-  const commandFilter = options.sendableCommandsOnly
+  const framework=commandFramework(options.framework)
+  const sendableFilter = options.sendableCommandsOnly
     ? `${baseCommandFilter} AND (b.id<>'builtin-commands' OR (COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'notice*' AND COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'request*' AND COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'meta_event*' AND COALESCE(json_extract(d.metadata_json,'$.command.suggestedCommand'),'') <> ''))`
     : baseCommandFilter
+  // Framework is from a fixed enum, not arbitrary SQL input; filter before candidate limiting.
+  const commandFilter=framework ? `${sendableFilter} AND (b.id<>'builtin-commands' OR json_extract(d.metadata_json,'$.importSourceId')='${framework}')` : sendableFilter
   const candidateLimit = Math.max(1, Math.min(1000, number(options.candidateLimit ?? strategy.ftsCandidateLimit, 30)))
   const vectorLimit = Math.max(0, Math.min(250, number(options.vectorCandidateLimit ?? strategy.vectorCandidateLimit, 30)))
   const resultLimit = Math.max(1, Math.min(30, number(options.limit ?? strategy.resultLimit, defaults.knowledge.retrieval.resultLimit)))
@@ -130,7 +134,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
       const space = await vectorIndex.getSpace(base.active_vector_space_id)
       const fingerprint = embeddingIdentity(modelName)
       if (!vectorSpaceMatches(space, { modelName, dimensions, distanceMetric }) || !space?.scopeKey.endsWith(`:fp-${fingerprint}`)) { state.state = "index_incompatible"; return [] }
-      const hasDisabled = baseId === "builtin-commands" && (options.sendableCommandsOnly || await sqliteClient.get("SELECT 1 AS present FROM knowledge_command_disabled LIMIT 1"))
+      const hasDisabled = baseId === "builtin-commands" && (framework || options.sendableCommandsOnly || await sqliteClient.get("SELECT 1 AS present FROM knowledge_command_disabled LIMIT 1"))
       const enabledChunks = hasDisabled ? await sqliteClient.all(`SELECT c.id FROM ${joins} WHERE b.id=? AND ${commandFilter}`, [baseId]) : null
       if (enabledChunks && !enabledChunks.length) { diagnostics.vectorAvailable = true; state.state = "ready"; return [] }
       const key = `${fingerprint}:${dimensions}:${distanceMetric}:${queryText}`

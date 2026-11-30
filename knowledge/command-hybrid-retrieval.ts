@@ -62,7 +62,7 @@ export async function recommendCommandHybrid(observer: CommandObserverLike, quer
   const searchEvent = opts.event ? event : { isMaster: true, isGroup: false, user_id: "command-retrieval" }
   // 向量任务先启动；等待 embedding 的同时执行全文与本地精确匹配。
   const vectorPromise = mode !== "lexical" && modelName && dimensions && commands.size
-    ? searchKnowledgeDetailed(searchEvent, query, { knowledgeBaseIds: [BUILTIN_COMMANDS_ID], useVector: true, vectorOnly: true, rerank: false, prioritizeCommands: false, signal: opts.signal, sendableCommandsOnly: true,
+    ? searchKnowledgeDetailed(searchEvent, query, { knowledgeBaseIds: [BUILTIN_COMMANDS_ID], useVector: true, vectorOnly: true, rerank: false, prioritizeCommands: false, signal: opts.signal, sendableCommandsOnly: true, framework: opts.framework,
       vectorCandidateLimit: numberValue(strategy.vectorCandidateLimit || record(knowledge.retrieval).vectorCandidateLimit, 30), limit: 30 })
     : Promise.resolve(null)
   const lexicalPromise = (async () => {
@@ -71,7 +71,7 @@ export async function recommendCommandHybrid(observer: CommandObserverLike, quer
     let indexed: UnknownRecord[] = []
     let fallback = ""
     try {
-      const searched = await searchKnowledgeDetailed(searchEvent, query, { knowledgeBaseIds: [BUILTIN_COMMANDS_ID], useVector: false, rerank: false, prioritizeCommands: false, candidateLimit, limit: 30, sendableCommandsOnly: true, signal: opts.signal })
+      const searched = await searchKnowledgeDetailed(searchEvent, query, { knowledgeBaseIds: [BUILTIN_COMMANDS_ID], useVector: false, rerank: false, prioritizeCommands: false, candidateLimit, limit: 30, sendableCommandsOnly: true, framework: opts.framework, signal: opts.signal })
       indexed = searched.results.flatMap(item => {
         const command = commands.get(text(item.commandId || item.metadata.commandId))
         return command ? [{ ...buildCommandRecommendationResult(command, query, { score: item.lexicalRelevance || 0, reason: "全文匹配指令说明与示例" }), lexicalRelevance: item.lexicalRelevance }] : []

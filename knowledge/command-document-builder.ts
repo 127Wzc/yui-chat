@@ -103,7 +103,8 @@ function stripUrls(value: unknown = ""): string {
 
 function commandConflictKey(command: UnknownRecord): string {
   // 完整示例优先，不能用 safeText 折叠内部空白后误合并两个发送文本。
-  return typeof command.suggestedCommand === "string" ? command.suggestedCommand.trim() : preferredCommandText(command)
+  const value = typeof command.suggestedCommand === "string" ? command.suggestedCommand.trim() : preferredCommandText(command)
+  return value && command.framework && command.framework !== "yunzai" ? String(command.framework)+"::"+value : value
 }
 
 /** 保持不同指令的相关性位置，仅对相同推荐指令的实现应用调度优先级。 */

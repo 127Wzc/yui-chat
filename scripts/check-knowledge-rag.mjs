@@ -642,7 +642,7 @@ try {
     if(file==="knowledge-command-workbench"){
       let prompt=""
       for(const currentView of ["library","import","guide"]){
-        const app=vue.createSSRApp({...component,setup(props,context){const state=component.setup(props,context);state.loading.value=false;state.view.value=currentView;prompt=state.preparationPrompt;return state}})
+        const app=vue.createSSRApp({...component,setup(props,context){const state=component.setup(props,context);state.loading.value=false;state.view.value=currentView;prompt=state.preparationPrompt.value;return state}})
         for(const name of ["Field","PagedList","Icon"])app.component(name,{template:"<span />"})
         const html=await renderToString(app)
         assert(html.includes("使用指南"));assert(html.includes("立即采集"))
@@ -793,5 +793,57 @@ try {
   assert.equal((await commandImports.history("legacy-clean")).length,1,"repeated rebuild is content-idempotent")
   assert.equal(embeddingCalls,beforeCleanupCalls,"preparing an FTS-only rebuild must not call embedding")
   const {chunkText}=await import("../output/runtime/knowledge/chunking.js");assert.equal(chunkText("a".repeat(200),{targetChars:80,overlapChars:0,minChars:1}).length,3)
+  // Three frameworks share one catalogue; source filters apply before recall limits.
+  const {externalDocument,collectionFingerprint}=await import("../output/runtime/knowledge/command-sources/document.js")
+  const {inspectFrameworkExamples,prepareExternalExamples}=await import("../output/runtime/knowledge/command-example-validation.js")
+  const {listCommandSources}=await import("../output/runtime/knowledge/command-sources/registry.js")
+  assert.deepEqual(listCommandSources().map(x=>x.id),["yunzai","astrbot","gscore"])
+  const common={pluginKey:"multi-fixture",pluginName:"测试插件",description:"跨框架专项日历查询",event:"message",fnc:"calendar",origin:{type:"fixture"}}
+  const fixtures=[
+    ["yunzai",{regexp:"^#专项日历$",regexpFlags:"",suggestedCommand:"#专项日历",examples:["#专项日历"]}],
+    ["gscore",{triggerType:"on_regex",triggerText:"^(?P<day>今日|明日)专项日历$",prefixes:["ww"],suggestedCommand:"ww今日专项日历",examples:["ww今日专项日历"]}],
+    ["astrbot",{effectiveCommand:"专项日历",wakePrefixes:["/"],suggestedCommand:"/专项日历",examples:["/专项日历"]}]
+  ].map(([sourceId,metadata])=>{
+    const doc=externalDocument(sourceId,["multi-calendar"],{...common,...metadata,framework:sourceId})
+    doc.metadata.collectionFingerprint=collectionFingerprint(sourceId,doc)
+    return [sourceId,doc]
+  })
+  for(const [sourceId,doc] of fixtures){
+    const input=bundle([doc],sourceId)
+    assert.equal((await commandImports.preview(input)).summary.inserted,1)
+    const edited=structuredClone(doc);edited.metadata.pluginKey="wrong"
+    await assert.rejects(commandImports.preview(bundle([edited],sourceId)),/采集元数据已改变/)
+    if(sourceId!=="yunzai"){
+      const wrong=structuredClone(doc);wrong.metadata.suggestedCommand="错误前缀";wrong.metadata.examples=["错误前缀"]
+      await assert.rejects(commandImports.preview(bundle([wrong],sourceId)),/示例不匹配/)
+    }
+    await apply(input)
+    const exported=(await commandImports.export(sourceId)).documents.find(row=>row.id===doc.id)
+    assert.equal((await commandImports.preview(bundle([exported],sourceId))).summary.unchanged,1)
+  }
+  const gs=fixtures[1][1].metadata
+  const samples=["ww明日专项日历","明日专项日历","ww不存在"]
+  await prepareExternalExamples([{metadata:gs,examples:samples}])
+  assert.deepEqual(inspectFrameworkExamples(gs,samples).matches,[true,false,false])
+  await commandObserver.load()
+  for(const [framework,doc] of fixtures){
+    const result=await searchDocuments({isMaster:true},"跨框架专项日历",{knowledgeBaseIds:[base],framework,useVector:false,rerank:false})
+    assert(result.results.some(row=>row.commandId===doc.id))
+    assert(result.results.every(row=>row.metadata.importSourceId===framework))
+    const recommended=await commandObserver.recommendCommandsHybrid("跨框架专项日历",{framework,limit:10})
+    assert(recommended.results.some(row=>row.id===doc.id))
+    assert(recommended.results.every(row=>row.framework===framework))
+  }
+  const all=await searchDocuments({isMaster:true},"跨框架专项日历",{knowledgeBaseIds:[base],useVector:false,rerank:false,limit:10})
+  assert(fixtures.every(([,doc])=>all.results.some(row=>row.commandId===doc.id)))
+  await knowledgeStore.updateBuiltinRetrieval({embeddingModel:"embedding",dimensions:2})
+  await jobs.runAvailable()
+  for(const [framework,doc] of fixtures){
+    const result=await searchDocuments({isMaster:true},"跨框架专项日历",{knowledgeBaseIds:[base],framework,vectorOnly:true,useVector:true,rerank:false,limit:30})
+    assert.equal(result.retrieval.vectorAvailable,true)
+    assert(result.results.some(row=>row.commandId===doc.id))
+    assert(result.results.every(row=>row.metadata.importSourceId===framework))
+  }
+  console.log("ok multi-framework: fingerprints, import/export, Python named groups, lexical and vector source filters")
   console.log("ok knowledge-rag: stable scanner IDs, import policies/atomic audit, 3-version retention, restore/delete, canonical retrieval, incremental vectors/no-op/failure/races, auth and UI")
 }finally{if(server)await new Promise(resolve=>server.close(resolve));jobs?.stop();await sqliteClient?.close().catch(()=>{});await fs.rm(root,{recursive:true,force:true})}

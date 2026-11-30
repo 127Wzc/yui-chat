@@ -23,5 +23,5 @@ export function resolveGSRule(config: Row | undefined, service: string, prefix: 
   const prefixes = prefix ? [...new Set([...(normal||[]).filter(Boolean),...(config.disable_force_prefix?[]:forced||[]),...(config.allow_empty_prefix?[""]:[])])] : [""]
   if (!prefixes.length) prefixes.push("")
   const examples = kind === "on_fullmatch" || kind === "on_command" ? prefixes.map(p=>p+value) : []
-  return {activation:"config-resolved",service,prefixes,examples,suggestedCommand:examples[0]||"",priority:sv.priority,permissionLevel:Math.min(Number(config.pm??6),Number(sv.pm??6)),pluginPermissionLevel:config.pm,servicePermissionLevel:sv.pm,area:sv.area,pluginArea:config.area}
+  return {activation:"config-resolved",service,prefixes,examples,suggestedCommand:examples[0]||"",priority:sv.priority,pluginPermissionLevel:config.pm,servicePermissionLevel:sv.pm,area:sv.area,pluginArea:config.area}
 }

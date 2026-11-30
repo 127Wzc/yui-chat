@@ -27,6 +27,7 @@ function property(node: ts.ObjectLiteralExpression, name: string): ts.Expression
 
 /** Hash stable registration identity; no persisted ID allocation or ordinal input. */
 function buildDocument(metadata: Row): Row {
+  metadata.framework = "yunzai"
   const identity = ["yunzai-command-v1", metadata.registrationKey, metadata.className, metadata.fnc, metadata.regexp, metadata.regexpFlags]
   const id = `cmd-${sha(JSON.stringify(identity))}`
   const derived = buildCommandDoc(metadata)
@@ -35,7 +36,7 @@ function buildDocument(metadata: Row): Row {
   return {
     id, title: String(metadata.suggestedCommand || metadata.description || metadata.pluginName || "待整理指令").slice(0, 500),
     retrievalText: [
-      `插件名称：${metadata.pluginName}`, `插件标识：${metadata.pluginKey}`,
+      "框架：TRSS / Yunzai", `插件名称：${metadata.pluginName}`, `插件标识：${metadata.pluginKey}`,
       `指令：${metadata.examples.length ? metadata.examples.join(" / ") : "待核实（未生成可验证的示例）"}`, `用途：${metadata.description || "待补充说明"}`,
       `参数：待核实`,
       ...(metadata.examples.length ? metadata.examples.map((example: string) => `示例：${example}`) : ["示例：待核实（请结合原始规则整理）"]),

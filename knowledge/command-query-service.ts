@@ -1,3 +1,4 @@
+import { commandFramework } from "./command-framework.js"
 import { isSendableCommand } from "./command-retrieval-text.js"
 import { evaluateCommandCompleteness, type CommandCompleteness } from "./command-completeness.js"
 import { commandHead } from "../core/message/command-prefixes.js"
@@ -149,6 +150,7 @@ function commandView(command: Command): Command {
   return {
     id: command.id,
     sourceId: command.sourceId,
+    framework: commandFramework(command.sourceId) || command.framework,
     pluginKey: command.pluginKey,
     pluginName: command.pluginName,
     description: command.description,
@@ -284,7 +286,7 @@ export function findCommandMatches(commands: readonly Command[] = [], query: unk
   const threshold = Math.max(0, Math.min(1, numberValue(opts.minRelevance, 0.55)))
   const commandName = (value: unknown): string => safeText(value).trim()
   const queryName = commandName(/^[#/*!]/u.test(safeText(query)) ? query : searchText)
-  const scored: Command[] = commands.filter(isSendableCommand).map<Command>(command => {
+  const scored: Command[] = commands.filter(command=>isSendableCommand(command) && (!opts.framework || (commandFramework(command.sourceId)||command.framework)===opts.framework)).map<Command>(command => {
     const guide = commandGuide(command)
     const indexed = typeof command.retrievalText === "string"
     const indexedText = indexed ? safeText(command.retrievalText).toLowerCase() : ""

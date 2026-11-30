@@ -18,7 +18,7 @@ export async function scanAstrBot(address: string, token: string): Promise<Comma
           registrationKey: row.module_path, fnc: row.handler_name, description: row.description || "",
           permission: row.permission === "everyone" ? "all" : row.permission,
           suggestedCommand: examples[0] || "", examples, activation: "runtime-enabled",
-          aliases: row.aliases || [], origin: { type: "astrbot-api", handler: row.handler_full_name }
+          effectiveCommand: row.effective_command, wakePrefixes: prefixes, aliases: row.aliases || [], event: "message", origin: { type: "astrbot-api", handler: row.handler_full_name }
         }))
       }
       if (Array.isArray(row.sub_commands)) visit(row.sub_commands)
