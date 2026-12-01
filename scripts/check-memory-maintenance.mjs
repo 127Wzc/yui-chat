@@ -37,7 +37,7 @@ try {
     upgrade.prepare("INSERT INTO group_memory_policies(group_id,created_at,updated_at) VALUES('inherited',1,2)").run()
     const savedPolicies=upgrade.prepare("SELECT * FROM group_memory_policies ORDER BY group_id").all()
     const migrated=runStateMigrations(upgrade)
-    assert.equal(migrated.at(-1).id,"017-knowledge-evaluation.sql")
+    assert.equal(migrated.at(-1).id,"018-knowledge-vector-integrity.sql")
     assert(migrated.filter(m=>m.id<"013").every(m=>m.applied_at===1))
     assert.equal(upgrade.prepare("SELECT text FROM memory_items WHERE id='legacy'").get().text,"原有事实")
     assert.equal(upgrade.prepare("SELECT source_event_id FROM memory_evidence").get().source_event_id,"original")

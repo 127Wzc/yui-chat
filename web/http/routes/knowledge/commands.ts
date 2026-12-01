@@ -23,8 +23,7 @@ export function registerCommandKnowledgeRoutes(app: RouteApp): void {
     res.json({ ok: true, pending: Number(counts?.pending || 0), failed: Number(counts?.failed || 0), exhausted: Number(counts?.exhausted || 0), configured: Boolean(base?.embedding_model_name), available: Boolean(sqliteClient.status.vector?.available), failures, retryLimit: 3 })
   }))
   app.post("/api/knowledge/commands/retry-vectors", auth, handleRoute(async (_req, res) => {
-    await sqliteClient.run("UPDATE knowledge_vector_tasks SET attempts=0,retry_at=0,error='',updated_at=MAX(updated_at+1,?) WHERE knowledge_base_id=? AND attempts>0", [Date.now(), "builtin-commands"])
-    knowledgeIndexJobs.scheduleAvailable(); res.json({ ok: true })
+    await knowledgeIndexJobs.retryPendingDocuments("builtin-commands"); res.json({ ok: true })
   }))
   app.patch("/api/knowledge/commands/availability", auth, handleRoute(async (req, res) => {
     const result = await commandImports.setAvailability(req.body || {})

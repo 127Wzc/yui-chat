@@ -1,0 +1,554 @@
+{
+  "schemaVersion": 1,
+  "sourceId": "astrbot",
+  "complete": false,
+  "documents": [
+    {
+      "id": "cmd-1a8829d3c3d162116f54b685ac35add998134ec1fb2a90622b775b08b3f1fbba",
+      "title": "AstrBot 更新管理界面",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "update_dashboard",
+        "description": "Update AstrBot WebUI",
+        "permission": "admin",
+        "suggestedCommand": "/dashboard_update",
+        "examples": [
+          "/dashboard_update"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_update_dashboard"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/dashboard_update\n用途：[仅管理员] 更新 AstrBot WebUI 管理界面。\n参数：无\n示例：/dashboard_update\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-e6e3afb59f31e598f53fd31219bef94c33a24e314ef432a8fd62965315a7983d",
+      "title": "AstrBot 指令帮助",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "help",
+        "description": "Show help message",
+        "permission": "all",
+        "suggestedCommand": "/help",
+        "examples": [
+          "/help"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_help"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/help\n用途：显示 AstrBot 帮助信息，查询机器人指令用法。\n参数：无\n示例：/help"
+    },
+    {
+      "id": "cmd-b010be3ff187214cde2125a7517114ad858809d61050ce5a242a37e58c8bd7c8",
+      "title": "AstrBot 会话显示名称",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "name",
+        "description": "Set display name for current UMO",
+        "permission": "admin",
+        "suggestedCommand": "",
+        "examples": [],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_name"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/name\n用途：[仅管理员] 设置 AstrBot 当前 UMO 对应会话的显示名称。\n参数：显示名称；是否必填及具体传参格式待核实。\n示例：待核实（无法确认可靠发送示例）\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7",
+      "title": "AstrBot 新建对话",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "new_conv",
+        "description": "Create a new conversation.",
+        "permission": "shared_group_admin",
+        "suggestedCommand": "/new",
+        "examples": [
+          "/new"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_new_conv"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/new\n用途：创建 AstrBot 新对话。\n参数：无\n示例：/new\n权限：AstrBot 声明为 shared_group_admin，具体授权条件待核实。"
+    },
+    {
+      "id": "cmd-0bb224ffe9342354ab27482521159c1f12a91fc6da84a8cb1f4252831e606e26",
+      "title": "AstrBot 模型供应商",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "provider",
+        "description": "View or switch LLM Provider",
+        "permission": "admin",
+        "suggestedCommand": "/provider",
+        "examples": [
+          "/provider"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_provider"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/provider\n用途：[仅管理员] 查看或切换 AstrBot 大语言模型供应商。\n参数：切换所需的供应商标识及传参格式待核实；此处仅保留已采集的基础触发文本。\n示例：/provider\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673",
+      "title": "AstrBot 清空对话上下文",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "reset",
+        "description": "Clear the context of the current conversation.",
+        "permission": "shared_group_admin",
+        "suggestedCommand": "/reset",
+        "examples": [
+          "/reset"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_reset"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/reset\n用途：清空 AstrBot 当前对话的上下文。\n参数：无\n示例：/reset\n权限：AstrBot 声明为 shared_group_admin，具体授权条件待核实。"
+    },
+    {
+      "id": "cmd-8cead1fdae8f1a105a0a48e3b93d3d05de8cc302c4e13f96ceacc85422db6f7b",
+      "title": "AstrBot 设置会话变量",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "set_variable",
+        "description": "Set session variable",
+        "permission": "all",
+        "suggestedCommand": "",
+        "examples": [],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_set_variable"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/set\n用途：设置 AstrBot 会话变量。\n参数：变量名和值的具体传参格式、必填条件待核实。\n示例：待核实（无法确认可靠发送示例）"
+    },
+    {
+      "id": "cmd-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3",
+      "title": "AstrBot 会话ID查询",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "sid",
+        "description": "Get session ID and other related information",
+        "permission": "all",
+        "suggestedCommand": "/sid",
+        "examples": [
+          "/sid"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_sid"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/sid\n用途：获取 AstrBot 会话ID，查询会话标识及其他相关信息。\n参数：无\n示例：/sid"
+    },
+    {
+      "id": "cmd-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb",
+      "title": "AstrBot 对话用量统计",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "stats",
+        "description": "Show token usage statistics for the current conversation",
+        "permission": "all",
+        "suggestedCommand": "/stats",
+        "examples": [
+          "/stats"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_stats"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/stats\n用途：查看 AstrBot 当前对话的 Token 使用统计。\n参数：无\n示例：/stats"
+    },
+    {
+      "id": "cmd-f7a1d8b18da1ec8b32d86793e5e83bf0e7cf463c924d2802dc54ece46e2fa4cd",
+      "title": "AstrBot 停止智能体",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "stop",
+        "description": "Stop agent execution",
+        "permission": "all",
+        "suggestedCommand": "/stop",
+        "examples": [
+          "/stop"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_stop"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/stop\n用途：停止 AstrBot 智能体执行。\n参数：无\n示例：/stop"
+    },
+    {
+      "id": "cmd-ba3f796c429e00d353cbbb1a16806af0c6867139d11eda7ff5d14d386440087e",
+      "title": "AstrBot 移除会话变量",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "builtin_commands",
+        "pluginName": "builtin_commands",
+        "registrationKey": "astrbot.builtin_stars.builtin_commands.main",
+        "fnc": "unset_variable",
+        "description": "Unset session variable",
+        "permission": "all",
+        "suggestedCommand": "",
+        "examples": [],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "astrbot.builtin_stars.builtin_commands.main_unset_variable"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：builtin_commands\n插件标识：builtin_commands\n指令：/unset\n用途：移除 AstrBot 会话变量。\n参数：变量名的具体传参格式、必填条件待核实。\n示例：待核实（无法确认可靠发送示例）"
+    },
+    {
+      "id": "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b",
+      "title": "群分析管理设置",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "pluginName": "群分析总结插件",
+        "registrationKey": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main",
+        "fnc": "analysis_settings",
+        "description": "管理分析设置（跨平台支持）\n        用法: /分析设置 [enable|disable|status|reload|test]\n        - enable: 启用当前群的分析功能\n        - disable: 禁用当前群的分析功能\n        - status: 查看当前状态\n        - reload: 重新加载配置并重启定时任务\n        - test: 测试自动分析功能\n        - filter_bot: 切换是否在分析中包含机器人自己的消息\n        - incremental_debug: 切换增量分析立即报告模式（调试用）",
+        "permission": "admin",
+        "suggestedCommand": "/分析设置 enable",
+        "examples": [
+          "/分析设置 enable",
+          "/分析设置 disable",
+          "/分析设置 status",
+          "/分析设置 reload",
+          "/分析设置 test",
+          "/分析设置 filter_bot",
+          "/分析设置 incremental_debug"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [
+          "analysis_settings"
+        ],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main_analysis_settings"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：群分析总结插件\n插件标识：astrbot_plugin_qq_group_daily_analysis\n指令：/分析设置 [操作]\n用途：[仅管理员] 管理 AstrBot 群分析设置，支持跨平台；enable 启用当前群分析，disable 禁用，status 查看状态，reload 重载配置并重启定时任务，test 测试自动分析，filter_bot 切换是否包含机器人自己的消息，incremental_debug 切换增量分析立即报告调试模式。\n参数：操作选填；可用值：enable、disable、status、reload、test、filter_bot、incremental_debug；省略时的行为待核实。\n示例：/分析设置 enable\n示例：/分析设置 disable\n示例：/分析设置 status\n示例：/分析设置 reload\n示例：/分析设置 test\n示例：/分析设置 filter_bot\n示例：/分析设置 incremental_debug\n别名：analysis_settings\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-c21f472f6cd8a99f822accf5add0a3c3209d96171539224edaa027720697a0ff",
+      "title": "人物画像切换人格",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_portrayal",
+        "pluginName": "人物画像",
+        "registrationKey": "data.plugins.astrbot_plugin_portrayal.main",
+        "fnc": "switch_persona",
+        "description": "切换人格 @群友",
+        "permission": "admin",
+        "suggestedCommand": "",
+        "examples": [],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_portrayal.main_switch_persona"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：人物画像\n插件标识：astrbot_plugin_portrayal\n指令：/切换人格 <真实提及群友>\n用途：[仅管理员] AstrBot 人物画像插件提供按目标群友切换人格的入口；具体人格来源与切换作用范围待核实。\n参数：目标群友，以平台真实提及指定；附件没有可直接发送的真实提及样本，不以普通文本 @昵称代替。\n示例：待核实（无法确认可靠发送示例）\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-75148f0802f507027498dc08a2b4479535222d4184c8726cae63eefc622e4a77",
+      "title": "群分析增量状态",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "pluginName": "群分析总结插件",
+        "registrationKey": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main",
+        "fnc": "incremental_status",
+        "description": "查看当前增量分析状态（滑动窗口）",
+        "permission": "admin",
+        "suggestedCommand": "/增量状态",
+        "examples": [
+          "/增量状态"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [
+          "incremental_status"
+        ],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main_incremental_status"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：群分析总结插件\n插件标识：astrbot_plugin_qq_group_daily_analysis\n指令：/增量状态\n用途：[仅管理员] 查看 AstrBot 群分析当前的增量分析状态，采用滑动窗口。\n参数：无\n示例：/增量状态\n别名：incremental_status\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-f51c26178021623690451f384e167a15e11270c3fd7b3851d1fd2bbf00b23de2",
+      "title": "人物画像恢复人格",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_portrayal",
+        "pluginName": "人物画像",
+        "registrationKey": "data.plugins.astrbot_plugin_portrayal.main",
+        "fnc": "restore_persona",
+        "description": "恢复人格",
+        "permission": "admin",
+        "suggestedCommand": "/恢复人格",
+        "examples": [
+          "/恢复人格"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_portrayal.main_restore_persona"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：人物画像\n插件标识：astrbot_plugin_portrayal\n指令：/恢复人格\n用途：[仅管理员] AstrBot 人物画像插件提供恢复人格的入口；恢复目标及作用范围待核实。\n参数：无\n示例：/恢复人格\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-6a09cbf163778930f04636d6c104e68dfe737faccfe3414ebee0b20a84dea3a3",
+      "title": "群分析报告模板预览",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "pluginName": "群分析总结插件",
+        "registrationKey": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main",
+        "fnc": "view_templates",
+        "description": "查看所有可用的报告模板及预览图（跨平台支持）\n        用法: /查看模板",
+        "permission": "admin",
+        "suggestedCommand": "/查看模板",
+        "examples": [
+          "/查看模板"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [
+          "view_templates"
+        ],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main_view_templates"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：群分析总结插件\n插件标识：astrbot_plugin_qq_group_daily_analysis\n指令：/查看模板\n用途：[仅管理员] 查看 AstrBot 群分析报告所有可用模板及预览图，支持跨平台。\n参数：无\n示例：/查看模板\n别名：view_templates\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-5dde08b21c05b16e7ca47840dfa4a8b5adf4e1250a064e32054d6c7e9344f5ba",
+      "title": "人物画像查看群友画像",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_portrayal",
+        "pluginName": "人物画像",
+        "registrationKey": "data.plugins.astrbot_plugin_portrayal.main",
+        "fnc": "view_portrayal",
+        "description": "查看画像 @群友",
+        "permission": "all",
+        "suggestedCommand": "",
+        "examples": [],
+        "activation": "runtime-enabled",
+        "aliases": [],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_portrayal.main_view_portrayal"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：人物画像\n插件标识：astrbot_plugin_portrayal\n指令：/查看画像 <真实提及群友>\n用途：查看 AstrBot 人物画像插件中指定群友的画像。\n参数：目标群友，以平台真实提及指定；附件没有可直接发送的真实提及样本，不以普通文本 @昵称代替。\n示例：待核实（无法确认可靠发送示例）"
+    },
+    {
+      "id": "cmd-a6581a0d1d4ac04f32524e132f58b671e09a53ab5b6ec25b84e202fb75bc4349",
+      "title": "QQ资料卡片查询",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_box",
+        "pluginName": "QQ资料卡片",
+        "registrationKey": "data.plugins.astrbot_plugin_box.main",
+        "fnc": "on_command",
+        "description": "盒 @某人/QQ",
+        "permission": "all",
+        "suggestedCommand": "/盒 123456789",
+        "examples": [
+          "/盒 123456789"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [
+          "开盒"
+        ],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_box.main_on_command"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：QQ资料卡片\n插件标识：astrbot_plugin_box\n指令：/盒\n用途：通过 AstrBot QQ资料卡片插件查询目标 QQ 用户的资料卡片。\n参数：目标可用 QQ 号码或消息内的提及对象；是否必须提供及缺省行为待核实。数字示例表示目标 QQ 号，结果取决于平台可获取资料。\n示例：/盒 123456789\n别名：开盒"
+    },
+    {
+      "id": "cmd-ab7046b619533d2d667b60c7504e8f62575d0b4db404c434dd5e784215a8682e",
+      "title": "群分析活动报告",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "pluginName": "群分析总结插件",
+        "registrationKey": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main",
+        "fnc": "analyze_group_daily",
+        "description": "分析群聊日常活动（跨平台支持）\n        用法: /群分析 [天数]",
+        "permission": "admin",
+        "suggestedCommand": "/群分析",
+        "examples": [
+          "/群分析",
+          "/群分析 1"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [
+          "group_analysis"
+        ],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main_analyze_group_daily"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：群分析总结插件\n插件标识：astrbot_plugin_qq_group_daily_analysis\n指令：/群分析 [天数]\n用途：[仅管理员] 分析 AstrBot 群聊日常活动，生成群分析报告，支持跨平台。\n参数：天数选填，表示分析覆盖的天数；默认值与允许范围待核实。\n示例：/群分析\n示例：/群分析 1\n别名：group_analysis\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-90959bf758656239fad00e6e76dc02a09f9f6c7699e238e5a21854acef4ef3c1",
+      "title": "群分析趣味漫画",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "pluginName": "群分析总结插件",
+        "registrationKey": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main",
+        "fnc": "generate_group_comic",
+        "description": "生成群聊趣味漫画（跨平台支持）\n        用法: /群漫画 [天数]",
+        "permission": "admin",
+        "suggestedCommand": "/群漫画",
+        "examples": [
+          "/群漫画",
+          "/群漫画 1"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [
+          "daily_comic",
+          "group_comic"
+        ],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main_generate_group_comic"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：群分析总结插件\n插件标识：astrbot_plugin_qq_group_daily_analysis\n指令：/群漫画 [天数]\n用途：[仅管理员] 根据 AstrBot 群聊活动生成趣味漫画，支持跨平台。\n参数：天数选填，表示用于生成漫画的群聊活动覆盖天数；默认值与允许范围待核实。\n示例：/群漫画\n示例：/群漫画 1\n别名：daily_comic、group_comic\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-92903ac2089a00893fc67fe243194253ced183225351e194eb38fc12a4317b3e",
+      "title": "群分析报告输出格式",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "pluginName": "群分析总结插件",
+        "registrationKey": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main",
+        "fnc": "set_output_format",
+        "description": "设置分析报告输出格式（跨平台支持）\n        用法: /设置格式 [格式名称或序号] 或 image,html 等逗号分隔的组合",
+        "permission": "admin",
+        "suggestedCommand": "/设置格式 image",
+        "examples": [
+          "/设置格式 image",
+          "/设置格式 image,html"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [
+          "set_format"
+        ],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main_set_output_format"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：群分析总结插件\n插件标识：astrbot_plugin_qq_group_daily_analysis\n指令：/设置格式 [格式名称或序号或逗号分隔组合]\n用途：[仅管理员] 设置 AstrBot 群分析报告的输出格式，支持跨平台；可使用格式名称、序号或逗号分隔组合，已知格式包括 image、html。\n参数：格式选填；名称指定输出格式，序号指定格式列表中的条目，多格式用英文逗号分隔；其他可用格式及省略时行为待核实。\n示例：/设置格式 image\n示例：/设置格式 image,html\n别名：set_format\n权限：AstrBot 声明为 admin（框架管理员）。"
+    },
+    {
+      "id": "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733",
+      "title": "群分析选择报告模板",
+      "metadata": {
+        "framework": "astrbot",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "pluginName": "群分析总结插件",
+        "registrationKey": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main",
+        "fnc": "set_report_template",
+        "description": "设置分析报告模板（跨平台支持）\n        用法: /设置模板 [模板名称或序号]",
+        "permission": "admin",
+        "suggestedCommand": "/设置模板",
+        "examples": [
+          "/设置模板"
+        ],
+        "activation": "runtime-enabled",
+        "aliases": [
+          "set_template"
+        ],
+        "origin": {
+          "type": "astrbot-api",
+          "handler": "data.plugins.astrbot_plugin_qq_group_daily_analysis.main_set_report_template"
+        }
+      },
+      "retrievalText": "框架：AstrBot\n插件名称：群分析总结插件\n插件标识：astrbot_plugin_qq_group_daily_analysis\n指令：/设置模板 [模板名称或序号]\n用途：[仅管理员] 选择 AstrBot 群分析报告所用的模板，支持跨平台。\n参数：模板选填，可输入模板名称或模板列表序号；附件未提供具体模板列表及省略参数时的行为，此处仅保留基础触发文本。\n示例：/设置模板\n别名：set_template\n权限：AstrBot 声明为 admin（框架管理员）。"
+    }
+  ],
+  "warnings": [
+    "仅采集 API 暴露的指令，不包含独立正则触发器；停用指令不收录"
+  ]
+}

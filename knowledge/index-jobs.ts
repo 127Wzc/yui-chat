@@ -42,7 +42,7 @@ export interface KnowledgeIndexInspection {
   checkedAt: number
 }
 
-export type KnowledgeRetrievalState = "fts_ready" | "unavailable" | "missing" | "incompatible" | "updating" | "update_failed" | "ready"
+export type KnowledgeRetrievalState = "fts_ready" | "unavailable" | "missing" | "incompatible" | "updating" | "update_failed" | "unchecked" | "ready"
 
 type QueueOptions = KnowledgeIndexJobOptions
 
@@ -75,7 +75,15 @@ interface ChunkRow extends UnknownRecord {
   content_hash?: unknown
 }
 
+interface DocumentCheck {
+  snapshot: UnknownRecord
+  chunks: ChunkRow[]
+  missing: ChunkRow[]
+  revision: string
+}
+
 const leaseMs = 10 * 60 * 1000
+const integrityIntervalMs = 15 * 60 * 1000
 const retentionMs = 7 * 24 * 60 * 60 * 1000
 const terminalStatuses: JobStatus[] = ["completed", "failed", "canceled", "superseded"]
 const staleActiveStatuses: JobStatus[] = ["queued", "retrying", "running", "canceling", "paused_budget", "paused_no_model"]
@@ -125,6 +133,9 @@ export class KnowledgeIndexJobs {
   queueLocks = new Map<string, Promise<void>>()
   executingJobIds = new Set<string>()
   processingDocuments = false
+  checkingDocuments = false
+  nextIntegrityCheck = 0
+  private lastIntegrityInterval = -1
 
   start(): void {
     if (this.timer) return
@@ -160,7 +171,7 @@ export class KnowledgeIndexJobs {
     }
   }
 
-  /** 页面可用性摘要：只读空间元信息和增量队列，不扫描分块或向量，也不依赖历史重建记录。 */
+  /** 就绪必须经实际分块/向量校验；队列为空不证明索引完整。此入口不调用模型。 */
   async retrievalStates(bases: readonly UnknownRecord[]): Promise<Map<string, KnowledgeRetrievalState>> {
     const states = new Map<string, KnowledgeRetrievalState>()
     if (!bases.length) return states
@@ -179,7 +190,15 @@ export class KnowledgeIndexJobs {
         if (!space) state = "missing"
         else if (!vectorSpaceMatches(space, { modelName: config.embeddingModel, dimensions: config.dimensions, distanceMetric: config.distanceMetric })
           || !space.scopeKey.endsWith(`:fp-${embeddingIdentity(config.embeddingModel)}`)) state = "incompatible"
-        else state = updates.get(id) || "ready"
+        else {
+          const saved = await sqliteClient.get("SELECT * FROM knowledge_index_checks WHERE knowledge_base_id=?", [id])
+          const interval = this.integrityInterval() || 24 * 60 * 60 * 1000
+          const current = saved && Number(saved.base_revision) === Number(base.updated_at) && saved.space_id === space.id && saved.fingerprint === embeddingIdentity(config.embeddingModel) && Date.now() - Number(saved.last_scan_at) < interval
+          const inspection = current ? record(JSON.parse(text(saved.inspection_json))) : { state: "unchecked" }
+          state = inspection.state === "ready" ? (updates.get(id) || "ready")
+            : inspection.state === "incompatible" ? "incompatible"
+            : inspection.state === "unavailable" ? "unavailable" : (updates.get(id) || (inspection.state === "unchecked" ? "unchecked" : "missing"))
+        }
       }
       states.set(id, state)
     }))
@@ -190,12 +209,32 @@ export class KnowledgeIndexJobs {
   async inspect(knowledgeBaseId: unknown): Promise<KnowledgeIndexInspection> {
     const base = await sqliteClient.get<UnknownRecord>("SELECT * FROM knowledge_bases WHERE id=?", [knowledgeBaseId])
     if (!base) throw new Error("知识库不存在")
+    const inspection = await this.inspectSpace(base, await vectorIndex.getSpace(base.active_vector_space_id))
+    await this.saveInspection(base, inspection)
+    return inspection
+  }
+
+  private integrityInterval(): number {
+    const knowledge = record(configStore.get().knowledge)
+    return Math.max(0, numberValue(record(knowledge.indexing).integrityCheckIntervalHours, 24)) * 60 * 60 * 1000
+  }
+
+  private async saveInspection(base: UnknownRecord, inspection: KnowledgeIndexInspection): Promise<void> {
+    if (["changed", "unavailable"].includes(inspection.state)) return
+    await sqliteClient.run(`INSERT INTO knowledge_index_checks(knowledge_base_id,base_revision,space_id,fingerprint,inspection_json,last_scan_at,created_at)
+      SELECT ?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM knowledge_bases WHERE id=? AND updated_at=? AND COALESCE(active_vector_space_id,'')=?)
+      ON CONFLICT(knowledge_base_id) DO UPDATE SET base_revision=excluded.base_revision,space_id=excluded.space_id,fingerprint=excluded.fingerprint,
+        inspection_json=json_set(excluded.inspection_json,'$.reconciledAt',COALESCE(json_extract(knowledge_index_checks.inspection_json,'$.reconciledAt'),0)),last_scan_at=excluded.last_scan_at`,
+      [base.id, base.updated_at, base.active_vector_space_id || "", embeddingIdentity(base.embedding_model_name), JSON.stringify(inspection), Date.now(), Date.now(), base.id, base.updated_at, base.active_vector_space_id || ""])
+  }
+
+  private async inspectSpace(base: UnknownRecord, space: VectorSpace | null, missingDocuments?: Set<string>): Promise<KnowledgeIndexInspection> {
+    const knowledgeBaseId = text(base.id)
     const count = await sqliteClient.get("SELECT COUNT(*) AS total FROM knowledge_chunks WHERE knowledge_base_id=?", [knowledgeBaseId])
     const result: KnowledgeIndexInspection = { knowledgeBaseId: text(knowledgeBaseId), state: "missing", total: Number(count?.total || 0), indexed: 0, missing: Number(count?.total || 0), checkedAt: Date.now() }
     if (!base.embedding_model_name || !Number(base.embedding_dimensions)) return { ...result, state: "not_configured" }
     if (!sqliteClient.status.vector?.available) return { ...result, state: "unavailable" }
     const fingerprint = embeddingIdentity(base.embedding_model_name)
-    const space = await vectorIndex.getSpace(base.active_vector_space_id)
     if (space && (!vectorSpaceMatches(space, { modelName: base.embedding_model_name, dimensions: base.embedding_dimensions, distanceMetric: base.distance_metric }) || !space.scopeKey.endsWith(`:fp-${fingerprint}`))) return { ...result, state: "incompatible" }
     let documentId = "", ordinal = -1
     if (space) {
@@ -207,11 +246,13 @@ export class KnowledgeIndexJobs {
         if (!chunks.length) break
         const hashes = await vectorIndex.indexedContentHashes(space, "knowledge_chunk", chunks.map(chunk => text(chunk.id)))
         result.indexed += chunks.filter(chunk => hashes.get(text(chunk.id)) === text(chunk.content_hash)).length
+        for (const chunk of chunks) if (hashes.get(text(chunk.id)) !== text(chunk.content_hash)) missingDocuments?.add(text(chunk.document_id))
         documentId = text(chunks.at(-1)?.document_id); ordinal = Number(chunks.at(-1)?.ordinal)
       }
     }
-    const current = await sqliteClient.get("SELECT updated_at FROM knowledge_bases WHERE id=?", [knowledgeBaseId])
-    if (!current || current.updated_at !== base.updated_at || fingerprint !== embeddingIdentity(base.embedding_model_name)) return { ...result, indexed: 0, state: "changed" }
+    if (!space && missingDocuments) for (const row of await sqliteClient.all("SELECT id FROM knowledge_documents WHERE knowledge_base_id=?", [knowledgeBaseId])) missingDocuments.add(text(row.id))
+    const current = await sqliteClient.get("SELECT updated_at,active_vector_space_id FROM knowledge_bases WHERE id=?", [knowledgeBaseId])
+    if (!current || current.updated_at !== base.updated_at || current.active_vector_space_id !== base.active_vector_space_id || fingerprint !== embeddingIdentity(base.embedding_model_name)) return { ...result, indexed: 0, state: "changed" }
     result.missing = Math.max(0, result.total - result.indexed)
     result.state = result.missing ? "missing" : "ready"
     return result
@@ -300,69 +341,229 @@ export class KnowledgeIndexJobs {
 
   async runAvailable(): Promise<Array<UnknownRecord | null>> {
     await this.runPendingDocuments()
+    await this.reconcileDocuments()
     await this.cleanupExpired()
     const config = record(configStore.get())
     const concurrency = Math.max(1, Math.min(16, numberValue(record(record(config.knowledge).indexing).concurrency, 2) || 2))
     return Promise.all(Array.from({ length: concurrency }, () => this.runNext()))
   }
 
-  /** Merge changed chunks from nearby documents into model batches, without rebuilding a space. */
+  private async incrementalSpace(base: UnknownRecord): Promise<VectorSpace | null> {
+    const fingerprint = embeddingIdentity(base.embedding_model_name)
+    let space = await vectorIndex.getSpace(base.active_vector_space_id)
+    if (!space && !base.active_vector_space_id) {
+      space = await vectorIndex.ensureSpace({ modelName: base.embedding_model_name, dimensions: base.embedding_dimensions, distanceMetric: "cosine", scopeKey: `${base.id}:incremental:fp-${fingerprint}` })
+      if (!space) return null
+      await sqliteClient.run("UPDATE knowledge_bases SET active_vector_space_id=? WHERE id=? AND active_vector_space_id IS NULL AND updated_at=?", [space.id, base.id, base.updated_at])
+      const current = await sqliteClient.get("SELECT active_vector_space_id FROM knowledge_bases WHERE id=?", [base.id])
+      if (current?.active_vector_space_id !== space.id) return null
+      base.active_vector_space_id = space.id
+    }
+    return vectorSpaceMatches(space, { modelName: base.embedding_model_name, dimensions: base.embedding_dimensions, distanceMetric: "cosine" }) && space?.scopeKey.endsWith(`:fp-${fingerprint}`) ? space : null
+  }
+
+  private documentSource(task: UnknownRecord): Promise<UnknownRecord | undefined> {
+    return sqliteClient.get("SELECT d.content_hash,d.updated_at,b.active_vector_space_id,b.embedding_model_name,b.embedding_dimensions,b.updated_at AS base_updated_at FROM knowledge_documents d JOIN knowledge_bases b ON b.id=d.knowledge_base_id WHERE d.id=? AND b.id=?", [task.owner_id, task.knowledge_base_id])
+  }
+
+  private async checkDocument(task: UnknownRecord, space: VectorSpace, fingerprint: string): Promise<DocumentCheck | null> {
+    const snapshot = await this.documentSource(task)
+    if (!snapshot || snapshot.content_hash !== task.content_hash || snapshot.active_vector_space_id !== space.id || snapshot.embedding_model_name !== space.modelName || Number(snapshot.embedding_dimensions) !== space.dimensions || embeddingIdentity(space.modelName) !== fingerprint) return null
+    const chunks = await sqliteClient.all<ChunkRow>("SELECT id,content,content_hash FROM knowledge_chunks WHERE document_id=? ORDER BY ordinal", [task.owner_id])
+    const hashes = await vectorIndex.indexedContentHashes(space, "knowledge_chunk", chunks.map(chunk => text(chunk.id)))
+    if (JSON.stringify(await this.documentSource(task)) !== JSON.stringify(snapshot) || embeddingIdentity(space.modelName) !== fingerprint) return null
+    const revision = crypto.createHash("sha256").update(JSON.stringify([snapshot.content_hash, space.id, fingerprint, chunks.map(chunk => [chunk.id, chunk.content_hash])])).digest("hex")
+    return { snapshot, chunks, missing: chunks.filter(chunk => hashes.get(text(chunk.id)) !== text(chunk.content_hash)), revision }
+  }
+
+  private checkGuard(task: UnknownRecord, check: DocumentCheck): unknown[] {
+    return [task.owner_id, task.content_hash, check.snapshot.updated_at, check.snapshot.base_updated_at, check.snapshot.active_vector_space_id]
+  }
+
+  private async saveDocumentCheck(task: UnknownRecord, check: DocumentCheck, retryAt = Date.now()): Promise<void> {
+    await sqliteClient.run(`INSERT INTO knowledge_vector_checks(document_id,revision,missing,recovery_used,retry_at,checked_at)
+      SELECT ?,?,?,0,?,? WHERE EXISTS(SELECT 1 FROM knowledge_documents d JOIN knowledge_bases b ON b.id=d.knowledge_base_id WHERE d.id=? AND d.content_hash=? AND d.updated_at=? AND b.updated_at=? AND b.active_vector_space_id=?)
+      ON CONFLICT(document_id) DO UPDATE SET missing=excluded.missing,checked_at=excluded.checked_at,
+        recovery_used=CASE WHEN revision=excluded.revision THEN recovery_used ELSE 0 END,
+        retry_at=CASE WHEN revision=excluded.revision THEN retry_at ELSE excluded.retry_at END,revision=excluded.revision`,
+    [task.owner_id, check.revision, check.missing.length, retryAt, Date.now(), ...this.checkGuard(task, check)])
+  }
+
+  private async finishDocument(task: UnknownRecord, check: DocumentCheck): Promise<boolean> {
+    if (check.missing.length) return false
+    const result = await sqliteClient.run(`DELETE FROM knowledge_vector_tasks WHERE kind='document' AND owner_id=? AND updated_at=? AND content_hash=?
+      AND EXISTS(SELECT 1 FROM knowledge_documents d JOIN knowledge_bases b ON b.id=d.knowledge_base_id WHERE d.id=? AND d.content_hash=? AND d.updated_at=? AND b.updated_at=? AND b.active_vector_space_id=?)`,
+    [task.owner_id, task.updated_at, task.content_hash, ...this.checkGuard(task, check)])
+    return Boolean(result.changes)
+  }
+
+  /** 启动和低频巡检登记遗漏任务；同一文档/分块/模型版本最多一次补偿，额度独立于任务行持久化。 */
+  async reconcileDocuments(force = false, baseId?: string): Promise<void> {
+    const interval = this.integrityInterval()
+    if (interval !== this.lastIntegrityInterval) { this.nextIntegrityCheck = 0; this.lastIntegrityInterval = interval }
+    if (!force && !interval) return
+    if (force && !sqliteClient.status.vector?.available) throw vectorUnavailableError()
+    if (force && (this.checkingDocuments || this.processingDocuments)) throw alreadyActiveError()
+    if (this.checkingDocuments || this.processingDocuments || !sqliteClient.status.vector?.available || (!force && this.nextIntegrityCheck > Date.now())) return
+    this.checkingDocuments = true
+    this.nextIntegrityCheck = Date.now() + Math.min(interval || 3600000, 3600000)
+    let scheduled = false
+    try {
+      const bases = await sqliteClient.all<UnknownRecord>("SELECT * FROM knowledge_bases WHERE embedding_model_name<>'' AND embedding_dimensions>0")
+      for (const base of bases) {
+        if (baseId && base.id !== baseId) continue
+        await sqliteClient.run("INSERT INTO knowledge_index_checks(knowledge_base_id,created_at) VALUES(?,?) ON CONFLICT DO NOTHING", [base.id, Date.now()])
+        const previous = await sqliteClient.get("SELECT json_extract(inspection_json,'$.reconciledAt') AS reconciled_at,created_at FROM knowledge_index_checks WHERE knowledge_base_id=?", [base.id])
+        if (!force && Date.now() - Number(previous?.reconciled_at || previous?.created_at) < interval) continue
+        if (await sqliteClient.get("SELECT id FROM knowledge_index_jobs WHERE knowledge_base_id=? AND status IN ('queued','running','retrying','canceling','paused_budget','paused_no_model')", [base.id])) { if (force) throw alreadyActiveError(); continue }
+        const space = await this.incrementalSpace(base)
+        if (!space) { if (force) await this.inspect(base.id); continue }
+        const missing = new Set<string>()
+        const inspection = await this.inspectSpace(base, space, missing)
+        await this.saveInspection(base, inspection)
+        if (!["ready", "missing"].includes(inspection.state)) continue
+        const tasks = await sqliteClient.all<UnknownRecord>("SELECT * FROM knowledge_vector_tasks WHERE kind='document' AND knowledge_base_id=?", [base.id])
+        const byOwner = new Map(tasks.map(task => [text(task.owner_id), task]))
+        for (const owner of new Set([...missing, ...byOwner.keys()])) {
+          const document = await sqliteClient.get("SELECT content_hash FROM knowledge_documents WHERE id=? AND knowledge_base_id=?", [owner, base.id])
+          if (!document) continue
+          const existing = byOwner.get(owner)
+          const task = existing || { kind: "document", owner_id: owner, knowledge_base_id: base.id, content_hash: document.content_hash, updated_at: Date.now(), attempts: 3 }
+          const check = await this.checkDocument(task, space, embeddingIdentity(space.modelName))
+          if (!check) continue
+          await this.saveDocumentCheck(task, check, existing ? Date.now() + integrityIntervalMs : Date.now())
+          if (!check.missing.length) { if (existing) await this.finishDocument(existing, check); continue }
+          if (existing && (Number(existing.attempts) < 3 || Number(existing.retry_at) > Date.now())) continue
+          const ledger = await sqliteClient.get("SELECT * FROM knowledge_vector_checks WHERE document_id=? AND revision=?", [owner, check.revision])
+          if (!ledger) continue
+          if (ledger.recovery_used) {
+            if (!existing) await sqliteClient.run(`INSERT INTO knowledge_vector_tasks(kind,owner_id,knowledge_base_id,content_hash,updated_at,attempts,error)
+              SELECT 'document',?,?,?,?,4,'有限补齐次数已耗尽，请检查并手动重试' WHERE EXISTS(SELECT 1 FROM knowledge_documents d JOIN knowledge_bases b ON b.id=d.knowledge_base_id WHERE d.id=? AND d.content_hash=? AND d.updated_at=? AND b.updated_at=? AND b.active_vector_space_id=?) ON CONFLICT(kind,owner_id) DO NOTHING`,
+            [owner, base.id, task.content_hash, Date.now(), ...this.checkGuard(task, check)])
+            continue
+          }
+          if (Number(ledger.retry_at) > Date.now()) continue
+          await sqliteClient.transaction([
+            { sql: `UPDATE knowledge_vector_checks SET recovery_used=1 WHERE document_id=? AND revision=? AND recovery_used=0 AND retry_at<=?
+              AND EXISTS(SELECT 1 FROM knowledge_documents d JOIN knowledge_bases b ON b.id=d.knowledge_base_id WHERE d.id=? AND d.content_hash=? AND d.updated_at=? AND b.updated_at=? AND b.active_vector_space_id=?)`, params: [owner, check.revision, Date.now(), ...this.checkGuard(task, check)] },
+            { sql: `INSERT INTO knowledge_vector_tasks(kind,owner_id,knowledge_base_id,content_hash,updated_at,attempts,retry_at)
+              SELECT 'document',?,?,?,?,3,0 WHERE changes()=1
+              ON CONFLICT(kind,owner_id) DO UPDATE SET retry_at=0 WHERE knowledge_vector_tasks.content_hash=excluded.content_hash AND knowledge_vector_tasks.attempts=3`, params: [owner, base.id, task.content_hash, task.updated_at] },
+          ])
+          scheduled = true
+        }
+        // 仅完整登记完本轮待办才推进维护日程；只读检查和中途失败均不能推迟补齐。
+        await sqliteClient.run(`UPDATE knowledge_index_checks SET inspection_json=json_set(inspection_json,'$.reconciledAt',?)
+          WHERE knowledge_base_id=? AND base_revision=? AND space_id=? AND EXISTS(SELECT 1 FROM knowledge_bases WHERE id=? AND updated_at=? AND active_vector_space_id=?)`,
+        [Date.now(), base.id, base.updated_at, space.id, base.id, base.updated_at, space.id])
+      }
+    } finally { this.checkingDocuments = false; if (scheduled) this.scheduleAvailable() }
+  }
+
+  async retryPendingDocuments(baseId: string): Promise<void> {
+    await sqliteClient.transaction([
+      { sql: "DELETE FROM knowledge_vector_checks WHERE document_id IN (SELECT owner_id FROM knowledge_vector_tasks WHERE knowledge_base_id=? AND kind='document' AND attempts>0)", params: [baseId] },
+      { sql: "UPDATE knowledge_vector_tasks SET attempts=0,retry_at=0,error='',updated_at=MAX(updated_at+1,?) WHERE knowledge_base_id=? AND attempts>0", params: [Date.now(), baseId] },
+    ])
+    this.scheduleAvailable()
+  }
+
+  /** Verify and update changed documents in the active space, reusing matching content vectors. */
   async runPendingDocuments(): Promise<void> {
-    if (this.processingDocuments || !sqliteClient.status.vector?.available) return
+    if (this.processingDocuments || this.checkingDocuments || !sqliteClient.status.vector?.available) return
     this.processingDocuments = true
     try {
-      const tasks = await sqliteClient.all<UnknownRecord>("SELECT * FROM knowledge_vector_tasks WHERE attempts<3 AND retry_at<=? ORDER BY CASE WHEN kind='delete' THEN 0 ELSE 1 END,updated_at LIMIT 50", [Date.now()])
-      const groups = new Map<string, { space: VectorSpace; model: string; dimensions: number; fingerprint: string; items: Array<{ task: UnknownRecord; chunk: ChunkRow }> }>()
+      const tasks = await sqliteClient.all<UnknownRecord>(`SELECT t.* FROM knowledge_vector_tasks t WHERE retry_at<=? AND
+        (attempts<3 OR (kind='document' AND attempts=3 AND EXISTS(SELECT 1 FROM knowledge_vector_checks c WHERE c.document_id=t.owner_id AND c.recovery_used=1)))
+        ORDER BY CASE WHEN kind='delete' THEN 0 ELSE 1 END,updated_at LIMIT 50`, [Date.now()])
       let completed = 0
+      const completedBases = new Set<string>()
+      const finished = (task: UnknownRecord): void => { completed++; completedBases.add(text(task.knowledge_base_id)) }
       const finish = async (task: UnknownRecord): Promise<void> => {
-        await sqliteClient.run("DELETE FROM knowledge_vector_tasks WHERE kind=? AND owner_id=? AND updated_at=? AND content_hash=?", [task.kind, task.owner_id, task.updated_at, task.content_hash])
-        completed++
+        const result = await sqliteClient.run("DELETE FROM knowledge_vector_tasks WHERE kind=? AND owner_id=? AND updated_at=? AND content_hash=?", [task.kind, task.owner_id, task.updated_at, task.content_hash])
+        if (result.changes) finished(task)
       }
-      const fail = async (task: UnknownRecord, error: unknown): Promise<void> => {
-        await sqliteClient.run("UPDATE knowledge_vector_tasks SET attempts=attempts+1,retry_at=?,error=? WHERE kind=? AND owner_id=? AND updated_at=?", [Date.now() + 60000, redactErrorText(message(error), 300), task.kind, task.owner_id, task.updated_at])
-        hostRuntime.logger?.warn?.("[yui-chat] 增量知识向量更新失败，正文保留，等待重试", redactErrorText(message(error)))
+      const prepared: Array<{ task: UnknownRecord; space: VectorSpace; fingerprint: string; check: DocumentCheck }> = []
+      const failTask = async (task: UnknownRecord, reserved: boolean, error: unknown): Promise<void> => {
+        await sqliteClient.run("UPDATE knowledge_vector_tasks SET attempts=attempts+?,retry_at=?,error=? WHERE kind=? AND owner_id=? AND updated_at=? AND content_hash=?", [reserved ? 0 : 1, Date.now() + 60000, redactErrorText(message(error), 300), task.kind, task.owner_id, task.updated_at, task.content_hash])
+        if (task.kind === "document") {
+          const base = await sqliteClient.get<UnknownRecord>("SELECT * FROM knowledge_bases WHERE id=?", [task.knowledge_base_id])
+          const space = base ? await this.incrementalSpace(base) : null
+          if (space) {
+            const check = await this.checkDocument(task, space, embeddingIdentity(space.modelName))
+            if (check) {
+              await this.saveDocumentCheck(task, check)
+              if (!check.missing.length) { if (await this.finishDocument(task, check)) finished(task); return }
+              await sqliteClient.run("UPDATE knowledge_vector_checks SET retry_at=? WHERE document_id=? AND revision=? AND EXISTS(SELECT 1 FROM knowledge_vector_tasks WHERE owner_id=? AND attempts>=3)", [Date.now() + integrityIntervalMs, task.owner_id, check.revision, task.owner_id])
+            }
+          }
+        }
+        hostRuntime.logger?.warn?.("[yui-chat] 增量知识向量更新失败，正文保留，等待校验与有限重试", redactErrorText(message(error)))
       }
       for (const task of tasks) {
+        let reserved = false
         try {
           if (await sqliteClient.get("SELECT id FROM knowledge_index_jobs WHERE knowledge_base_id=? AND status IN ('running','canceling')", [task.knowledge_base_id])) continue
           if (task.kind === "delete") {
             if (!await sqliteClient.get("SELECT id FROM knowledge_chunks WHERE id=?", [task.owner_id])) await vectorIndex.deleteOwners("knowledge_chunk", [task.owner_id])
-            await finish(task); continue
+            await finish(task)
+            continue
           }
           const base = await sqliteClient.get<UnknownRecord>("SELECT * FROM knowledge_bases WHERE id=?", [task.knowledge_base_id])
           if (!base?.embedding_model_name || !Number(base.embedding_dimensions)) continue
-          const document = await sqliteClient.get<UnknownRecord>("SELECT content_hash FROM knowledge_documents WHERE id=? AND knowledge_base_id=?", [task.owner_id, task.knowledge_base_id])
+          const document = await sqliteClient.get("SELECT content_hash FROM knowledge_documents WHERE id=?", [task.owner_id])
           if (!document || document.content_hash !== task.content_hash) { await finish(task); continue }
-          const fingerprint = embeddingIdentity(base.embedding_model_name), dimensions = Number(base.embedding_dimensions)
-          let space = await vectorIndex.getSpace(base.active_vector_space_id)
-          if (!space) {
-            space = await vectorIndex.ensureSpace({ modelName: base.embedding_model_name, dimensions, distanceMetric: "cosine", scopeKey: `${task.knowledge_base_id}:incremental:fp-${fingerprint}` })
-            if (!space) continue
-            await sqliteClient.run("UPDATE knowledge_bases SET active_vector_space_id=? WHERE id=? AND active_vector_space_id IS NULL AND updated_at=?", [space.id, task.knowledge_base_id, base.updated_at])
-            if ((await sqliteClient.get("SELECT active_vector_space_id FROM knowledge_bases WHERE id=?", [task.knowledge_base_id]))?.active_vector_space_id !== space.id) continue
-          }
-          if (!vectorSpaceMatches(space, { modelName: base.embedding_model_name, dimensions, distanceMetric: "cosine" }) || !space.scopeKey.endsWith(`:fp-${fingerprint}`)) continue
-          const chunks = await sqliteClient.all<ChunkRow>("SELECT id,content,content_hash FROM knowledge_chunks WHERE document_id=? ORDER BY ordinal", [task.owner_id])
-          const indexed = await vectorIndex.indexedContentHashes(space, "knowledge_chunk", chunks.map(chunk => text(chunk.id)))
-          const pending = chunks.filter(chunk => indexed.get(text(chunk.id)) !== chunk.content_hash)
-          if (!pending.length) { await finish(task); continue }
-          const group = groups.get(space.id) || { space, model: text(base.embedding_model_name), dimensions, fingerprint, items: [] }
-          group.items.push(...pending.map(chunk => ({ task, chunk }))); groups.set(space.id, group)
-        } catch (error) { await fail(task, error) }
+          const space = await this.incrementalSpace(base)
+          if (!space) continue
+          const fingerprint = embeddingIdentity(space.modelName)
+          let check = await this.checkDocument(task, space, fingerprint)
+          if (!check) continue
+          await vectorIndex.copyMatching(space, space, check.missing)
+          check = await this.checkDocument(task, space, fingerprint)
+          if (!check) continue
+          await this.saveDocumentCheck(task, check)
+          if (!check.missing.length) { if (await this.finishDocument(task, check)) finished(task); continue }
+          // Reserve before the model request so crashes cannot reset the attempt budget.
+          const claimed = await sqliteClient.run("UPDATE knowledge_vector_tasks SET attempts=attempts+1,retry_at=? WHERE kind='document' AND owner_id=? AND updated_at=? AND content_hash=? AND attempts=?", [Date.now() + leaseMs, task.owner_id, task.updated_at, task.content_hash, task.attempts])
+          if (!claimed.changes) continue
+          task.attempts = Number(task.attempts) + 1
+          reserved = true
+          prepared.push({ task, space, fingerprint, check })
+        } catch (error) { await failTask(task, reserved, error) }
+      }
+      const groups = new Map<string, typeof prepared>()
+      for (const item of prepared) {
+        const group = groups.get(item.space.id) || []
+        group.push(item)
+        groups.set(item.space.id, group)
       }
       for (const group of groups.values()) {
-        const byDocument = new Map<string, Array<{ task: UnknownRecord; chunk: ChunkRow; index: number }>>()
-        group.items.forEach((item, index) => { const id = text(item.task.owner_id); const values = byDocument.get(id) || []; values.push({ ...item, index }); byDocument.set(id, values) })
+        const space = group[0].space
+        const unique = [...new Map(group.flatMap(item => item.check.missing).map(chunk => [text(chunk.content_hash), chunk])).values()]
+        let vectors: Map<string, number[]>
         try {
-          const embedded = await embeddingRunner.embedTexts({ modelName: group.model, texts: group.items.map(item => text(item.chunk.content)), dimensions: group.dimensions, purpose: "embedding_knowledge", source: "knowledge-document-update", taskName: "knowledge-vector-update" })
-          for (const [id, items] of byDocument) {
-            const task = items[0].task
-            const latest = await sqliteClient.get("SELECT d.content_hash,b.active_vector_space_id FROM knowledge_documents d JOIN knowledge_bases b ON b.id=d.knowledge_base_id WHERE d.id=?", [id])
-            if (latest?.content_hash !== task.content_hash || latest?.active_vector_space_id !== group.space.id || group.fingerprint !== embeddingIdentity(group.model)) continue
-            await vectorIndex.upsertBatch(group.space, items.map(item => ({ ownerType: "knowledge_chunk", ownerId: text(item.chunk.id), contentHash: text(item.chunk.content_hash), vector: embedded.vectors[item.index] })))
-            await finish(task)
-          }
-        } catch (error) { for (const items of byDocument.values()) await fail(items[0].task, error) }
+          const embedded = await embeddingRunner.embedTexts({ modelName: space.modelName, texts: unique.map(chunk => text(chunk.content)), dimensions: space.dimensions, purpose: "embedding_knowledge", source: "knowledge-document-update", taskName: "knowledge-vector-update" })
+          vectors = new Map(unique.map((chunk, index) => [text(chunk.content_hash), embedded.vectors[index]]))
+        } catch (error) {
+          for (const item of group) await failTask(item.task, true, error)
+          continue
+        }
+        for (const { task, space, fingerprint, check } of group) {
+          try {
+            const current = await this.checkDocument(task, space, fingerprint)
+            if (!current || current.revision !== check.revision) continue
+            await vectorIndex.upsertBatch(space, current.missing.map(chunk => ({ ownerType: "knowledge_chunk", ownerId: text(chunk.id), contentHash: text(chunk.content_hash), vector: vectors.get(text(chunk.content_hash))! })))
+            const verified = await this.checkDocument(task, space, fingerprint)
+            if (!verified) continue
+            await this.saveDocumentCheck(task, verified)
+            if (verified.missing.length) throw new Error(`向量写入后校验失败，仍缺少 ${verified.missing.length} 个分块`)
+            if (await this.finishDocument(task, verified)) finished(task)
+          } catch (error) { await failTask(task, true, error) }
+        }
+      }
+      // 一批导入的待办全部完成后只校验一次整库；不在列表读取或每个文档完成时重复扫描。
+      for (const baseId of completedBases) {
+        if (!await sqliteClient.get("SELECT 1 FROM knowledge_vector_tasks WHERE knowledge_base_id=? LIMIT 1", [baseId])) await this.inspect(baseId)
       }
       if (tasks.length === 50 && completed) this.scheduleAvailable()
     } finally { this.processingDocuments = false }
@@ -506,6 +707,9 @@ export class KnowledgeIndexJobs {
       }
       await this.assertStillRunning(job.id)
       if (fingerprint !== embeddingIdentity(job.model_name)) throw new Error("向量模型配置在重建期间变化，请重试")
+      const verified = await this.inspectSpace(base, stagingSpace)
+      if (verified.state === "changed") throw new Error("校验期间知识内容发生变化，等待重试")
+      if (verified.state !== "ready") throw new Error(`发布前校验失败，仍缺少 ${verified.missing} 个分块`)
       await writeProgress({ reusedChunks: copied, embeddingFingerprint: fingerprint })
       const previousSpaceId = String(base.active_vector_space_id || "")
       const timestamp = Date.now()
@@ -524,7 +728,8 @@ export class KnowledgeIndexJobs {
         if (!canceled) this.scheduleReplacement(job.knowledge_base_id)
         return { id: job.id, status: canceled ? "canceled" : "superseded", chunks: processed }
       }
-      await sqliteClient.run("DELETE FROM knowledge_vector_tasks WHERE kind='document' AND knowledge_base_id=? AND EXISTS (SELECT 1 FROM knowledge_documents d WHERE d.id=knowledge_vector_tasks.owner_id AND d.content_hash=knowledge_vector_tasks.content_hash)", [job.knowledge_base_id])
+      await this.saveInspection({ ...base, updated_at: Math.max(Number(base.updated_at) + 1, timestamp), active_vector_space_id: stagingSpace.id }, verified)
+      await sqliteClient.run("DELETE FROM knowledge_vector_tasks WHERE kind='document' AND knowledge_base_id=? AND EXISTS (SELECT 1 FROM knowledge_documents d WHERE d.id=knowledge_vector_tasks.owner_id AND d.content_hash=knowledge_vector_tasks.content_hash) AND EXISTS (SELECT 1 FROM knowledge_bases WHERE id=? AND active_vector_space_id=? AND updated_at=?)", [job.knowledge_base_id, job.knowledge_base_id, stagingSpace.id, Math.max(Number(base.updated_at) + 1, timestamp)])
       return await this.finishPublished({ job, stagingSpace, previousSpaceId, total: processed, writeProgress })
     } catch (error) {
       const currentProgress = progress(job.progress_json)

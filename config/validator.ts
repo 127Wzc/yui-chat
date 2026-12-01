@@ -1047,6 +1047,7 @@ function validateRuntimeNumbers(config: ConfigRecord, issues: ValidationIssue[])
     ["knowledge.indexing.globalEmbeddingTokensPerDay", config.knowledge?.indexing?.globalEmbeddingTokensPerDay, 0, 100000000],
     ["knowledge.indexing.batchSize", config.knowledge?.indexing?.batchSize, 1, 512],
     ["knowledge.indexing.concurrency", config.knowledge?.indexing?.concurrency, 1, 16],
+    ["knowledge.indexing.integrityCheckIntervalHours", config.knowledge?.indexing?.integrityCheckIntervalHours, 0, 8760],
     ["knowledge.indexing.maxAttempts", config.knowledge?.indexing?.maxAttempts, 1, 20],
     ["knowledge.retrieval.ftsCandidateLimit", config.knowledge?.retrieval?.ftsCandidateLimit, 1, 1000],
     ["knowledge.retrieval.vectorCandidateLimit", config.knowledge?.retrieval?.vectorCandidateLimit, 0, 1000],

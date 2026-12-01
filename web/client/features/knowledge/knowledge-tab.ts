@@ -12,11 +12,12 @@ const BOOL_OFF_OPTIONS = [{ value: "false", label: "关闭" }, { value: "true", 
 const RETRIEVAL_HEALTH: Record<string, { state: string; label: string; tip: string }> = {
   fts_ready: { state: "on", label: "全文可用", tip: "使用全文检索，未配置向量模型。" },
   unavailable: { state: "bad", label: "向量异常", tip: "向量数据库不可用；仍可使用全文检索。" },
-  missing: { state: "warn", label: "待构建", tip: "当前没有可用向量空间；仍可使用全文检索。" },
+  missing: { state: "warn", label: "待构建", tip: "存在缺失或待校验的向量；仍可使用全文检索。" },
   incompatible: { state: "warn", label: "需重建", tip: "向量空间与当前模型配置不兼容；仍可使用全文检索。" },
   updating: { state: "warn", label: "更新中", tip: "增量更新尚未完成；可检索已有内容。" },
-  update_failed: { state: "bad", label: "更新异常", tip: "增量更新重试已耗尽；可在索引页检查并补齐缺失。" },
-  ready: { state: "on", label: "可检索", tip: "向量空间兼容且没有待处理更新；完整性可在索引页按需检查。" },
+  update_failed: { state: "bad", label: "更新异常", tip: "增量更新校验失败；可查看有限补齐进度或手动重试。" },
+  unchecked: { state: "warn", label: "待校验", tip: "完整性等待定期或手动检查。" },
+  ready: { state: "on", label: "可检索", tip: "最近一次完整性校验通过。" },
 }
 
 /** 管理台知识库的 API 结构会随索引能力扩展；这里将边界收敛成页面内部模型。 */
@@ -130,6 +131,7 @@ interface KnowledgeDraft extends KnowledgeRecord {
   retrievalMinRelevance: number | string
   retrievalRerankEnabled: string
   retrievalRerankModel: string
+  integrityCheckIntervalHours: number
   retrievalRerankResultLimit: number
   retrievalRerankMinScore: number | string
   commandEmbeddingModel: string
@@ -241,6 +243,7 @@ export const KnowledgeTab = {
       baseFieldDescription: "",
       baseEmbeddingModel: "",
       baseDimensions: 0,
+      integrityCheckIntervalHours: cfg.value.indexing?.integrityCheckIntervalHours ?? 24,
       retrievalMinRelevance: cfg.value.retrieval?.minRelevance ?? 0.55,
       retrievalRerankEnabled: String(cfg.value.retrieval?.rerankEnabled === true),
       retrievalRerankModel: cfg.value.retrieval?.rerankModel || "",
@@ -269,9 +272,9 @@ export const KnowledgeTab = {
     const selectedBase = computed(() => bases.value.find(base => base.id === selectedBaseId.value) || null)
     const globalResultLimit = computed(() => cfg.value.retrieval?.resultLimit ?? 5)
     function globalSettingsSignature(): string {
-      return JSON.stringify([Number(draft.retrievalResultLimit), Number(draft.retrievalMinRelevance), draft.retrievalRerankEnabled === "true", draft.retrievalRerankModel, draft.retrievalRerankMinScore === "" ? null : Number(draft.retrievalRerankMinScore), Number(draft.retrievalRerankResultLimit)])
+      return JSON.stringify([Number(draft.retrievalResultLimit), Number(draft.retrievalMinRelevance), draft.retrievalRerankEnabled === "true", draft.retrievalRerankModel, draft.retrievalRerankMinScore === "" ? null : Number(draft.retrievalRerankMinScore), Number(draft.retrievalRerankResultLimit), Number(draft.integrityCheckIntervalHours)])
     }
-    const savedGlobalSettings = computed(() => JSON.stringify([globalResultLimit.value, cfg.value.retrieval?.minRelevance ?? 0.55, cfg.value.retrieval?.rerankEnabled === true, cfg.value.retrieval?.rerankModel || "", cfg.value.retrieval?.rerankMinScore ?? null, cfg.value.retrieval?.rerankResultLimit ?? 5]))
+    const savedGlobalSettings = computed(() => JSON.stringify([globalResultLimit.value, cfg.value.retrieval?.minRelevance ?? 0.55, cfg.value.retrieval?.rerankEnabled === true, cfg.value.retrieval?.rerankModel || "", cfg.value.retrieval?.rerankMinScore ?? null, cfg.value.retrieval?.rerankResultLimit ?? 5, cfg.value.indexing?.integrityCheckIntervalHours ?? 24]))
     const globalSettingsDirty = computed(() => globalSettingsSignature() !== savedGlobalSettings.value)
     watch(globalSettingsDirty, dirty => setDirtyScope("knowledge-global-settings", dirty))
     watch(savedGlobalSettings, (_value, previous) => {
@@ -279,6 +282,8 @@ export const KnowledgeTab = {
     })
     async function saveGlobalSettings(): Promise<void> {
       if (globalSettingsBusy.value) return
+      const scanHours = Number(draft.integrityCheckIntervalHours)
+      if (!Number.isInteger(scanHours) || scanHours < 0 || scanHours > 8760) { toast("巡检周期请填写 0–8760 小时的整数，0 关闭自动巡检"); return }
       const limit = Number(draft.retrievalResultLimit)
       if (!Number.isInteger(limit) || limit < 1 || limit > 20) { toast("召回数量请填写 1–20 的整数"); return }
       const rerankLimit = Number(draft.retrievalRerankResultLimit)
@@ -290,6 +295,7 @@ export const KnowledgeTab = {
       try {
         globalSettingsBusy.value = true
         await saveConfigPatch({
+          "knowledge.indexing.integrityCheckIntervalHours": scanHours,
           "knowledge.retrieval.resultLimit": limit,
           "knowledge.retrieval.minRelevance": relevance,
           "knowledge.retrieval.rerankEnabled": draft.retrievalRerankEnabled === "true",
@@ -324,6 +330,7 @@ export const KnowledgeTab = {
       }).map(model => ({ value: model.name, label: `${model.apiProvider || "未分配渠道"} / ${model.name}${model.purpose === "rerank" ? "" : "（现有对话模型重排）"}` }))
     })
     function resetGlobalSettings(): void {
+      draft.integrityCheckIntervalHours = cfg.value.indexing?.integrityCheckIntervalHours ?? 24
       draft.retrievalResultLimit = globalResultLimit.value
       draft.retrievalMinRelevance = cfg.value.retrieval?.minRelevance ?? 0.55
       draft.retrievalRerankEnabled = String(cfg.value.retrieval?.rerankEnabled === true)
@@ -630,16 +637,17 @@ export const KnowledgeTab = {
       } catch (err) { toast(errorMessage(err)) } finally { baseBusy.value = false }
     }
 
-    async function checkIndexStatus(repair = false) {
+    async function checkIndexStatus(repair = false, reconcile = false) {
       const baseId = selectedBaseId.value
       if (!baseId) return
       try {
         baseBusy.value = true
         const encoded = encodeURIComponent(baseId)
-        const response = await request(`/api/knowledge/bases/${encoded}/${repair ? "repair-index" : "index-status"}`, repair ? { method: "POST", body: JSON.stringify({ start: true }) } : {}) as KnowledgeApiResponse
+        const response = await request(`/api/knowledge/bases/${encoded}/${reconcile ? "reconcile-index" : repair ? "repair-index" : "index-status"}`, repair || reconcile ? { method: "POST", body: JSON.stringify({ start: true }) } : {}) as KnowledgeApiResponse
         if (selectedBaseId.value !== baseId) return
         indexInspection.value = repair ? response.result?.inspection || null : response.inspection || null
-        if (repair) {
+        if (reconcile) { await loadBases(); toast("巡检完成，缺失待办按有限额度补齐") }
+        else if (repair) {
           indexJobPage.value = 1
           await loadBases()
           toast(response.result?.status === "ready" ? "索引完整，无需补齐" : response.result?.status === "fts_ready" ? "当前使用全文检索，无需向量索引" : "缺失分块补齐已排队，已有向量会复用")
@@ -1003,6 +1011,7 @@ export const KnowledgeTab = {
         @open-base-editor="openBaseEditor"
         @rebuild-base="rebuildBase"
         @check-index="checkIndexStatus()"
+        @reconcile-index="checkIndexStatus(false, true)"
         @repair-index="checkIndexStatus(true)"
         @delete-base="deleteBase"
         @set-base-pane="activeBasePane = $event"

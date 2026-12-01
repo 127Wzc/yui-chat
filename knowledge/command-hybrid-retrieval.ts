@@ -4,8 +4,11 @@ import { knowledgeRepository } from "./repository.js"
 import { resolveKnowledgeResultLimit, searchKnowledgeDetailed, type KnowledgeResult } from "./document-retrieval.js"
 import { assertKnowledgeAccess } from "./access.js"
 import { rerankKnowledge } from "./retrieval-rerank.js"
-import { buildCommandRecommendationResult, selectRelevantCommandCandidates } from "./command-query-service.js"
+import { buildCommandRecommendationResult, findCommandMatches, selectRelevantCommandCandidates } from "./command-query-service.js"
+import { commandFramework } from "./command-framework.js"
+import { commandPrefixes } from "../core/message/command-prefixes.js"
 import { orderEquivalentCommandMatches, collapseEquivalentCommandMatches } from "./command-document-builder.js"
+import { isSendableCommand } from "./command-retrieval-text.js"
 
 type UnknownRecord = Record<string, unknown>
 
@@ -16,7 +19,6 @@ interface HybridOptions extends UnknownRecord {
 }
 
 interface CommandObserverLike {
-  recommendCommands(query: unknown, options?: UnknownRecord): UnknownRecord
   searchableCommands(): UnknownRecord[]
 }
 
@@ -58,6 +60,8 @@ export async function recommendCommandHybrid(observer: CommandObserverLike, quer
   const modelName = text(baseConfig.embeddingModel)
   const dimensions = numberValue(baseConfig.dimensions, 0)
   const commands = new Map(observer.searchableCommands().map(item => [text(item.id), item]))
+  const framework = commandFramework(opts.framework)
+  const evidence = [...commands.values()].filter(command => !framework || (commandFramework(command.sourceId) || command.framework) === framework)
   const candidateLimit = Math.max(limit, Math.min(100, numberValue(opts.lexicalLimit, 30)))
   const searchEvent = opts.event ? event : { isMaster: true, isGroup: false, user_id: "command-retrieval" }
   // 向量任务先启动；等待 embedding 的同时执行全文与本地精确匹配。
@@ -66,21 +70,22 @@ export async function recommendCommandHybrid(observer: CommandObserverLike, quer
       vectorCandidateLimit: numberValue(strategy.vectorCandidateLimit || record(knowledge.retrieval).vectorCandidateLimit, 30), limit: 30 })
     : Promise.resolve(null)
   const lexicalPromise = (async () => {
-    const local = observer.recommendCommands(query, { ...opts, prioritizeCommands: false, limit: candidateLimit })
-    const localRows = Array.isArray(local.results) ? local.results as UnknownRecord[] : []
+    // 此处只召回，合并所有路径后统一执行一次语义筛选。
+    const localRows = findCommandMatches(evidence, query, { ...opts, commandPrefixes: commandPrefixes(configStore.get()), minRelevance: record(knowledge.retrieval).minRelevance, prioritizeCommands: false, limit: candidateLimit })
+      .map(command => buildCommandRecommendationResult(command, query))
     let indexed: UnknownRecord[] = []
     let fallback = ""
     try {
       const searched = await searchKnowledgeDetailed(searchEvent, query, { knowledgeBaseIds: [BUILTIN_COMMANDS_ID], useVector: false, rerank: false, prioritizeCommands: false, candidateLimit, limit: 30, sendableCommandsOnly: true, framework: opts.framework, signal: opts.signal })
       indexed = searched.results.flatMap(item => {
         const command = commands.get(text(item.commandId || item.metadata.commandId))
-        return command ? [{ ...buildCommandRecommendationResult(command, query, { score: item.lexicalRelevance || 0, reason: "全文匹配指令说明与示例" }), lexicalRelevance: item.lexicalRelevance }] : []
+        return command && isSendableCommand(command) ? [{ ...buildCommandRecommendationResult(command, query, { score: item.lexicalRelevance || 0, reason: "全文匹配指令说明与示例" }), lexicalRelevance: item.lexicalRelevance, exactCommandMatch: item.exactCommandMatch }] : []
       })
       fallback = searched.retrieval.fallbackReasons?.join(";") || ""
     } catch { fallback = "fts_search_failed" }
     const combined = [...localRows.filter(item => item.exactCommandMatch), ...indexed, ...localRows]
     const results = [...new Map(combined.map(item => [text(item.id), item])).values()].slice(0, candidateLimit)
-    return { ...local, results, fallback }
+    return { results, fallback }
   })()
   const [lexicalSettled, vectorSettled] = await Promise.allSettled([lexicalPromise, vectorPromise])
   opts.signal?.throwIfAborted()
@@ -91,13 +96,16 @@ export async function recommendCommandHybrid(observer: CommandObserverLike, quer
     const results = collapseEquivalentCommandMatches(orderEquivalentCommandMatches(candidates.filter(item => commandAvailability(text(item.id), text(item.sourceId || "yunzai"), item, state).enabled))).slice(0, limit)
     return { query: text(query), generatedAt: new Date().toISOString(), count: results.length, results,
       knowledgeBase: { id: BUILTIN_COMMANDS_ID, name: base?.name || "内置指令知识库", description: base?.description || "", fieldDescription: baseConfig.fieldDescription || "" },
-      summary: results.length ? results.map((item, index) => `${index + 1}. ${text(record(item.recommendation).command || item.suggestedCommand || item.fnc)}：${text(record(item.recommendation).reason || item.reason || "匹配指令知识库")}`).join("\n") : "没有找到匹配的指令。",
-      retrieval: { candidates: candidates.length, ...retrieval, configuredMode: mode, commandOrdering: "relevance-with-command-priority" },
+      summary: results.length ? results.map((item, index) => `${index + 1}. ${text(record(item.recommendation).command || item.suggestedCommand)}：${text(record(item.recommendation).reason || item.reason || "匹配指令知识库")}`).join("\n") : retrieval.relevancePolicy === "best-match-unverified" ? "匹配的指令示例待核实，暂不推荐其他功能代替。" : retrieval.relevancePolicy === "ambiguous-request" ? "请求包含否定条件，暂不推荐可能相反的操作。" : "没有找到匹配的指令。",
+      retrieval: { candidates: candidates.length, ...retrieval, fallbackReasons: [...(Array.isArray(retrieval.fallbackReasons) ? retrieval.fallbackReasons : []), ...(retrieval.relevancePolicy === "best-match-unverified" ? ["best_match_unverified"] : [])], configuredMode: mode, commandOrdering: "relevance-with-command-priority" },
     }
   }
   const rerankRelevant = async (candidates: UnknownRecord[]): Promise<{ results: UnknownRecord[]; state: string; policy: string; filtered: number }> => {
-    const selected = selectRelevantCommandCandidates(candidates)
-    const reranked = await rerankKnowledge(event, text(query), selected.results.map(item => ({ ...item, id: text(item.id), title: text(item.suggestedCommand), content: text(item.retrievalText || item.description) + (item.retrievalText ? "" : "\n" + text(item.body)), score: numberValue(item.fusionScore), knowledgeBaseId: BUILTIN_COMMANDS_ID, fieldDescription: text(baseConfig.fieldDescription) })), record(knowledge.retrieval), opts.signal)
+    const state = await readCommandAvailability()
+    const enabled = (item: UnknownRecord): boolean => commandAvailability(text(item.id), text(item.sourceId || "yunzai"), item, state).enabled
+    const available = candidates.filter(enabled)
+    const selected = selectRelevantCommandCandidates(available, query, evidence.filter(enabled), numberValue(record(knowledge.retrieval).minRelevance, 0.55))
+    const reranked = await rerankKnowledge(event, text(query), selected.results.map(item => ({ ...item, id: text(item.id), title: text(item.title || item.suggestedCommand), content: text(item.retrievalText || item.description) + (item.retrievalText ? "" : "\n" + text(item.body)), score: numberValue(item.fusionScore), knowledgeBaseId: BUILTIN_COMMANDS_ID, fieldDescription: text(baseConfig.fieldDescription) })), record(knowledge.retrieval), opts.signal)
     const validated = ["applied", "cached"].includes(reranked.state)
     return { results: reranked.results, state: reranked.state, policy: selected.policy === "hybrid-candidates" && validated ? "rerank-validated" : selected.policy, filtered: candidates.length - reranked.results.length }
   }
@@ -132,7 +140,7 @@ export async function recommendCommandHybrid(observer: CommandObserverLike, quer
     if (vectorWeight <= 0) break
     const commandId = text(item.commandId || item.metadata.commandId)
     const command = commands.get(commandId)
-    if (!command || seenCommands.has(commandId)) continue
+    if (!command || !isSendableCommand(command) || seenCommands.has(commandId)) continue
     seenCommands.add(commandId)
     const current = fused.get(commandId) || {
       item: buildCommandRecommendationResult(command, query, {

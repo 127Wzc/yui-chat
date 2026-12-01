@@ -247,7 +247,18 @@ export const KnowledgeCommandWorkbench = {
     watch(sourceId, () => { selected.value = []; pluginFilter.value="";expanded.value=new Set() })
     watch(() => [pluginFilter.value,statusFilter.value,query.value], () => { selected.value=[]; if(pluginFilter.value || query.value || statusFilter.value)expanded.value=new Set(groups.value.map(group=>group.id)) })
     watch(() => props.refreshToken, () => { void refresh() })
-    onMounted(() => { void refresh(); void loadCollectSources(); timer = setInterval(() => { if (updates.value.pending && updates.value.exhausted < updates.value.pending && updates.value.configured && updates.value.available) void pollVectors() }, 2500) })
+    onMounted(() => {
+      void refresh()
+      void loadCollectSources()
+      let lastVectorPoll = 0
+      timer = setInterval(() => {
+        if (!updates.value.pending || !updates.value.configured || !updates.value.available) return
+        const interval = updates.value.exhausted < updates.value.pending ? 2500 : 60000
+        if (Date.now() - lastVectorPoll < interval) return
+        lastVectorPoll = Date.now()
+        void pollVectors()
+      }, 2500)
+    })
     onUnmounted(() => { disposed = true; revision++; importRevision++; clearInterval(timer); setDirtyScope("knowledge-command-workbench", false) })
     return { collectSource, collectSources, collectOptions, currentSource, collectFields, loadCollectSources, pluginFilter, statusFilter, pluginOptions, sourceCommands, groups, expanded, toggleGroup, selectGroup, groupSelected, setAvailability, view, titles, navigate, busy, loading, error, commands, query, sourceId, selected, sources, visible, allSelected, selectVisible, payload, fileName, fileInput, pasteOpen, policy, inputInfo, preview, inspect, readFile, dropFile, applyImport, collected, collect, downloadCollected, copy, preparationPrompt, offlineCommand, downloadGuide, exportSource, create, refresh, updates, retryVectors, logs, logPage, logTotal, changes, openLog, loadLogs, showLog, deleteSelected, operationLabel, edit: (row: Row) => emit("edit", row) }
   },

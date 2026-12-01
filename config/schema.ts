@@ -130,6 +130,7 @@ export const schema: SchemaGroup[] = [
       { path: "knowledge.retrieval.resultLimit", label: "全局召回数量上限", type: "number", description: "1–20 条，默认 5；所有知识库查询共用，调用方只能请求更少的结果。" },
       { path: "knowledge.retrieval.rerankResultLimit", label: "重排返回数量上限", type: "number", description: "1–20 条，默认 5；仅重排成功时生效，同时受全局召回上限和调用方数量限制。" },
       { path: "knowledge.retrieval.rerankMinScore", label: "重排最低分（null 为不截断）", type: "json", description: "默认 0.3；对话模型为 0–1，专用模型可能返回其他范围的原始分，越高越相关，需按模型调整。", advanced: true },
+      { path: "knowledge.indexing.integrityCheckIntervalHours", label: "索引自动巡检周期（小时）", type: "number", description: "默认 24 小时，0 关闭自动巡检，可手动触发。" },
       { path: "knowledge.indexing.globalEmbeddingTokensPerDay", label: "知识库 embedding 每日 Token 预算", type: "number", advanced: true },
       { path: "knowledge.indexing", label: "知识索引与 embedding 预算", type: "json" },
       { path: "knowledge.retrieval", label: "知识检索与重排参数", type: "json" },

@@ -10,6 +10,8 @@
 
 `017-knowledge-evaluation.sql` 增加 `knowledge_evaluation_state` 和 `knowledge_evaluation_runs`：前者保存当前题库 JSON、修订号和更新时间，后者保存独立题库/结果快照、数据指纹、任务状态、进度和有界错误说明。两者没有随当前题目更新而联动的外键，也不进入配置包白名单；通过评测专用鉴权接口导出。内置题库与初始成绩是只读资源，查看时不写数据库。
 
+`018-knowledge-vector-integrity.sql` 增加 `knowledge_index_checks` 和 `knowledge_vector_checks`。前者保存各库最近一次完整性校验结果及巡检起始时间，用于跨重启延续日程和复用校验结果；`last_scan_at` 为检查快照时间，`inspection_json.reconciledAt` 为待办登记完成时间，只读检查不推进补齐日程。后者按文档保存内容与模型版本摘要、缺失块数、一次自动补偿额度及冷却时间。文档删除时通过外键清理该记录，失败待办丢失或宿主重启时仍保留补偿额度。
+
 实线是数据库外键；虚线是同库内的投影或以业务键关联的关系（不以外键强制）。`memory_fts`、`knowledge_fts` 和每个 `vec_<space>` 均是可重建索引。
 
 ```mermaid
@@ -222,6 +224,8 @@ flowchart LR
 | state | `knowledge_fts` | 知识分块 FTS5 投影 | `chunk_id`, `knowledge_base_id`, 标题、正文 |
 | state | `knowledge_index_jobs` | 向量重建任务与进度 | `vector_space_id`, 状态、尝试、`progress_json` |
 | state | `knowledge_command_disabled` | 指令知识本地启停状态 | 来源、插件/指令类型、目标标识；独立于正文与向量 |
+| state | `knowledge_index_checks` | 各库巡检计划与最近一次校验 | 内容版本、空间、模型身份、检查结果及扫描时间 |
+| state | `knowledge_vector_checks` | 文档向量完整性与有限补偿记录 | 文档外键、版本摘要、缺块数、补偿额度、冷却与检查时间 |
 | state | `knowledge_vector_tasks` | 文档增量向量与旧块清理待办 | 文档/分块 ID、内容摘要、重试次数与错误 |
 | state | `knowledge_document_history` | 指令文档旧版本 | 永久来源键、完整快照、操作和时间；当前存在时保留两版 |
 | state | `knowledge_import_runs` | 导入及手动维护批次 | 来源、时间、新增/修改/删除/跳过数量 |

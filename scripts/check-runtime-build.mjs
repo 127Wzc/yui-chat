@@ -178,6 +178,7 @@ for (const relative of [
   "core/storage/sqlite/migrations/015-memory-incremental-updates.sql",
   "core/storage/sqlite/migrations/016-langfuse.sql",
   "core/storage/sqlite/migrations/017-knowledge-evaluation.sql",
+  "core/storage/sqlite/migrations/018-knowledge-vector-integrity.sql",
   "memory/maintenance.js",
   "memory/maintenance-data.js",
   "memory/maintenance-plan.js",

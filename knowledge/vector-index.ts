@@ -172,15 +172,26 @@ export class VectorIndex {
 
   /** 从相同模型空间按内容摘要复制真实向量；新 chunk ID 也可复用。 */
   async copyMatching(source: VectorSpace | null, target: VectorSpace, chunks: Array<{ id?: unknown; content_hash?: unknown }>): Promise<number> {
-    if (!source || source.id === target.id || !vectorSpaceMatches(source, target) || !chunks.length) return 0
-    const hashes = [...new Set(chunks.map(item => String(item.content_hash || "")))]
-    const rows = await sqliteClient.all<UnknownRecord>(
-      `SELECT r.content_hash, vec_to_json(v.embedding) AS vector FROM embedding_records r JOIN ${source.table} v ON v.record_id=r.id WHERE r.space_id=? AND r.owner_type='knowledge_chunk' AND r.content_hash IN (${hashes.map(() => "?").join(",")})`,
-      [source.id, ...hashes], "vectors",
-    )
-    const byHash = new Map(rows.map(row => [String(row.content_hash), String(row.vector)]))
-    const items = chunks.filter(item => byHash.has(String(item.content_hash))).map(item => ({ ownerType: "knowledge_chunk", ownerId: String(item.id), contentHash: String(item.content_hash), vector: JSON.parse(byHash.get(String(item.content_hash))!) as number[] }))
-    return this.upsertBatch(target, items)
+    if (!source || !vectorSpaceMatches(source, target) || !chunks.length) return 0
+    let copied = 0
+    for (let offset = 0; offset < chunks.length; offset += 400) {
+      const batch = chunks.slice(offset, offset + 400)
+      const hashes = [...new Set(batch.map(item => String(item.content_hash || "")))]
+      // 先从真实存在的记录中按摘要选一条，再序列化向量，避免重复正文放大高维数据传输。
+      const rows = await sqliteClient.all<UnknownRecord>(
+        `SELECT selected.content_hash, vec_to_json(v.embedding) AS vector FROM (
+          SELECT r.content_hash, MIN(r.id) AS record_id FROM embedding_records r JOIN ${source.table} present ON present.record_id=r.id
+          WHERE r.space_id=? AND r.owner_type='knowledge_chunk' AND r.content_hash IN (${hashes.map(() => "?").join(",")}) GROUP BY r.content_hash
+        ) selected JOIN ${source.table} v ON v.record_id=selected.record_id`,
+        [source.id, ...hashes], "vectors",
+      )
+      const byHash = new Map(rows.map(row => [String(row.content_hash), JSON.parse(String(row.vector)) as number[]]))
+      const items = batch.filter(item => byHash.has(String(item.content_hash))).map(item => ({ ownerType: "knowledge_chunk", ownerId: String(item.id), contentHash: String(item.content_hash), vector: byHash.get(String(item.content_hash))! }))
+      copied += await this.upsertBatch(target, items)
+      const verified = await this.indexedContentHashes(target, "knowledge_chunk", items.map(item => item.ownerId))
+      if (items.some(item => verified.get(item.ownerId) !== item.contentHash)) throw new Error("复用向量写入后校验失败")
+    }
+    return copied
   }
 
   async search(space: VectorSpace | null, vector: readonly number[], limit = 30, filter?: { ownerType: string; ownerIds: string[] }): Promise<VectorMatch[]> {

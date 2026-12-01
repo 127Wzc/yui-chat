@@ -426,13 +426,15 @@ try {
     assert.equal(offlineStates.get(ftsBase.id), "fts_ready")
   } finally { sqliteClient.status = availabilityOnlineStatus }
   const summaryAll = sqliteClient.all, summaryGet = sqliteClient.get
-  const forbidIndexScan = sql => assert(!/\b(?:knowledge_chunks|embedding_records|vec_[a-f0-9]+)\b/i.test(sql), "availability must not scan chunks or vector contents")
+  let physicalChecks = 0
+  const observeIndexScan = sql => { if (/\b(?:knowledge_chunks|embedding_records|vec_[a-f0-9]+)\b/i.test(sql)) physicalChecks++ }
   try {
-    sqliteClient.all = function (sql, ...args) { forbidIndexScan(sql); return summaryAll.call(this, sql, ...args) }
-    sqliteClient.get = function (sql, ...args) { forbidIndexScan(sql); return summaryGet.call(this, sql, ...args) }
+    sqliteClient.all = function (sql, ...args) { observeIndexScan(sql); return summaryAll.call(this, sql, ...args) }
+    sqliteClient.get = function (sql, ...args) { observeIndexScan(sql); return summaryGet.call(this, sql, ...args) }
     const summary = await knowledgeIndexJobs.retrievalStates([availabilityBase, ftsBase])
     assert.equal(summary.get(repairBase.id), "ready"); assert.equal(summary.get(ftsBase.id), "fts_ready")
   } finally { sqliteClient.all = summaryAll; sqliteClient.get = summaryGet }
+  assert.equal(physicalChecks, 0, "availability reuses a verified snapshot without repeating the physical scan")
   assert.equal(adapterCalls.length, availabilityCalls, "availability checks never call embedding models")
 
   // Paused staging can also lose a vec row while retaining embedding_records.

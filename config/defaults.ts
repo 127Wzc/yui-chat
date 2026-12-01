@@ -675,6 +675,7 @@ export const defaults = {
     enabled: true,
     commandPrefixes: ["#", "/", "*"],
     indexing: {
+      integrityCheckIntervalHours: 24,
       maxFileBytes: 10485760,
       maxChunksPerKnowledgeBase: 100000,
       // 管理员可按部署规模调整；设为 0 表示不启用本地每日 Token 上限。

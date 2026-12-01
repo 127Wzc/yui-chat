@@ -1,0 +1,2642 @@
+{
+  "version": 1,
+  "k": 5,
+  "framework": "gscore",
+  "description": "跨框架文档专项词法评测：GSCore固定开发回归及12条独立功能题；AstrBot区分题用于文案开发验证。按真实永久文档ID绑定，不伪造JavaScript正则。",
+  "corpora": [
+    {
+      "file": "gscore-commands-prepared.json",
+      "sourceId": "gscore",
+      "documentIds": "all"
+    },
+    {
+      "file": "commands-prepared.json",
+      "sourceId": "yunzai",
+      "documentIds": [
+        "cmd-55d689c0baf2258ea4892290d529cced848ced970c22239b42d1fa645fa0a669",
+        "cmd-243ebe48f9a09c4a2c517adb45df8019edcbdf7372fa8b439b71712264716034",
+        "cmd-fecd2b540dcbe89cf1ef7ba3a5e0396e5a04a1b6315dd7233471638bf674a141",
+        "cmd-fb28c55f629ad040c1e966945d8c89497ae0c4225ab26a42e6f6520ff191fdf1",
+        "cmd-b5b9946b67f6af1a607b90b6c6d03202e281405fb5ef184ac83d69222e70dbbc",
+        "cmd-02c6d8e16c7fe083b9c405daee8027789b3971f2c76b5506e335d4fc0bcfe0de"
+      ]
+    },
+    {
+      "file": "astrbot-commands-prepared.json",
+      "sourceId": "astrbot",
+      "documentIds": "all"
+    }
+  ],
+  "cases": [
+    {
+      "id": "pending-knowledge-155",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "RoverSign 开启配置 需要哪些设置项",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-3549cb066f5378a058694f274c6b8559d8cafa1f1efff5755cea7fdc8a38d9cb"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-155",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "RoverSign 开启配置 需要哪些设置项",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-3549cb066f5378a058694f274c6b8559d8cafa1f1efff5755cea7fdc8a38d9cb"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-156",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "RoverSign 关闭配置 需要哪些设置项",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-498603d6225657f4528e17ee39f6e2d5a0a94dbfe759fbcb25a3958fd2d60b80"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-156",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "RoverSign 关闭配置 需要哪些设置项",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-498603d6225657f4528e17ee39f6e2d5a0a94dbfe759fbcb25a3958fd2d60b80"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-191",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "ScoreEcho 支持哪些语言代码",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-66577bef604b846621707e43243b9c9929e92b2d08fd8c94215785eb5386ff6b"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-191",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "ScoreEcho 支持哪些语言代码",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-66577bef604b846621707e43243b9c9929e92b2d08fd8c94215785eb5386ff6b"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-283",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "鸣潮 角色面板 角色名 格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-25f7f7210c917236235ad7890b6ace01a2a604669d4d64cb435c88c8f735e803",
+          "cmd-4eaea88e29592c9f1b12318053eeb559e90e66c6543c68831e27f6d6a0ef9bd1"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-283",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 角色面板 角色名 格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-25f7f7210c917236235ad7890b6ace01a2a604669d4d64cb435c88c8f735e803",
+          "cmd-4eaea88e29592c9f1b12318053eeb559e90e66c6543c68831e27f6d6a0ef9bd1"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-284",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "鸣潮 查询角色 角色标识 格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-25f7f7210c917236235ad7890b6ace01a2a604669d4d64cb435c88c8f735e803",
+          "cmd-4eaea88e29592c9f1b12318053eeb559e90e66c6543c68831e27f6d6a0ef9bd1"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-284",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 查询角色 角色标识 格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-25f7f7210c917236235ad7890b6ace01a2a604669d4d64cb435c88c8f735e803",
+          "cmd-4eaea88e29592c9f1b12318053eeb559e90e66c6543c68831e27f6d6a0ef9bd1"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-291",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "鸣潮 配置 设置项 取值",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-c8e4cb7764ba7dd25c343c7c490d7754bafcc11d79bee81f06e50b13e01b3dde"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-291",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 配置 设置项 取值",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-c8e4cb7764ba7dd25c343c7c490d7754bafcc11d79bee81f06e50b13e01b3dde"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-425",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "鸣潮 删除群成员 UID 影响范围",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-100e081480fd7539c88ece253e99435f7ed23090232b4719e7bc3afd243e544f"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-425",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 删除群成员 UID 影响范围",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-100e081480fd7539c88ece253e99435f7ed23090232b4719e7bc3afd243e544f"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-427",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "鸣潮 订阅评分权重 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-bc4a3a6f058a67cddf4729cf959ce6d0b950238309b57431bffaec3a90983a25",
+          "cmd-bbf4b93e05ee563dd0f648ff348e6dbd2f2c3d999db9fef756463502245a631e"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-427",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 订阅评分权重 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-bc4a3a6f058a67cddf4729cf959ce6d0b950238309b57431bffaec3a90983a25",
+          "cmd-bbf4b93e05ee563dd0f648ff348e6dbd2f2c3d999db9fef756463502245a631e"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-428",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "鸣潮 导入评分权重 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-0988e85b7ce59dc45e785691d4255836ba04b9a94eb93dc92cabdd07153fe57b",
+          "cmd-81501f9d0c69eba7533f9e6a6d1259ffda3fcbd7467b6b2367d793a753ec4840"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-428",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 导入评分权重 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-0988e85b7ce59dc45e785691d4255836ba04b9a94eb93dc92cabdd07153fe57b",
+          "cmd-81501f9d0c69eba7533f9e6a6d1259ffda3fcbd7467b6b2367d793a753ec4840"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-429",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "鸣潮 訂閱權重 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-bc4a3a6f058a67cddf4729cf959ce6d0b950238309b57431bffaec3a90983a25",
+          "cmd-bbf4b93e05ee563dd0f648ff348e6dbd2f2c3d999db9fef756463502245a631e"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-429",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 訂閱權重 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-bc4a3a6f058a67cddf4729cf959ce6d0b950238309b57431bffaec3a90983a25",
+          "cmd-bbf4b93e05ee563dd0f648ff348e6dbd2f2c3d999db9fef756463502245a631e"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-430",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "鸣潮 導入權重 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-0988e85b7ce59dc45e785691d4255836ba04b9a94eb93dc92cabdd07153fe57b",
+          "cmd-81501f9d0c69eba7533f9e6a6d1259ffda3fcbd7467b6b2367d793a753ec4840"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-430",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 導入權重 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-0988e85b7ce59dc45e785691d4255836ba04b9a94eb93dc92cabdd07153fe57b",
+          "cmd-81501f9d0c69eba7533f9e6a6d1259ffda3fcbd7467b6b2367d793a753ec4840"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-485",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 手动重载插件 插件标识",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-ff0cddd6ea401749b4426145f24d83d44759832a7ba8b67e3432051df247241c",
+          "cmd-97704018110820eb0be0f35773aa4922dba6f642e96fa90ad1d9dc03e0f512d5"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-485",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 手动重载插件 插件标识",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-ff0cddd6ea401749b4426145f24d83d44759832a7ba8b67e3432051df247241c",
+          "cmd-97704018110820eb0be0f35773aa4922dba6f642e96fa90ad1d9dc03e0f512d5"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-486",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 重载插件 参数格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-ff0cddd6ea401749b4426145f24d83d44759832a7ba8b67e3432051df247241c",
+          "cmd-97704018110820eb0be0f35773aa4922dba6f642e96fa90ad1d9dc03e0f512d5"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-486",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 重载插件 参数格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-ff0cddd6ea401749b4426145f24d83d44759832a7ba8b67e3432051df247241c",
+          "cmd-97704018110820eb0be0f35773aa4922dba6f642e96fa90ad1d9dc03e0f512d5"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-501",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 卸载插件 标识格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-4b1caba0b06c4aedc627fd1fdfc97f0e6e19fbbc40c7fa9c7cc1515649ada34c"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-501",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 卸载插件 标识格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-4b1caba0b06c4aedc627fd1fdfc97f0e6e19fbbc40c7fa9c7cc1515649ada34c"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-502",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 安装插件 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-378d1481f40145001b6b6ccca33d9d6bbe937ab2cb9a98fe19973631db8c6ef7"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-502",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 安装插件 来源格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-378d1481f40145001b6b6ccca33d9d6bbe937ab2cb9a98fe19973631db8c6ef7"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-504",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 更新插件 目标标识",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-30f1c03eb6e7aa5f8125845893ee1ea9317f14b539041275ed1a7c7c50b589f1"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-504",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 更新插件 目标标识",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-30f1c03eb6e7aa5f8125845893ee1ea9317f14b539041275ed1a7c7c50b589f1"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-505",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 强制更新插件 目标标识",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-df08d3f17e3bac776714e6b54420442bb47b9638962ebf8fa1078ed9637f1f45",
+          "cmd-926c7e0f6b82e80890b0834921b6f48d515d48094118397998f52dd34a50c63b"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-505",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 强制更新插件 目标标识",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-df08d3f17e3bac776714e6b54420442bb47b9638962ebf8fa1078ed9637f1f45",
+          "cmd-926c7e0f6b82e80890b0834921b6f48d515d48094118397998f52dd34a50c63b"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-506",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 强行强制更新插件 目标标识",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-df08d3f17e3bac776714e6b54420442bb47b9638962ebf8fa1078ed9637f1f45",
+          "cmd-926c7e0f6b82e80890b0834921b6f48d515d48094118397998f52dd34a50c63b"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-506",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 强行强制更新插件 目标标识",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-df08d3f17e3bac776714e6b54420442bb47b9638962ebf8fa1078ed9637f1f45",
+          "cmd-926c7e0f6b82e80890b0834921b6f48d515d48094118397998f52dd34a50c63b"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-515",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 添加Cookie 凭据格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-f7f03bdd3813f998c30cfd0327018f4ee0a1d0ebb606921849942bfd31cd2d66"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-515",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 添加Cookie 凭据格式",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-f7f03bdd3813f998c30cfd0327018f4ee0a1d0ebb606921849942bfd31cd2d66"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-516",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore mys设备登录 后续输入",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+          "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+          "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+          "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-516",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore mys设备登录 后续输入",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+          "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+          "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+          "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-517",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore mys设备登陆 后续输入",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+          "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+          "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+          "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-517",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore mys设备登陆 后续输入",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+          "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+          "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+          "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-518",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore mys绑定设备 所需字段",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-8f843d6ea2aa50099414bc1167465e46bd41d8924e0f1d06922628f503ec26b5",
+          "cmd-b03ecf44d2f82357e256e14d6e3e2046d1629ff9277dacad27ac476ad8a70886"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-518",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore mys绑定设备 所需字段",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-8f843d6ea2aa50099414bc1167465e46bd41d8924e0f1d06922628f503ec26b5",
+          "cmd-b03ecf44d2f82357e256e14d6e3e2046d1629ff9277dacad27ac476ad8a70886"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-519",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 设备登录 后续输入",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+          "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+          "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+          "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-519",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 设备登录 后续输入",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+          "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+          "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+          "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-520",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 设备登陆 后续输入",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+          "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+          "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+          "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-520",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 设备登陆 后续输入",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+          "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+          "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+          "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-521",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 绑定设备 所需字段",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-8f843d6ea2aa50099414bc1167465e46bd41d8924e0f1d06922628f503ec26b5",
+          "cmd-b03ecf44d2f82357e256e14d6e3e2046d1629ff9277dacad27ac476ad8a70886"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-521",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 绑定设备 所需字段",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-8f843d6ea2aa50099414bc1167465e46bd41d8924e0f1d06922628f503ec26b5",
+          "cmd-b03ecf44d2f82357e256e14d6e3e2046d1629ff9277dacad27ac476ad8a70886"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-522",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 关闭测试项 取值",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-9ba595c8181ca0ff25ac1b76a45bc9e83b624e1a760116bc87d4bfd37d751d5d"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-522",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 关闭测试项 取值",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-9ba595c8181ca0ff25ac1b76a45bc9e83b624e1a760116bc87d4bfd37d751d5d"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-523",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 开启测试项 取值",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-2b2657c11a71aefa3bfb2f55bc1629e72909fb06dce4843d9abdfa76a570ebd8"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-523",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 开启测试项 取值",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-2b2657c11a71aefa3bfb2f55bc1629e72909fb06dce4843d9abdfa76a570ebd8"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-527",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 前缀匹配测试 后续文本",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-362b63586e22f19f764d1e3f49ec94bd1cee77933221d14037038f06556bd72a"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-527",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 前缀匹配测试 后续文本",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-362b63586e22f19f764d1e3f49ec94bd1cee77933221d14037038f06556bd72a"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "pending-knowledge-528",
+      "family": "pending-knowledge",
+      "split": "development",
+      "scope": "search",
+      "query": "GSCore 后缀匹配测试 前置文本",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-9d0eba735962e14fe845aff2c889014d34bab2095c2699291bd719b21ef24e05"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "pending-recommend-528",
+      "family": "pending-recommend",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 后缀匹配测试 前置文本",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-9d0eba735962e14fe845aff2c889014d34bab2095c2699291bd719b21ef24e05"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "blacklist-add",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 加入黑名单",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-72d6eb14433f971b9e076535b1911d3c20c2c89fb1476e813de5fa2a2121094f",
+          "cmd-92a84f8eff92a1f96b9267fe31454fcec99011686af169e7906de730cfb91d8a",
+          "cmd-8229e0c127e7a46d9e1c7eca8cd8bc67333bbb689805628fca189d5ef2ceef23"
+        ],
+        "forbiddenIds": [
+          "cmd-7a5e8f34b263a73110c3b642f3e00157ec66ca5cd23fef08c0149cb3ce2e7e30",
+          "cmd-24fa05441ae5a4c6ff15ebde9b8ff89e8775c04c60f2bcb7e7e701beb8ea1507",
+          "cmd-a6f84090d77bf61e298b91c9cbbabf11ed79a7d74689f31cc48ec26950b25983",
+          "cmd-77a44135a997de25c00995f4c9c97e331242fa259c2cbf9aa7f4cecfb13acdf0"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "blacklist-remove",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 移出黑名单",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-7a5e8f34b263a73110c3b642f3e00157ec66ca5cd23fef08c0149cb3ce2e7e30",
+          "cmd-24fa05441ae5a4c6ff15ebde9b8ff89e8775c04c60f2bcb7e7e701beb8ea1507",
+          "cmd-a6f84090d77bf61e298b91c9cbbabf11ed79a7d74689f31cc48ec26950b25983",
+          "cmd-77a44135a997de25c00995f4c9c97e331242fa259c2cbf9aa7f4cecfb13acdf0"
+        ],
+        "forbiddenIds": [
+          "cmd-72d6eb14433f971b9e076535b1911d3c20c2c89fb1476e813de5fa2a2121094f",
+          "cmd-92a84f8eff92a1f96b9267fe31454fcec99011686af169e7906de730cfb91d8a",
+          "cmd-8229e0c127e7a46d9e1c7eca8cd8bc67333bbb689805628fca189d5ef2ceef23"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "core-update",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 普通更新",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-7d3b75fad9723b720e26967069cd386fd9039b65d758c8ad93ea68a5c83a6bb6"
+        ],
+        "forbiddenIds": [
+          "cmd-7099d32754de791c909e512a838c90e10e9d4a9938c9228c0890088ca5099daf",
+          "cmd-ea64f3afc971a78aa929181fed512b531ec292cd7f3784d00adf753fdfe651c1",
+          "cmd-6170acd85ee8c63e603fddf5438ff01233271fd1d1958c0ff8077dfc238f16a1",
+          "cmd-5fc261edacde5a3578961dfc617f8b16e67949b229b65acbe146624038a9442b",
+          "cmd-e21b9be5a478ed8e93ba4288fd4eaa9e266f10f7ce32df0769fae6a3e6e1f727",
+          "cmd-bf21e0be9c72226e5ad1ca5aef6425a9d3cafcf9e3775276168c15e17e325821"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "core-force-update",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 强制更新",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-7099d32754de791c909e512a838c90e10e9d4a9938c9228c0890088ca5099daf"
+        ],
+        "forbiddenIds": [
+          "cmd-7d3b75fad9723b720e26967069cd386fd9039b65d758c8ad93ea68a5c83a6bb6"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "core-batch-update",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 批量更新",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-ea64f3afc971a78aa929181fed512b531ec292cd7f3784d00adf753fdfe651c1"
+        ],
+        "forbiddenIds": [
+          "cmd-6170acd85ee8c63e603fddf5438ff01233271fd1d1958c0ff8077dfc238f16a1",
+          "cmd-5fc261edacde5a3578961dfc617f8b16e67949b229b65acbe146624038a9442b",
+          "cmd-e21b9be5a478ed8e93ba4288fd4eaa9e266f10f7ce32df0769fae6a3e6e1f727",
+          "cmd-bf21e0be9c72226e5ad1ca5aef6425a9d3cafcf9e3775276168c15e17e325821"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "core-force-batch",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 强制批量更新",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-6170acd85ee8c63e603fddf5438ff01233271fd1d1958c0ff8077dfc238f16a1",
+          "cmd-5fc261edacde5a3578961dfc617f8b16e67949b229b65acbe146624038a9442b",
+          "cmd-e21b9be5a478ed8e93ba4288fd4eaa9e266f10f7ce32df0769fae6a3e6e1f727",
+          "cmd-bf21e0be9c72226e5ad1ca5aef6425a9d3cafcf9e3775276168c15e17e325821"
+        ],
+        "forbiddenIds": [
+          "cmd-ea64f3afc971a78aa929181fed512b531ec292cd7f3784d00adf753fdfe651c1"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "panel-image",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 压缩面板图",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-f378c548cc76715a78eb35da6e658da25d6e90f2e6e0f5253736bec4bc44aba9",
+          "cmd-2bda2d472eb9cb98fc54f8998d68ae485f85b251eaa90315de683e17df877f91",
+          "cmd-92bec6f4071eb36168aee45bcdb9937ad1a94429f8583ee21e0478b7f667031b",
+          "cmd-2a91f05f5133ae0a6fdb06297ec43845434a785c2a31aae6ecf3d57dda83ba6c"
+        ],
+        "forbiddenIds": [
+          "cmd-b93e890edf71247d8ffe61b5b42eafd4267397c9a687f9427a16a3a127d54e7b",
+          "cmd-f7d7a6422a1f58083e6ca1e3b4d3a2342d1ba9a6bea05a11d35593955d9633cb"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "background-image",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 压缩背景图",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-b93e890edf71247d8ffe61b5b42eafd4267397c9a687f9427a16a3a127d54e7b"
+        ],
+        "forbiddenIds": [
+          "cmd-f378c548cc76715a78eb35da6e658da25d6e90f2e6e0f5253736bec4bc44aba9",
+          "cmd-2bda2d472eb9cb98fc54f8998d68ae485f85b251eaa90315de683e17df877f91",
+          "cmd-92bec6f4071eb36168aee45bcdb9937ad1a94429f8583ee21e0478b7f667031b",
+          "cmd-2a91f05f5133ae0a6fdb06297ec43845434a785c2a31aae6ecf3d57dda83ba6c",
+          "cmd-f7d7a6422a1f58083e6ca1e3b4d3a2342d1ba9a6bea05a11d35593955d9633cb"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "stamina-image",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 压缩体力图",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-f7d7a6422a1f58083e6ca1e3b4d3a2342d1ba9a6bea05a11d35593955d9633cb"
+        ],
+        "forbiddenIds": [
+          "cmd-f378c548cc76715a78eb35da6e658da25d6e90f2e6e0f5253736bec4bc44aba9",
+          "cmd-2bda2d472eb9cb98fc54f8998d68ae485f85b251eaa90315de683e17df877f91",
+          "cmd-92bec6f4071eb36168aee45bcdb9937ad1a94429f8583ee21e0478b7f667031b",
+          "cmd-2a91f05f5133ae0a6fdb06297ec43845434a785c2a31aae6ecf3d57dda83ba6c",
+          "cmd-b93e890edf71247d8ffe61b5b42eafd4267397c9a687f9427a16a3a127d54e7b"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "matrix-rate",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 矩阵出场率",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-9b9a27650354f00efd34216f51e1606b0a7ff46ccf55afef435fd5f7fd931b31"
+        ],
+        "forbiddenIds": [
+          "cmd-8d79d5de89807c7ed1ccbd5907240e818c5a022821922fcf0a0b674b0cc7f04f",
+          "cmd-d1773ecb7da253ceae6222ec3f34383947b4b6c984adf67984bafc31c1af1551",
+          "cmd-14855f510a40fea103081ce7f18fa431f08238182443bb576d5864d7bb83bd0d",
+          "cmd-c91ca06bda4f2ecac01013e33018e7caef552ce167e83282a8f67cdad2f48833"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "matrix-popular",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 矩阵热门配队",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-8d79d5de89807c7ed1ccbd5907240e818c5a022821922fcf0a0b674b0cc7f04f",
+          "cmd-d1773ecb7da253ceae6222ec3f34383947b4b6c984adf67984bafc31c1af1551"
+        ],
+        "forbiddenIds": [
+          "cmd-9b9a27650354f00efd34216f51e1606b0a7ff46ccf55afef435fd5f7fd931b31",
+          "cmd-14855f510a40fea103081ce7f18fa431f08238182443bb576d5864d7bb83bd0d",
+          "cmd-c91ca06bda4f2ecac01013e33018e7caef552ce167e83282a8f67cdad2f48833"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "matrix-score",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 矩阵高分配队",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-14855f510a40fea103081ce7f18fa431f08238182443bb576d5864d7bb83bd0d",
+          "cmd-c91ca06bda4f2ecac01013e33018e7caef552ce167e83282a8f67cdad2f48833"
+        ],
+        "forbiddenIds": [
+          "cmd-9b9a27650354f00efd34216f51e1606b0a7ff46ccf55afef435fd5f7fd931b31",
+          "cmd-8d79d5de89807c7ed1ccbd5907240e818c5a022821922fcf0a0b674b0cc7f04f",
+          "cmd-d1773ecb7da253ceae6222ec3f34383947b4b6c984adf67984bafc31c1af1551"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "calendar-personal",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 个人日历",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-32d36329259a93589d62e6f39eb7903bdd8a554f964c00cadcebb9ce1a84ceca",
+          "cmd-dc647478aecb70f3b9f5d7ef36a2b5d86f856e22af3162f1ccca93556b9003ed",
+          "cmd-1896a2675481c258c03618bb65454781b71c24a02970d4294fa6d5a326bbcf71",
+          "cmd-731f1f4d19c414c4306876082a6e7039b8bc933425a457cde238b3460d8fab1b",
+          "cmd-156ae8c2d8b52585a08f879e0d0c33d4a0da3997a716185c550ee8f6f5ff866b"
+        ],
+        "forbiddenIds": [
+          "cmd-9ea35ad26b610876daa9aea5b65241c1589392e89c81ab72ba087deb5f68ca37",
+          "cmd-1c498a6c14ce42cca3e22479a6706d00794825813e876cea8ab6e840d3ea42ee",
+          "cmd-5af3ce165103614fdb33a8fd5a9606982ed0688fa43cba7e5660deee12e2bd22",
+          "cmd-3fe508f2c4269cba62527c43ca896232b2f637430e0eaca0ce0533aac5a78663",
+          "cmd-973a1e0dc1ad55aa8af66af15264b8e5873416cd59386e4b92fa1fb629024cc8",
+          "cmd-62ad1d9fff5d392ec0f7d6db85f6443c58ecf2c797f2dd76f5aa912e5a49599f"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "calendar-event",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 活动日历",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-9ea35ad26b610876daa9aea5b65241c1589392e89c81ab72ba087deb5f68ca37",
+          "cmd-1c498a6c14ce42cca3e22479a6706d00794825813e876cea8ab6e840d3ea42ee",
+          "cmd-5af3ce165103614fdb33a8fd5a9606982ed0688fa43cba7e5660deee12e2bd22"
+        ],
+        "forbiddenIds": [
+          "cmd-32d36329259a93589d62e6f39eb7903bdd8a554f964c00cadcebb9ce1a84ceca",
+          "cmd-dc647478aecb70f3b9f5d7ef36a2b5d86f856e22af3162f1ccca93556b9003ed",
+          "cmd-1896a2675481c258c03618bb65454781b71c24a02970d4294fa6d5a326bbcf71",
+          "cmd-731f1f4d19c414c4306876082a6e7039b8bc933425a457cde238b3460d8fab1b",
+          "cmd-156ae8c2d8b52585a08f879e0d0c33d4a0da3997a716185c550ee8f6f5ff866b",
+          "cmd-3fe508f2c4269cba62527c43ca896232b2f637430e0eaca0ce0533aac5a78663",
+          "cmd-973a1e0dc1ad55aa8af66af15264b8e5873416cd59386e4b92fa1fb629024cc8",
+          "cmd-62ad1d9fff5d392ec0f7d6db85f6443c58ecf2c797f2dd76f5aa912e5a49599f"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "calendar-pool",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 当前卡池",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-3fe508f2c4269cba62527c43ca896232b2f637430e0eaca0ce0533aac5a78663",
+          "cmd-973a1e0dc1ad55aa8af66af15264b8e5873416cd59386e4b92fa1fb629024cc8",
+          "cmd-62ad1d9fff5d392ec0f7d6db85f6443c58ecf2c797f2dd76f5aa912e5a49599f"
+        ],
+        "forbiddenIds": [
+          "cmd-32d36329259a93589d62e6f39eb7903bdd8a554f964c00cadcebb9ce1a84ceca",
+          "cmd-dc647478aecb70f3b9f5d7ef36a2b5d86f856e22af3162f1ccca93556b9003ed",
+          "cmd-1896a2675481c258c03618bb65454781b71c24a02970d4294fa6d5a326bbcf71",
+          "cmd-731f1f4d19c414c4306876082a6e7039b8bc933425a457cde238b3460d8fab1b",
+          "cmd-156ae8c2d8b52585a08f879e0d0c33d4a0da3997a716185c550ee8f6f5ff866b",
+          "cmd-9ea35ad26b610876daa9aea5b65241c1589392e89c81ab72ba087deb5f68ca37",
+          "cmd-1c498a6c14ce42cca3e22479a6706d00794825813e876cea8ab6e840d3ea42ee",
+          "cmd-5af3ce165103614fdb33a8fd5a9606982ed0688fa43cba7e5660deee12e2bd22"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "scratch-read",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "NTE 查看刮刮乐",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-de027a433a4ed523277d06c946442d19dfb1c35c970b1a60e261aafde0abc144"
+        ],
+        "forbiddenIds": [
+          "cmd-9217a4ca1cd197546fb597a4f1684d3005d703a174fc6c103e12736e3eff0af7",
+          "cmd-17ea854906e500250a7a9ddc7a21154d875e74f12eec74388202a3db14ecf836"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "scratch-refresh",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "NTE 刷新刮刮乐",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-17ea854906e500250a7a9ddc7a21154d875e74f12eec74388202a3db14ecf836"
+        ],
+        "forbiddenIds": [
+          "cmd-de027a433a4ed523277d06c946442d19dfb1c35c970b1a60e261aafde0abc144",
+          "cmd-9217a4ca1cd197546fb597a4f1684d3005d703a174fc6c103e12736e3eff0af7"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "scratch-force",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "NTE 强制刷新刮刮乐",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-9217a4ca1cd197546fb597a4f1684d3005d703a174fc6c103e12736e3eff0af7"
+        ],
+        "forbiddenIds": [
+          "cmd-de027a433a4ed523277d06c946442d19dfb1c35c970b1a60e261aafde0abc144",
+          "cmd-17ea854906e500250a7a9ddc7a21154d875e74f12eec74388202a3db14ecf836"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "score-bind",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "ScoreEcho 绑定账号",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-882fca0ccbc316b2eb5631bf92c73012dd6dd007576708a03a57cb7c1e0b5862",
+          "cmd-97cc11417b611becd680357a25c4ab7ab7cdf3b99b38afa635aeafcbf5e20602"
+        ],
+        "forbiddenIds": [
+          "cmd-307a6dbf7f950336ed5f4503cafa7c86b90271a509abc78cb309446640a556d0",
+          "cmd-79831776689d17e9fa475dfefcf36b3ca9b838f61ebc3cb034128790bdf8ed74",
+          "cmd-a4e1ba57dc359a356a6ec4f899dac10d67cd2300bf02fc80e0dba9129910a4df",
+          "cmd-30c04855bba02fa9082ed26a3a9fee953e5d9fa98a6a8c22a6d08c61f41a81e9",
+          "cmd-c356045c00142c554fbae83bcd3d7aa566a3248d2e0b2bb53450b69818f07ab8",
+          "cmd-3ba8cb1a1abbddd68a6f0aabd664bbff238f1294b026c6d0bc8cc165957a530e",
+          "cmd-0ce75931a3c8b2a1f70a88753735c94e8df5b4f50a5b80c96997771f40c69924"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "score-switch",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "ScoreEcho 切换绑定账号",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-307a6dbf7f950336ed5f4503cafa7c86b90271a509abc78cb309446640a556d0",
+          "cmd-79831776689d17e9fa475dfefcf36b3ca9b838f61ebc3cb034128790bdf8ed74"
+        ],
+        "forbiddenIds": [
+          "cmd-882fca0ccbc316b2eb5631bf92c73012dd6dd007576708a03a57cb7c1e0b5862",
+          "cmd-97cc11417b611becd680357a25c4ab7ab7cdf3b99b38afa635aeafcbf5e20602",
+          "cmd-a4e1ba57dc359a356a6ec4f899dac10d67cd2300bf02fc80e0dba9129910a4df",
+          "cmd-30c04855bba02fa9082ed26a3a9fee953e5d9fa98a6a8c22a6d08c61f41a81e9",
+          "cmd-c356045c00142c554fbae83bcd3d7aa566a3248d2e0b2bb53450b69818f07ab8",
+          "cmd-3ba8cb1a1abbddd68a6f0aabd664bbff238f1294b026c6d0bc8cc165957a530e",
+          "cmd-0ce75931a3c8b2a1f70a88753735c94e8df5b4f50a5b80c96997771f40c69924"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "score-view",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "ScoreEcho 查看账号绑定",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-a4e1ba57dc359a356a6ec4f899dac10d67cd2300bf02fc80e0dba9129910a4df"
+        ],
+        "forbiddenIds": [
+          "cmd-882fca0ccbc316b2eb5631bf92c73012dd6dd007576708a03a57cb7c1e0b5862",
+          "cmd-97cc11417b611becd680357a25c4ab7ab7cdf3b99b38afa635aeafcbf5e20602",
+          "cmd-307a6dbf7f950336ed5f4503cafa7c86b90271a509abc78cb309446640a556d0",
+          "cmd-79831776689d17e9fa475dfefcf36b3ca9b838f61ebc3cb034128790bdf8ed74",
+          "cmd-30c04855bba02fa9082ed26a3a9fee953e5d9fa98a6a8c22a6d08c61f41a81e9",
+          "cmd-c356045c00142c554fbae83bcd3d7aa566a3248d2e0b2bb53450b69818f07ab8",
+          "cmd-3ba8cb1a1abbddd68a6f0aabd664bbff238f1294b026c6d0bc8cc165957a530e",
+          "cmd-0ce75931a3c8b2a1f70a88753735c94e8df5b4f50a5b80c96997771f40c69924"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "score-delete",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "ScoreEcho 删除账号绑定",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-30c04855bba02fa9082ed26a3a9fee953e5d9fa98a6a8c22a6d08c61f41a81e9",
+          "cmd-c356045c00142c554fbae83bcd3d7aa566a3248d2e0b2bb53450b69818f07ab8"
+        ],
+        "forbiddenIds": [
+          "cmd-882fca0ccbc316b2eb5631bf92c73012dd6dd007576708a03a57cb7c1e0b5862",
+          "cmd-97cc11417b611becd680357a25c4ab7ab7cdf3b99b38afa635aeafcbf5e20602",
+          "cmd-307a6dbf7f950336ed5f4503cafa7c86b90271a509abc78cb309446640a556d0",
+          "cmd-79831776689d17e9fa475dfefcf36b3ca9b838f61ebc3cb034128790bdf8ed74",
+          "cmd-a4e1ba57dc359a356a6ec4f899dac10d67cd2300bf02fc80e0dba9129910a4df",
+          "cmd-3ba8cb1a1abbddd68a6f0aabd664bbff238f1294b026c6d0bc8cc165957a530e",
+          "cmd-0ce75931a3c8b2a1f70a88753735c94e8df5b4f50a5b80c96997771f40c69924"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "score-delete-all",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "ScoreEcho 删除全部账号绑定",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-3ba8cb1a1abbddd68a6f0aabd664bbff238f1294b026c6d0bc8cc165957a530e",
+          "cmd-0ce75931a3c8b2a1f70a88753735c94e8df5b4f50a5b80c96997771f40c69924"
+        ],
+        "forbiddenIds": [
+          "cmd-882fca0ccbc316b2eb5631bf92c73012dd6dd007576708a03a57cb7c1e0b5862",
+          "cmd-97cc11417b611becd680357a25c4ab7ab7cdf3b99b38afa635aeafcbf5e20602",
+          "cmd-307a6dbf7f950336ed5f4503cafa7c86b90271a509abc78cb309446640a556d0",
+          "cmd-79831776689d17e9fa475dfefcf36b3ca9b838f61ebc3cb034128790bdf8ed74",
+          "cmd-a4e1ba57dc359a356a6ec4f899dac10d67cd2300bf02fc80e0dba9129910a4df",
+          "cmd-30c04855bba02fa9082ed26a3a9fee953e5d9fa98a6a8c22a6d08c61f41a81e9",
+          "cmd-c356045c00142c554fbae83bcd3d7aa566a3248d2e0b2bb53450b69818f07ab8"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "role-refresh",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 刷新角色面板",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-fa9003e7c156ce98a51335059eabd9ed0eb1991ea72cb14ded098097e891372e",
+          "cmd-478245f1772f70339791b288f55b88d3a1df4b5f6a7e7410d66702488b00e98e",
+          "cmd-817e91e10dff70536e08a566284b503a27d287d54a7600a9a575e934b22fb149",
+          "cmd-2beb3525ce62e94bc7ef60b172548f29531749f59d4ce16cfe12e49dae8991f4",
+          "cmd-061f12f3724655bf3398f754fd17a3ef6f3d7ad8bcdaaf4b5a5d9d7038dfbf73",
+          "cmd-a1f9ae77fa8aceb4aaefb1774e9e28dfdf7f76071ae8b9d708edda260bf85c32",
+          "cmd-5953cda1ff55c20adb6e30a172073a0867a053d58308133d9d8da60c86a9c5f0",
+          "cmd-9b8e19b92315d0a63d6bad7d2d74b322489dce355e86c5ca48b02a5d4955691a",
+          "cmd-1f3a6bc79f6106861bb22fc518afe96887a33d455452f29b1bf4760cb01a66a7",
+          "cmd-3aa035206b5f4dc81c8f59862cc524ba2c2597e2956439d41455f0cb78e9a5f2",
+          "cmd-124219ab2bfebf69142334ec9229b5e93443a5cc2e85ce0e70a8e107cf969dc8",
+          "cmd-25ae0ba0f08559dfe029b0e172273df76034c84d9904e426a9dfe5a4a5f42ac5",
+          "cmd-e6a2def0b5d65a938479f90c79a80280740d3b13fea2d49291bba746d090e61d",
+          "cmd-fb601205718d51468d74142f40b9eb07529a96b0680f77e7934aac01da46a9ec",
+          "cmd-d586223e0e455a863efcc3c9aceb7d8bc42baab879462060e30e2be1831ef580",
+          "cmd-9b9064ff08ac7bb0906242f0d7025b9facb923722e2af4cef8c3fb28c868fcd2",
+          "cmd-49d529bc5e8f67a55e3e3257f953e6a2518eadb7688e4dd333042ffd10b14d69",
+          "cmd-42d8f70ad8c6a59351b586c4b068ee956f2fe94eb9ed72fa7e7f92bcb0439a4c",
+          "cmd-9b86d2a067b381781ccfdeb0758ce7da6d47cc7018265edd0703454322e12aaa",
+          "cmd-47bd662632f38ac7de961d527ce3d161e817d3a3dba279d6c539dcf83af3bc0f",
+          "cmd-0f31c17bb5b6d7ec12430fa4fb128c2970a211fb0d962ff721ec31e587af41ac",
+          "cmd-1779a321f1614aa3101ea9cf3f0471f8c4412de694a8d2ccf35f58ae9e393f46",
+          "cmd-8efb4859fecda93ae4dcaff1cdb6fc67c94afc620579eea01cf56b433f9a9419",
+          "cmd-bd90d2fcde86ab0ca4b37693ca410afb3f6f8686077dc2f93902e1c1ee0f75ab",
+          "cmd-0b9265c6b5bc582d54299b0bfbc32bc0f027b34f9c6495b6f66793bf63d3f9c0",
+          "cmd-8434f9131aa1247f3f1beb14a8f30fc45a8489ef8df538f8e30c16513cf2f6a7",
+          "cmd-f97a5c4a4a9a49536f638963cd4f1f58807b7f295507ffca2dcd70e06bf248f8",
+          "cmd-d4651e947087a2b0b90185a8cbfb9a9d0d4f85b78711bb83bff1bae15bf310a3",
+          "cmd-f9b4b3fce4d181ae7d54020b8c4af134f7a12cb2573aeba77a2bf022decb54fe"
+        ],
+        "forbiddenIds": [
+          "cmd-63b84982f50c3f1c6647d2302330fc21072acab9e36820128d2cd0468dc9cf91"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "role-force-refresh",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 强制刷新角色面板",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-63b84982f50c3f1c6647d2302330fc21072acab9e36820128d2cd0468dc9cf91"
+        ],
+        "forbiddenIds": [
+          "cmd-fa9003e7c156ce98a51335059eabd9ed0eb1991ea72cb14ded098097e891372e",
+          "cmd-478245f1772f70339791b288f55b88d3a1df4b5f6a7e7410d66702488b00e98e",
+          "cmd-817e91e10dff70536e08a566284b503a27d287d54a7600a9a575e934b22fb149"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "skin-clothes",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 服饰图鉴",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-c4a25b7084ecf92762343331f504ea96c254cad81ccb66271310aa9741e537fc",
+          "cmd-ae91f79be0bc163e0e727bc5b6c0a74482f52e060185f4ca934f24b0da5c6227"
+        ],
+        "forbiddenIds": [
+          "cmd-3587d24e170f3b6909d4d5d68bb19b8abc75b46ad7ff1740236157c85c75b5a0",
+          "cmd-1e36eeee3b92caaf72fa594918536b6cc613b9eb0fd615f8d2b2e75d73e511e8",
+          "cmd-fd89b51737b176ba0bc5a67997b96f718d62bf60707fab8838bd3637e4d3cb92",
+          "cmd-8f88973eb4b4f3e579dc7922f4302ca59bbe5ca04c814ccaa05940d12c9093c6"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "skin-skins",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 皮肤图鉴",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-3587d24e170f3b6909d4d5d68bb19b8abc75b46ad7ff1740236157c85c75b5a0",
+          "cmd-1e36eeee3b92caaf72fa594918536b6cc613b9eb0fd615f8d2b2e75d73e511e8"
+        ],
+        "forbiddenIds": [
+          "cmd-c4a25b7084ecf92762343331f504ea96c254cad81ccb66271310aa9741e537fc",
+          "cmd-ae91f79be0bc163e0e727bc5b6c0a74482f52e060185f4ca934f24b0da5c6227",
+          "cmd-fd89b51737b176ba0bc5a67997b96f718d62bf60707fab8838bd3637e4d3cb92",
+          "cmd-8f88973eb4b4f3e579dc7922f4302ca59bbe5ca04c814ccaa05940d12c9093c6"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "skin-accessory",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 饰品图鉴",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-fd89b51737b176ba0bc5a67997b96f718d62bf60707fab8838bd3637e4d3cb92",
+          "cmd-8f88973eb4b4f3e579dc7922f4302ca59bbe5ca04c814ccaa05940d12c9093c6"
+        ],
+        "forbiddenIds": [
+          "cmd-c4a25b7084ecf92762343331f504ea96c254cad81ccb66271310aa9741e537fc",
+          "cmd-3587d24e170f3b6909d4d5d68bb19b8abc75b46ad7ff1740236157c85c75b5a0",
+          "cmd-1e36eeee3b92caaf72fa594918536b6cc613b9eb0fd615f8d2b2e75d73e511e8",
+          "cmd-ae91f79be0bc163e0e727bc5b6c0a74482f52e060185f4ca934f24b0da5c6227"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "gacha-record",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 抽卡记录",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-94f3012dc9226917b1dfa6c974e8b3faf8f9239b9f6d44c74e27fcda289ed4e0",
+          "cmd-5228bd451a1ea9d5bc4c676206069dcd02ca6fa39276e6011e0ae2453935c8dc",
+          "cmd-9dc87be9a83e218a86e51c5302d6108ed0c5bff11fe6293bf88d313301de3ad1",
+          "cmd-168334965e80c1e075af797d8f68c865f164a893dab37a210102959198d003ae",
+          "cmd-f2c0699aab1a9a30bc3aca947eefda56ff73ad47f96c095a21d023334c9224dc",
+          "cmd-431d520c57dfa28cff44272f38b62736bc570d8c8f7f1dd286ce6f6c02ca97e9",
+          "cmd-2d72cfefb8e06654bc60f3670de8121c67527ede32aa97715543cdc8dfc17752",
+          "cmd-f65eedb8464ce645b8bad8a13729e8eeff7a55eba1b9145703b05550c9c90682"
+        ],
+        "forbiddenIds": [
+          "cmd-32cf4550a89d92ce82edf71f899f3674e5efdc88ed1b7d05a2dfdbea91dae1a9",
+          "cmd-d635d4b29a457bf3cc0c1a46dab8d17326a80f363929d3d7b79998d07b64a0c7"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "gacha-analyze",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 抽卡分析",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-32cf4550a89d92ce82edf71f899f3674e5efdc88ed1b7d05a2dfdbea91dae1a9"
+        ],
+        "forbiddenIds": [
+          "cmd-d635d4b29a457bf3cc0c1a46dab8d17326a80f363929d3d7b79998d07b64a0c7"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "gacha-statistics",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 抽卡统计",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-d635d4b29a457bf3cc0c1a46dab8d17326a80f363929d3d7b79998d07b64a0c7"
+        ],
+        "forbiddenIds": [
+          "cmd-32cf4550a89d92ce82edf71f899f3674e5efdc88ed1b7d05a2dfdbea91dae1a9"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "echo-list",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 声骸仓库",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-098b4ae626bb9ab473c3b332c309b1726d65352c310d884d642646d280fef7ea"
+        ],
+        "forbiddenIds": [
+          "cmd-e7384c7e0206f70cee925d69a2104b1c7030913dbe860cdfdb5fa5c502451f3d",
+          "cmd-8fd4ed73f576660c0f435e22e18f13c120bc52b50ba5a625190c90e09f804623",
+          "cmd-626dc89c89f018c255d4f7fd6e17451a980977fdfb925b9050beaeb9255c1971",
+          "cmd-5e91005ea3a559b053393cb26e5d3ea7a49ab546fa7251df41d39e52ab628cc3",
+          "cmd-de7d8ebd3d5c2dbaf7f83d075d7aad19642fedcade312a1eb6fbd5647ac5ad3b"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "weapon-list",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 武器分类列表",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-c23e8eda1ee06f67cb2731956a0164189c2ba4769e07153d8cb9fa33ac86c595"
+        ],
+        "forbiddenIds": [
+          "cmd-ae6f7331c06b491c598bf57d8f0e8191c09e24349120598a755ae601a14453d8"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "sonata-list",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 声骸套装信息",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-ae6f7331c06b491c598bf57d8f0e8191c09e24349120598a755ae601a14453d8"
+        ],
+        "forbiddenIds": [
+          "cmd-c23e8eda1ee06f67cb2731956a0164189c2ba4769e07153d8cb9fa33ac86c595"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "nte-calendar",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "NTE 版本日历",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-5cf00a1b47a92e0f745d68c5114d8e29d68c37242c548cb04d384ab99b50af5f",
+          "cmd-7f43561066ad1a9df9c4e10940a26f9e305f888d92742dc6ed3ae84552c4465f"
+        ],
+        "forbiddenIds": [
+          "cmd-32d36329259a93589d62e6f39eb7903bdd8a554f964c00cadcebb9ce1a84ceca",
+          "cmd-dc647478aecb70f3b9f5d7ef36a2b5d86f856e22af3162f1ccca93556b9003ed"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "rover-sign",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "RoverSign 社区签到",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-387fab2019b9cedb998f35fac002dadebffd92d1cb13985bc067b42b3b8db878",
+          "cmd-10db2395dbc0d5d814b52dc67501a4ec792fbf99ba604df9f4d7ef1b7721884e",
+          "cmd-9e12b076436cef00b751c5921fb252ca083a30e581db384fecabb93284901be7",
+          "cmd-a8d78fcb3311b38dbe0d2073c2b19e05f499b47e114fcc332a2bc570e2b90e45",
+          "cmd-fac4bc35177a3b956183818ca9d5b0fd5c16e104a3306b7f97cbc881540d95bb",
+          "cmd-0e17d9bcf625c1e07d2968bd33fb07ff048d2fcf4688b156a250cf1cd7f88cc4",
+          "cmd-ba8646702c416745b2d3c87162920a9cdb411c3b6344a957388fc6b704d56ec4"
+        ],
+        "forbiddenIds": [
+          "cmd-ab8dbb0a86005d6c6814720418031c104b3411dc0eca045da41af2cdda794bbd",
+          "cmd-e1523d8afe85575c4a1c706cee2bfee1523f0525948e12c72afea38df6cfb121"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "ai-session",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore 清空AI会话",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-53f15f1628e34e591cdf47db17fb55aa5bef1885e5590bd78d4d3be39238c931",
+          "cmd-848984804bd1bfa76f3e9c1a37cabdb97c384eb02d1cd521bfb682da32685620"
+        ],
+        "forbiddenIds": [
+          "cmd-2e1a254100bd2092a46132bcbfc58d34621986be4ea945c4af99dbe96875a1b1",
+          "cmd-91a0e5fbc1bb1fc54d3bcfaa62bbfe0369468d2ec4498f560822aecfbf123acc"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "ai-ban",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "GSCore AI禁言范围",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-2e1a254100bd2092a46132bcbfc58d34621986be4ea945c4af99dbe96875a1b1",
+          "cmd-91a0e5fbc1bb1fc54d3bcfaa62bbfe0369468d2ec4498f560822aecfbf123acc"
+        ],
+        "forbiddenIds": [
+          "cmd-53f15f1628e34e591cdf47db17fb55aa5bef1885e5590bd78d4d3be39238c931",
+          "cmd-848984804bd1bfa76f3e9c1a37cabdb97c384eb02d1cd521bfb682da32685620"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "login-token",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 添加登录令牌",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-d9f9011703b89aec5431c48334c9edb6f30ba780754c994638cf5efab8d95c91",
+          "cmd-84e02c70781f3bfa4930d64e3377ae2488932f1b33b572da34f431de0dac628b",
+          "cmd-1293639f2e86d5c3c8fa838a06dacc02023e0951593f7f18676fd96ae3b7787f",
+          "cmd-295540bb0ba65292e8cd720776b083fd15f5d1a99ba6805a0b133349a0980982",
+          "cmd-c587d171d434f3b5b8e386a97572dcbfb170ca133b6f29cb325e1a319feb9c39",
+          "cmd-0da16d95ed7eec4ba22337059188645890d067dbf82ba738c302911e8c4fb574",
+          "cmd-f999baa0d26312948c8222fd67c71129975493cc23c91d6f4e82b3159469e853",
+          "cmd-744b466a73a59e47e385c87b6bbf621f91bc628b9b82e8d845eda9d9e8695463",
+          "cmd-4008910d24dfa33b112be2bf6d88a53e38fc399af897b7e9e76cfea23c11fc42",
+          "cmd-170804e62227cd0884fe4fec5fe77bda83fced1e010bfb1cd9ec83603690ada8",
+          "cmd-55fe20e569b2e0980e3007191e9162a6b7e412b111271127e67b8fc61f68633c",
+          "cmd-3260d3f05d7db5f7a242bdddc6cbbe697024c1e14b1bf02fb6ef9c6286295c8c",
+          "cmd-9be92cac206f1f8066779ece04eb98e587a1aca2b8de59db5e65cb358f1fca4c"
+        ],
+        "forbiddenIds": [
+          "cmd-fcc4412108c95d3e4a71d018648c06871f37daef9eff9e14f968db336bbaa4c6",
+          "cmd-57dce5bcd84a2af5c95eecb43bb01f638126583caf84c227fc8676bc9f0d9e70",
+          "cmd-e5f74fbae44a499c7b68731d39dd2f6cf72b1ec9c194ffbfd4e02f166b5b6293",
+          "cmd-8995a0a08bf9e67fa0bc7c1c33668820fc8886750dd2d197a5feae76b9d3eaa0",
+          "cmd-a9a44e4d08e2f441eb584e0daed67170898ae71101098ca3bf596eac14409c67",
+          "cmd-8d6fb33adab8c33856fd001578c6a25f35a66d0b14d44a1630e26b1a58e3d02e",
+          "cmd-8868c765f9484f5ecd8885cc7c3b2d6a3dc90eb1aa61924a17c18ba4ad442e63",
+          "cmd-a245bf9403bd5c222cd2de29b2af61edd01fa3306f9bc3552e3db03fcdb56f9b",
+          "cmd-b18ae9e79e39e87cc3dcfdda8f4fbdbbbc808fe669f6ff408ec61fa4423b94fc",
+          "cmd-88d24758973c148c1a5ad72988a2e292e5f9ca2f191d828cb9f7d439985c1bd7"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "delete-token",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 删除登录令牌",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-fcc4412108c95d3e4a71d018648c06871f37daef9eff9e14f968db336bbaa4c6",
+          "cmd-57dce5bcd84a2af5c95eecb43bb01f638126583caf84c227fc8676bc9f0d9e70",
+          "cmd-e5f74fbae44a499c7b68731d39dd2f6cf72b1ec9c194ffbfd4e02f166b5b6293",
+          "cmd-8995a0a08bf9e67fa0bc7c1c33668820fc8886750dd2d197a5feae76b9d3eaa0",
+          "cmd-a9a44e4d08e2f441eb584e0daed67170898ae71101098ca3bf596eac14409c67"
+        ],
+        "forbiddenIds": [
+          "cmd-d9f9011703b89aec5431c48334c9edb6f30ba780754c994638cf5efab8d95c91",
+          "cmd-84e02c70781f3bfa4930d64e3377ae2488932f1b33b572da34f431de0dac628b",
+          "cmd-1293639f2e86d5c3c8fa838a06dacc02023e0951593f7f18676fd96ae3b7787f",
+          "cmd-295540bb0ba65292e8cd720776b083fd15f5d1a99ba6805a0b133349a0980982",
+          "cmd-c587d171d434f3b5b8e386a97572dcbfb170ca133b6f29cb325e1a319feb9c39",
+          "cmd-0da16d95ed7eec4ba22337059188645890d067dbf82ba738c302911e8c4fb574",
+          "cmd-f999baa0d26312948c8222fd67c71129975493cc23c91d6f4e82b3159469e853",
+          "cmd-744b466a73a59e47e385c87b6bbf621f91bc628b9b82e8d845eda9d9e8695463",
+          "cmd-4008910d24dfa33b112be2bf6d88a53e38fc399af897b7e9e76cfea23c11fc42",
+          "cmd-170804e62227cd0884fe4fec5fe77bda83fced1e010bfb1cd9ec83603690ada8",
+          "cmd-55fe20e569b2e0980e3007191e9162a6b7e412b111271127e67b8fc61f68633c",
+          "cmd-3260d3f05d7db5f7a242bdddc6cbbe697024c1e14b1bf02fb6ef9c6286295c8c",
+          "cmd-9be92cac206f1f8066779ece04eb98e587a1aca2b8de59db5e65cb358f1fca4c"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "get-token",
+      "family": "specialized-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "鸣潮 获取登录令牌",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-8d6fb33adab8c33856fd001578c6a25f35a66d0b14d44a1630e26b1a58e3d02e",
+          "cmd-8868c765f9484f5ecd8885cc7c3b2d6a3dc90eb1aa61924a17c18ba4ad442e63",
+          "cmd-a245bf9403bd5c222cd2de29b2af61edd01fa3306f9bc3552e3db03fcdb56f9b",
+          "cmd-b18ae9e79e39e87cc3dcfdda8f4fbdbbbc808fe669f6ff408ec61fa4423b94fc",
+          "cmd-88d24758973c148c1a5ad72988a2e292e5f9ca2f191d828cb9f7d439985c1bd7"
+        ],
+        "forbiddenIds": [
+          "cmd-d9f9011703b89aec5431c48334c9edb6f30ba780754c994638cf5efab8d95c91",
+          "cmd-84e02c70781f3bfa4930d64e3377ae2488932f1b33b572da34f431de0dac628b",
+          "cmd-1293639f2e86d5c3c8fa838a06dacc02023e0951593f7f18676fd96ae3b7787f",
+          "cmd-295540bb0ba65292e8cd720776b083fd15f5d1a99ba6805a0b133349a0980982",
+          "cmd-c587d171d434f3b5b8e386a97572dcbfb170ca133b6f29cb325e1a319feb9c39",
+          "cmd-0da16d95ed7eec4ba22337059188645890d067dbf82ba738c302911e8c4fb574",
+          "cmd-f999baa0d26312948c8222fd67c71129975493cc23c91d6f4e82b3159469e853",
+          "cmd-744b466a73a59e47e385c87b6bbf621f91bc628b9b82e8d845eda9d9e8695463",
+          "cmd-4008910d24dfa33b112be2bf6d88a53e38fc399af897b7e9e76cfea23c11fc42",
+          "cmd-170804e62227cd0884fe4fec5fe77bda83fced1e010bfb1cd9ec83603690ada8",
+          "cmd-55fe20e569b2e0980e3007191e9162a6b7e412b111271127e67b8fc61f68633c",
+          "cmd-3260d3f05d7db5f7a242bdddc6cbbe697024c1e14b1bf02fb6ef9c6286295c8c",
+          "cmd-9be92cac206f1f8066779ece04eb98e587a1aca2b8de59db5e65cb358f1fca4c",
+          "cmd-fcc4412108c95d3e4a71d018648c06871f37daef9eff9e14f968db336bbaa4c6",
+          "cmd-57dce5bcd84a2af5c95eecb43bb01f638126583caf84c227fc8676bc9f0d9e70",
+          "cmd-e5f74fbae44a499c7b68731d39dd2f6cf72b1ec9c194ffbfd4e02f166b5b6293",
+          "cmd-8995a0a08bf9e67fa0bc7c1c33668820fc8886750dd2d197a5feae76b9d3eaa0",
+          "cmd-a9a44e4d08e2f441eb584e0daed67170898ae71101098ca3bf596eac14409c67"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "irrelevant-travel",
+      "family": "negative",
+      "split": "development",
+      "scope": "recommend",
+      "query": "办理护照需要预约吗",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "irrelevant-food",
+      "family": "negative",
+      "split": "development",
+      "scope": "recommend",
+      "query": "番茄炒蛋怎么做好吃",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "irrelevant-math",
+      "family": "negative",
+      "split": "development",
+      "scope": "recommend",
+      "query": "求解微分方程初值问题",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "framework-search-102",
+      "family": "framework-isolation",
+      "split": "development",
+      "scope": "search",
+      "query": "清空对话",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "framework-search-103",
+      "family": "framework-isolation",
+      "split": "development",
+      "scope": "search",
+      "query": "角色面板",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "framework-search-104",
+      "family": "framework-isolation",
+      "split": "development",
+      "scope": "search",
+      "query": "签到帮助",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "framework-recommend-105",
+      "family": "framework-isolation",
+      "split": "development",
+      "scope": "recommend",
+      "query": "清空对话",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "framework-recommend-106",
+      "family": "framework-isolation",
+      "split": "development",
+      "scope": "recommend",
+      "query": "角色面板",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "framework-recommend-107",
+      "family": "framework-isolation",
+      "split": "development",
+      "scope": "recommend",
+      "query": "签到帮助",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "holdout-vehicle",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 查看我的载具",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-13dd55cfa15efe532855a0b7ad757fe447454c1365f8630c7840455deaba1a91",
+          "cmd-65f1168034174d76de93ce554eaa6a2804fe74d0b22ef36e87c76ba4d7414e23"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-estate",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 房产信息",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-e7dbc3d8fba48da5fca81af5536a80e532e1d49a20e065e3f8637924773162e5",
+          "cmd-df7a4aeb93860f97061c8e582631624b233633883e1ac5ef25ffddfebdec43a7"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-merchant",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "洛克 今日远行商人",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-270bfe582cdddad143e68f473f376fe163c4ffd0ffd69eb629b9ad726d97d247"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-egg",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "洛克 家园生蛋情况",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-c5474b542bc7362bb0eb649d7a4e7e1687c83095aa5c7973c8a49ad06dc2961c"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-coin",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "鸣潮 库洛币信息",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-0ce463d73a41b8a78230b6ab0bf8b9b3b455d2595bae4bcf6466490bb322a495",
+          "cmd-d8934fac1ef6bb0e7ff3df38239af733d7957fb26a3fe6c0f99f5ef733711518",
+          "cmd-7423e88c6552025d57ab633bd9427357b7f9520819e3cd0cadc2336b49ec6d15"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-companion",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "鸣潮 伴行积分",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-1dc4595f0e69fe27216b570c917ed8a473e65148513f74895e218a33a4684930",
+          "cmd-2ac2cfa04e183d668ed2399a745365f732180f35f8c0ef1259b6172082e0ec70",
+          "cmd-b711d4bd6729ba357a49886314a9e4b30c6f59383945ab76550383fc95a8df96"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-sign-calendar",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "鸣潮 签到日历记录",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-7ca4e28a9fd199b372b768ea1cb3a311ddc8a22db9ef99d768e865ce521b5afb",
+          "cmd-35649b42775703f2204c20d0ad9769e0fb74f915e4dbee60210163325d9219a3",
+          "cmd-d468becd9601214c77110bc6f628f5194c46535f3ddf192e50ce77a821d02515"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-weight-help",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "鸣潮 自定义评分权重帮助",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-c24900c915fe1fb673d1f40afc8e7f9887999c58be8d4f6f270b7c7de862699d",
+          "cmd-3978184d20274d38e2cc213cfc5aecb5328b21008735b03829b73898a5eb2c70",
+          "cmd-a7af6e27a526b48de588aa2b248205685288f56bd0a44a813adaac24e7e862a0"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-delete-original",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 删除角色原图",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-0e79dca141a828cdfac7af15844abd57378c1d4aad7eac03d060a7e7705bf352"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-check-cookie",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 校验全部Cookies",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-0875bab02be35732cb5e77f34cea5708b8ba06f178a6b380bbe6b8852e34adb4"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-huanta-resign",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 幻塔补签",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-e657639525fcc99603482f8e9e29851088751326ba0cc792846d2e30d03754b9"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "holdout-explore",
+      "family": "holdout",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 探索进度",
+      "framework": "gscore",
+      "expected": {
+        "acceptableIds": [
+          "cmd-17468a016bc178ffcae9df510029dd8a14bed786ab76ad1bf249fcb411e85b82",
+          "cmd-facd9edbeeb1c23474f3a531843198abd504e38975f7020a422cc789c1fb2801",
+          "cmd-08e116a8410e2e55ae09744a76995eeb0bf3001c95f5e43affdd8b5685f619b3"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-new",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 新建对话",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7"
+        ],
+        "forbiddenIds": [
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-reset",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 清空对话上下文",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673"
+        ],
+        "forbiddenIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-stop",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 停止智能体",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-f7a1d8b18da1ec8b32d86793e5e83bf0e7cf463c924d2802dc54ece46e2fa4cd"
+        ],
+        "forbiddenIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7",
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-stats",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 对话Token用量",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb"
+        ],
+        "forbiddenIds": [
+          "cmd-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-sid",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 会话ID查询",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3"
+        ],
+        "forbiddenIds": [
+          "cmd-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-provider",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 切换模型供应商",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-0bb224ffe9342354ab27482521159c1f12a91fc6da84a8cb1f4252831e606e26"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-dashboard",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 更新WebUI",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-1a8829d3c3d162116f54b685ac35add998134ec1fb2a90622b775b08b3f1fbba"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-help",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 指令帮助",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-e6e3afb59f31e598f53fd31219bef94c33a24e314ef432a8fd62965315a7983d"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-template-view",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 群分析报告模板预览",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-6a09cbf163778930f04636d6c104e68dfe737faccfe3414ebee0b20a84dea3a3"
+        ],
+        "forbiddenIds": [
+          "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-template-set",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 设置群分析报告模板",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733"
+        ],
+        "forbiddenIds": [
+          "cmd-6a09cbf163778930f04636d6c104e68dfe737faccfe3414ebee0b20a84dea3a3"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-format",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 群分析报告输出格式",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-92903ac2089a00893fc67fe243194253ced183225351e194eb38fc12a4317b3e"
+        ],
+        "forbiddenIds": [
+          "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-incremental",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 群分析增量状态",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-75148f0802f507027498dc08a2b4479535222d4184c8726cae63eefc622e4a77"
+        ],
+        "forbiddenIds": [
+          "cmd-ab7046b619533d2d667b60c7504e8f62575d0b4db404c434dd5e784215a8682e"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-analysis",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 群分析活动报告",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-ab7046b619533d2d667b60c7504e8f62575d0b4db404c434dd5e784215a8682e"
+        ],
+        "forbiddenIds": [
+          "cmd-90959bf758656239fad00e6e76dc02a09f9f6c7699e238e5a21854acef4ef3c1"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-comic",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 群聊趣味漫画",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-90959bf758656239fad00e6e76dc02a09f9f6c7699e238e5a21854acef4ef3c1"
+        ],
+        "forbiddenIds": [
+          "cmd-ab7046b619533d2d667b60c7504e8f62575d0b4db404c434dd5e784215a8682e"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-persona-restore",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 恢复人格",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-f51c26178021623690451f384e167a15e11270c3fd7b3851d1fd2bbf00b23de2"
+        ],
+        "forbiddenIds": [
+          "cmd-c21f472f6cd8a99f822accf5add0a3c3209d96171539224edaa027720697a0ff"
+        ],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-qq-card",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot QQ资料卡片",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-a6581a0d1d4ac04f32524e132f58b671e09a53ab5b6ec25b84e202fb75bc4349"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-variable-set-knowledge",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "search",
+      "query": "AstrBot 会话变量 设置格式",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-8cead1fdae8f1a105a0a48e3b93d3d05de8cc302c4e13f96ceacc85422db6f7b"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-variable-set-pending",
+      "family": "astrbot-pending",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 会话变量 设置格式",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-8cead1fdae8f1a105a0a48e3b93d3d05de8cc302c4e13f96ceacc85422db6f7b"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "astrbot-variable-unset-knowledge",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "search",
+      "query": "AstrBot 会话变量 移除格式",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-ba3f796c429e00d353cbbb1a16806af0c6867139d11eda7ff5d14d386440087e"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-variable-unset-pending",
+      "family": "astrbot-pending",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 会话变量 移除格式",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-ba3f796c429e00d353cbbb1a16806af0c6867139d11eda7ff5d14d386440087e"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "astrbot-session-name-knowledge",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "search",
+      "query": "AstrBot 会话显示名称 输入格式",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-b010be3ff187214cde2125a7517114ad858809d61050ce5a242a37e58c8bd7c8"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-session-name-pending",
+      "family": "astrbot-pending",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 会话显示名称 输入格式",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-b010be3ff187214cde2125a7517114ad858809d61050ce5a242a37e58c8bd7c8"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "astrbot-persona-switch-knowledge",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "search",
+      "query": "AstrBot 切换人格 真实提及",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-c21f472f6cd8a99f822accf5add0a3c3209d96171539224edaa027720697a0ff"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-persona-switch-pending",
+      "family": "astrbot-pending",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 切换人格 真实提及",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-c21f472f6cd8a99f822accf5add0a3c3209d96171539224edaa027720697a0ff"
+        ],
+        "requireHit": false
+      }
+    },
+    {
+      "id": "astrbot-portrayal-view-knowledge",
+      "family": "astrbot-intent",
+      "split": "development",
+      "scope": "search",
+      "query": "AstrBot 查看群友画像 真实提及",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [
+          "cmd-5dde08b21c05b16e7ca47840dfa4a8b5adf4e1250a064e32054d6c7e9344f5ba"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true
+      }
+    },
+    {
+      "id": "astrbot-portrayal-view-pending",
+      "family": "astrbot-pending",
+      "split": "development",
+      "scope": "recommend",
+      "query": "AstrBot 查看群友画像 真实提及",
+      "framework": "astrbot",
+      "expected": {
+        "acceptableIds": [],
+        "forbiddenIds": [
+          "cmd-5dde08b21c05b16e7ca47840dfa4a8b5adf4e1250a064e32054d6c7e9344f5ba"
+        ],
+        "requireHit": false
+      }
+    }
+  ],
+  "pendingDocumentIds": [
+    "cmd-3549cb066f5378a058694f274c6b8559d8cafa1f1efff5755cea7fdc8a38d9cb",
+    "cmd-498603d6225657f4528e17ee39f6e2d5a0a94dbfe759fbcb25a3958fd2d60b80",
+    "cmd-66577bef604b846621707e43243b9c9929e92b2d08fd8c94215785eb5386ff6b",
+    "cmd-25f7f7210c917236235ad7890b6ace01a2a604669d4d64cb435c88c8f735e803",
+    "cmd-4eaea88e29592c9f1b12318053eeb559e90e66c6543c68831e27f6d6a0ef9bd1",
+    "cmd-c8e4cb7764ba7dd25c343c7c490d7754bafcc11d79bee81f06e50b13e01b3dde",
+    "cmd-100e081480fd7539c88ece253e99435f7ed23090232b4719e7bc3afd243e544f",
+    "cmd-bc4a3a6f058a67cddf4729cf959ce6d0b950238309b57431bffaec3a90983a25",
+    "cmd-0988e85b7ce59dc45e785691d4255836ba04b9a94eb93dc92cabdd07153fe57b",
+    "cmd-bbf4b93e05ee563dd0f648ff348e6dbd2f2c3d999db9fef756463502245a631e",
+    "cmd-81501f9d0c69eba7533f9e6a6d1259ffda3fcbd7467b6b2367d793a753ec4840",
+    "cmd-ff0cddd6ea401749b4426145f24d83d44759832a7ba8b67e3432051df247241c",
+    "cmd-97704018110820eb0be0f35773aa4922dba6f642e96fa90ad1d9dc03e0f512d5",
+    "cmd-4b1caba0b06c4aedc627fd1fdfc97f0e6e19fbbc40c7fa9c7cc1515649ada34c",
+    "cmd-378d1481f40145001b6b6ccca33d9d6bbe937ab2cb9a98fe19973631db8c6ef7",
+    "cmd-30f1c03eb6e7aa5f8125845893ee1ea9317f14b539041275ed1a7c7c50b589f1",
+    "cmd-df08d3f17e3bac776714e6b54420442bb47b9638962ebf8fa1078ed9637f1f45",
+    "cmd-926c7e0f6b82e80890b0834921b6f48d515d48094118397998f52dd34a50c63b",
+    "cmd-f7f03bdd3813f998c30cfd0327018f4ee0a1d0ebb606921849942bfd31cd2d66",
+    "cmd-1ab959ca3af23c8575c49e18cd2c9122081bd3b9d3415a7d6b2414ffd55ec251",
+    "cmd-b15f9e76e2d7696377076158ab166644f41df100f11f806d92dc98f6d6183c4b",
+    "cmd-8f843d6ea2aa50099414bc1167465e46bd41d8924e0f1d06922628f503ec26b5",
+    "cmd-554a4a9402789f2c059daa04911f6b2d91fae8c1c4b4e0995eda7e7c9dfdca64",
+    "cmd-1fdce54bbc538bb04dedd81cd00d34fbe2f00a42f7eb598d839f3a07a03dc464",
+    "cmd-b03ecf44d2f82357e256e14d6e3e2046d1629ff9277dacad27ac476ad8a70886",
+    "cmd-9ba595c8181ca0ff25ac1b76a45bc9e83b624e1a760116bc87d4bfd37d751d5d",
+    "cmd-2b2657c11a71aefa3bfb2f55bc1629e72909fb06dce4843d9abdfa76a570ebd8",
+    "cmd-362b63586e22f19f764d1e3f49ec94bd1cee77933221d14037038f06556bd72a",
+    "cmd-9d0eba735962e14fe845aff2c889014d34bab2095c2699291bd719b21ef24e05"
+  ],
+  "scoring": {
+    "requireHit": "目标功能至少一条出现在前5名",
+    "firstHit": "首条为可接受目标",
+    "forbiddenReturned": "前5名出现预先标注的相反动作或不同对象，单独记录",
+    "pending-recommend": "仅验证未核实条目不被推荐；其他返回不当作正确推荐",
+    "negative": "完全无关主题期望空结果",
+    "framework-isolation": "所有返回必须属于GSCore"
+  }
+}

@@ -51,6 +51,7 @@ export const KnowledgeBaseWorkspace = {
     "open-base-editor",
     "rebuild-base",
     "check-index",
+    "reconcile-index",
     "repair-index",
     "delete-base",
     "set-base-pane",
@@ -84,6 +85,7 @@ export const KnowledgeBaseWorkspace = {
             <Field label="重排模型" type="select" :options="[{value: '', label: '沿用已配置的重排任务'}, ...rerankModelOptions]" v-model="draft.retrievalRerankModel" :disabled="globalSettingsBusy" tip="全部知识库共用；开启后才调用，关闭或失败时使用融合排名。" />
             <Field class="command-rerank-inline" :label="draft.retrievalRerankEnabled === 'true' ? '已开启' : '未开启'" type="switch" v-model="draft.retrievalRerankEnabled" :disabled="globalSettingsBusy" aria-label="启用全局模型重排" tip="默认关闭；开启后按需调用重排模型，保存后生效。" />
           </div>
+          <Field label="自动巡检周期（小时）" type="number" v-model="draft.integrityCheckIntervalHours" :disabled="globalSettingsBusy" hint="默认 24，0 关闭自动巡检" />
           <Field label="重排返回上限" type="number" hint="1–20 条 · 默认 5" v-model="draft.retrievalRerankResultLimit" :disabled="globalSettingsBusy" description="仅重排成功时生效；最终数量取此值、召回上限和调用方请求数中的最小值。关闭或失败时沿用召回上限。" />
           <Field label="重排最低分（可选）" type="number" hint="默认 0.3" v-model="draft.retrievalRerankMinScore" :disabled="globalSettingsBusy" description="越高越相关；对话模型范围为 0–1，专用模型可能返回负分或大于 1 的原始分，请按模型调整。留空仅排序，与相关性阈值独立。" />
         </div>
@@ -167,7 +169,7 @@ export const KnowledgeBaseWorkspace = {
             </section>
 
             <section v-else class="knowledge-pane">
-              <div class="knowledge-pane-head"><div><div class="section-title">索引完整性</div><p class="muted tiny">日常导入只更新变化的分块；检查不会调用模型，补齐只生成缺失或内容变化的向量。</p></div><div class="row"><button class="btn outline small" :disabled="baseBusy" @click="$emit('check-index')">检查索引</button><button class="btn outline small" :disabled="baseBusy || activeIndexJob" @click="$emit('repair-index')">补齐缺失</button></div></div>
+              <div class="knowledge-pane-head"><div><div class="section-title">索引完整性</div><p class="muted tiny">日常导入只更新变化的分块；检查不会调用模型，补齐只生成缺失或内容变化的向量。</p></div><div class="row"><button class="btn outline small" :disabled="baseBusy" @click="$emit('check-index')">检查索引</button><button class="btn outline small" :disabled="baseBusy || activeIndexJob" @click="$emit('reconcile-index')">巡检并补齐待办</button><button class="btn outline small" :disabled="baseBusy || activeIndexJob" @click="$emit('repair-index')">补齐缺失</button></div></div>
               <div v-if="indexInspection" class="hint-banner" :class="indexInspection.state === 'ready' ? 'ok' : 'warn'"><Icon name="info" :size="14" /><span>最近检查：共 {{ indexInspection.total }} 块，兼容且已建立 {{ indexInspection.indexed }} 块，需补齐 {{ indexInspection.missing }} 块。{{ ({ready: '索引完整。', missing: '可补齐缺失分块。', incompatible: '模型配置已变化，需生成当前模型的向量。', not_configured: '尚未配置向量模型。', unavailable: '向量数据库不可用。', changed: '检查期间内容或配置变化，请重新检查。'})[indexInspection.state] }}</span></div>
               <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="activity" :size="13" />索引任务</div><p class="muted tiny">按最近执行时间排序，每页 10 条；已结束记录保留 7 天，超期任务自动取消。</p></div><button class="btn primary small" type="button" :disabled="baseBusy || activeIndexJob" @click="$emit('rebuild-base')"><Icon name="refresh" :size="14" />{{ activeIndexJob ? '构建中…' : '重建当前库' }}</button></div>
               <div v-if="!selectedBase.config?.embeddingModel" class="hint-banner ok"><Icon name="info" :size="14" /><span>当前使用 FTS5 全文检索，不需要 embedding 模型和向量任务。</span></div>

@@ -1,10 +1,11 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { parser } from "@lezer/python"
-import type { SyntaxNode } from "@lezer/common"
 import type { CommandBundle } from "../command-scanner.js"
 import { loadGSConfigs, resolveGSRule } from "./gscore-config.js"
 import { externalDocument } from "./document.js"
+
+type SyntaxNode = ReturnType<typeof parser.parse>["topNode"]
 
 const kinds = new Set(["on_command", "on_fullmatch", "on_prefix", "on_suffix", "on_keyword", "on_regex"])
 const ignored = new Set(["__pycache__", "data", "resources", "venv", "node_modules"])

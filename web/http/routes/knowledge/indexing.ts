@@ -23,6 +23,15 @@ export function registerKnowledgeIndexRoutes(app: RouteApp): void {
   app.get("/api/knowledge/bases/:id/index-status", auth, handleRoute(async (req, res) => {
     res.json({ ok: true, inspection: await knowledgeIndexJobs.inspect(req.params.id) })
   }, { errorStatus: 400 }))
+  app.post("/api/knowledge/bases/:id/reconcile-index", auth, handleRoute(async (req, res) => {
+    const base = await sqliteClient.get("SELECT embedding_model_name FROM knowledge_bases WHERE id=?", [req.params.id])
+    if (!base) throw new Error("知识库不存在")
+    if (!base.embedding_model_name) { res.json({ ok: true, inspection: await knowledgeIndexJobs.inspect(req.params.id) }); return }
+    await knowledgeIndexJobs.reconcileDocuments(true, req.params.id)
+    const saved = await sqliteClient.get("SELECT inspection_json FROM knowledge_index_checks WHERE knowledge_base_id=?", [req.params.id])
+    if (!saved) throw new Error("当前尚不能执行巡检，请检查模型配置与索引任务状态")
+    res.json({ ok: true, inspection: parsePayload(saved.inspection_json) })
+  }, { errorStatus: 400 }))
   app.post("/api/knowledge/bases/:id/repair-index", auth, handleRoute(async (req, res) => {
     res.json({ ok: true, result: await knowledgeIndexJobs.repair(req.params.id, { immediate: req.body?.immediate === true, start: req.body?.start !== false }) })
   }, { errorStatus: 400 }))

@@ -36,7 +36,9 @@ try {
   ;({ knowledgeIndexJobs: jobs } = await import("../output/runtime/knowledge/index-jobs.js"))
   await configStore.load(); await sqliteClient.init(defaults);await configStore.attachRuntimeConfigRepository(new SqliteRuntimeConfigRepository(sqliteClient))
   const embeddings=[];let embeddingCalls=0;let failEmbedding=false, releaseEmbedding, signalEmbedding
-  adapterRegistry.register({id:"import-fixture",supportsEmbeddings:true,supportsTools:false,async embedTexts({texts,dimensions}){embeddingCalls++;embeddings.push(...texts);if(signalEmbedding){signalEmbedding();await new Promise(resolve=>{releaseEmbedding=resolve})}if(failEmbedding)throw Error("fixture embedding failed");return {vectors:texts.map(text=>text.includes("签到")?[0,1]:[1,0]),dimensions,usage:{input:texts.length,output:0,total:texts.length}}}})
+  // Separate the calendar fixture from the 205 unrelated quality-sort fixtures;
+  // identical vectors would turn the final source-filter assertion into a tie-order test.
+  adapterRegistry.register({id:"import-fixture",supportsEmbeddings:true,supportsTools:false,async embedTexts({texts,dimensions}){embeddingCalls++;embeddings.push(...texts);if(signalEmbedding){signalEmbedding();await new Promise(resolve=>{releaseEmbedding=resolve})}if(failEmbedding)throw Error("fixture embedding failed");return {vectors:texts.map(text=>text.includes("专项日历")?[-1,0]:text.includes("签到")?[0,1]:[1,0]),dimensions,usage:{input:texts.length,output:0,total:texts.length}}}})
   await configStore.update(c=>{c.apiProviders.push({name:"fixture",type:"import-fixture"});c.models.push({name:"embedding",adapter:"import-fixture",apiProvider:"fixture",modelIdentifier:"embedding",purpose:"embedding",capabilities:{chat:false,embedding:true},embedding:{defaultDimensions:2,allowedDimensions:[2],batchSize:32,timeoutMs:10000}});c.knowledge.commandRetrieval.mode="lexical"})
   await knowledgeStore.init();await commandObserver.init();jobs.scheduleAvailable=()=>{}
   const base="builtin-commands"
@@ -187,6 +189,9 @@ try {
   const documentRuntime=await import("../output/runtime/knowledge/document-retrieval.js")
   const availabilityRuntime=await import("../output/runtime/knowledge/command-availability.js")
   const builderRuntime=await import("../output/runtime/knowledge/command-document-builder.js")
+  const retrievalTextRuntime=await import("../output/runtime/knowledge/command-retrieval-text.js")
+  const frameworkRuntime=await import("../output/runtime/knowledge/command-framework.js")
+  const prefixRuntime=await import("../output/runtime/core/message/command-prefixes.js")
   const hybridExports={},hybridInputs=[],pendingVectors=[]
   let parallelKeywordCalls=0
   const semanticCommands=Array.from({length:6},(_,index)=>({id:`semantic-${index}`,pluginKey:"semantic-fixture",suggestedCommand:`#语义候选${index}`,retrievalText:`候选说明 ${index}`}))
@@ -199,6 +204,7 @@ try {
       if(spec.includes("config/store"))return {configStore:{get:()=>hybridConfig}}
       if(spec.includes("./repository"))return {knowledgeRepository:{getBase:async()=>({config:{embeddingModel:"semantic-fixture",dimensions:2}})}}
       if(spec.includes("document-retrieval"))return {resolveKnowledgeResultLimit:documentRuntime.resolveKnowledgeResultLimit,searchKnowledgeDetailed:async(_event,_query,options)=>{
+        assert.equal(options.sendableCommandsOnly,true,"both recall paths reserve candidates for commands with reliable examples; pending evidence comes from the catalogue")
         if(options.vectorOnly)return new Promise(resolve=>pendingVectors.push(()=>resolve({results:semanticVectors,retrieval:{vectorAvailable:true,filtered:2}})))
         parallelKeywordCalls++
         while(pendingVectors.length)pendingVectors.shift()()
@@ -211,10 +217,13 @@ try {
       }}
       if(spec.includes("command-query-service"))return queryRuntime
       if(spec.includes("command-document-builder"))return builderRuntime
+      if(spec.includes("command-retrieval-text"))return retrievalTextRuntime
+      if(spec.includes("command-framework"))return frameworkRuntime
+      if(spec.includes("command-prefixes"))return prefixRuntime
       throw Error("unexpected hybrid dependency: "+spec)
     },
   })
-  const semanticObserver={recommendCommands:query=>({query,results:[]}),searchableCommands:()=>semanticCommands}
+  const semanticObserver={recommendCommands:()=>{throw Error("hybrid recall must not run the standalone semantic selector")},searchableCommands:()=>semanticCommands.filter(command=>command.enabled!==false)}
   const semanticSearch=options=>hybridExports.recommendCommandHybrid(semanticObserver,"语义提问",options)
   const semanticResults=await Promise.race([semanticSearch(),new Promise((_,reject)=>setTimeout(()=>reject(Error("keyword and vector tasks must start concurrently")),1000))])
   assert.equal(parallelKeywordCalls,1)
@@ -232,6 +241,21 @@ try {
   }
   hybridRerankState="applied"
   assert.deepEqual(Array.from((await semanticSearch()).results,row=>row.id),["semantic-2","semantic-1"],"successful reranking can still filter and reorder candidates")
+  hybridRerankState="disabled"
+  const pendingCommand={id:"unverified-fixture",pluginKey:"semantic-fixture",title:"角色面板查询",suggestedCommand:"",examples:[],retrievalText:"指令：角色面板<后续内容>\n用途：查询角色面板。\n参数：角色标识格式待核实。\n示例：待核实（无法确认可靠发送示例）"}
+  semanticCommands.push(pendingCommand)
+  semanticVectors.push({id:"pending-chunk",commandId:pendingCommand.id,metadata:{commandId:pendingCommand.id},score:1,vectorSimilarity:0.99})
+  const beforeGuardCalls=parallelKeywordCalls
+  const guardedHybrid=await hybridExports.recommendCommandHybrid(semanticObserver,"semantic-fixture 角色面板 角色标识 格式",{})
+  assert.equal(parallelKeywordCalls,beforeGuardCalls+1,"pending evidence shares the existing keyword/vector search; no second recall")
+  assert.equal(guardedHybrid.results.length,0)
+  assert.equal(guardedHybrid.retrieval.relevancePolicy,"best-match-unverified")
+  assert(guardedHybrid.retrieval.fallbackReasons.includes("best_match_unverified"))
+  assert.match(guardedHybrid.summary,/待核实/u)
+  assert.equal(hybridInputs.at(-1).length,0,"unknown commands and unrelated substitutes do not reach the reranker")
+  pendingCommand.enabled=false
+  const disabledGuard=await hybridExports.recommendCommandHybrid(semanticObserver,"semantic-fixture 角色面板 角色标识 格式",{})
+  assert.equal(disabledGuard.results.length,defaults.knowledge.retrieval.resultLimit,"disabled evidence cannot block other candidates")
   await knowledgeRepository.setGrant({knowledgeBaseId:base,principalType:"user",principalId:"no-grants",access:"deny"})
   assert.deepEqual(await knowledgeStore.list({user_id:"no-grants"}),[],"an empty authorization list must not expose metadata")
   const untouchedCount=embeddings.length
@@ -369,11 +393,18 @@ try {
     }
   }
   await jobs.runAvailable()
+  await jobs.inspect(base)
+  assert.equal((await api(`/api/knowledge/bases/${base}/reconcile-index`,"POST",{},false)).status,401)
+  const manualScanCalls=embeddingCalls
+  const manualScan=await api(`/api/knowledge/bases/${base}/reconcile-index`,"POST",{})
+  assert.equal(manualScan.status,200)
+  assert.equal(manualScan.data.inspection.state,"ready")
+  assert.equal(embeddingCalls,manualScanCalls,"manual scan of a complete index must not generate vectors")
   const availabilityCalls=embeddingCalls,availabilityJobs=await sqliteClient.all("SELECT id,status FROM knowledge_index_jobs ORDER BY id")
   const inspectBeforeSummary=jobs.inspect,hashesBeforeSummary=vectorIndex.indexedContentHashes
   try {
-    jobs.inspect=async()=>{throw Error("listing bases must not run integrity checks")}
-    vectorIndex.indexedContentHashes=async()=>{throw Error("listing bases must not inspect vector contents")}
+    jobs.inspect=async()=>{throw Error("base listing must reuse the inspection snapshot")}
+    vectorIndex.indexedContentHashes=async()=>{throw Error("base listing must not scan physical vectors")}
     const readAvailability=async()=>{const response=await api("/api/knowledge/bases");assert.equal(response.status,200);return response.data.bases.find(row=>row.id===base).retrievalState}
     assert.equal(await readAvailability(),"ready")
     await sqliteClient.run("INSERT INTO knowledge_vector_tasks(kind,owner_id,knowledge_base_id,content_hash,updated_at) VALUES('document','http-availability',?,'fixture',?)",[base,Date.now()])
@@ -841,7 +872,7 @@ try {
   for(const [framework,doc] of fixtures){
     const result=await searchDocuments({isMaster:true},"跨框架专项日历",{knowledgeBaseIds:[base],framework,vectorOnly:true,useVector:true,rerank:false,limit:30})
     assert.equal(result.retrieval.vectorAvailable,true)
-    assert(result.results.some(row=>row.commandId===doc.id))
+    assert(result.results.some(row=>row.commandId===doc.id),JSON.stringify({framework,expected:doc.id,results:result.results.map(row=>({title:row.title,commandId:row.commandId})),retrieval:result.retrieval}))
     assert(result.results.every(row=>row.metadata.importSourceId===framework))
   }
   console.log("ok multi-framework: fingerprints, import/export, Python named groups, lexical and vector source filters")

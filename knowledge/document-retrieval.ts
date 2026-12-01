@@ -1,5 +1,5 @@
 import { commandFramework } from "./command-framework.js"
-import { cleanCommandRetrievalText } from "./command-retrieval-text.js"
+import { cleanCommandRetrievalText, commandRetrievalValues } from "./command-retrieval-text.js"
 import { lexicalTerms } from "./lexical-text.js"
 import { commandAvailability, commandEnabledSql, readCommandAvailability } from "./command-availability.js"
 import { sqliteClient } from "../core/storage/sqlite/client.js"
@@ -74,6 +74,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
   const allowed = explicit.length ? await assertKnowledgeAccess(e, explicit) : await authorizedKnowledgeBaseIds(e)
   if (!allowed.length) return empty()
   const framework=commandFramework(options.framework)
+  // 推荐候选仅保留有具体发送示例的文本入口；待核实证据由指令目录提供。
   const sendableFilter = options.sendableCommandsOnly
     ? `${baseCommandFilter} AND (b.id<>'builtin-commands' OR (COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'notice*' AND COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'request*' AND COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'meta_event*' AND COALESCE(json_extract(d.metadata_json,'$.command.suggestedCommand'),'') <> ''))`
     : baseCommandFilter
@@ -112,7 +113,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
     return [...byId.values()].map(toResult).filter(item => {
       accepted(item)
       item.exactCommandMatch = baseId === "builtin-commands" && text(item.metadata.command?.suggestedCommand).trim() === queryText
-      const haystack = `${item.title}\n${item.content}`.toLowerCase()
+      const haystack = `${item.title}\n${baseId === "builtin-commands" ? commandRetrievalValues(item.content) : item.content}`.toLowerCase()
       item.lexicalRelevance = item.exactCommandMatch ? 1 : terms.filter(term => haystack.includes(term)).length / Math.max(1, terms.length)
       if (item.lexicalRelevance < diagnostics.threshold) { diagnostics.filtered++; return false }
       return true
