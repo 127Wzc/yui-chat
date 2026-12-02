@@ -69,12 +69,15 @@ export const KnowledgeCommandWorkbench = {
     const view = ref<View>("library"), busy = ref(false), loading = ref(true), error = ref("")
     const commands = ref<Row[]>([]), query = ref(""), sourceId = ref("yunzai"), selected = ref<string[]>([])
     const pluginFilter = ref(""), statusFilter = ref(""), expanded = ref<Set<string>>(new Set())
+    const expandedEntries = ref<Set<string>>(new Set())
     const payload = ref(""), fileName = ref(""), pasteOpen = ref(false), policy = ref("skip"), preview = ref<Row | null>(null)
     const fileInput = ref<HTMLInputElement | null>(null), collected = ref<Row | null>(null), updates = ref<Row>({ pending: 0, failed: 0 })
     const logs = ref<Row[]>([]), logPage = ref(1), logTotal = ref(0), changes = ref<Row[]>([]), openLog = ref("")
     let revision = 0, importRevision = 0, disposed = false, polling = false
     let timer: ReturnType<typeof setInterval> | undefined
-    const sources = computed(() => [...new Set([sourceId.value, ...commands.value.map(row => row.sourceId)])].map(value => ({ value, label: value === "yunzai" ? "机器人指令" : value })))
+    const sources = computed(() => [...new Set([sourceId.value, ...commands.value.map(row => row.sourceId)])]
+      .sort((a, b) => Number(b === "yunzai") - Number(a === "yunzai") || String(a).localeCompare(String(b)))
+      .map(value => ({ value, label: ({ yunzai: "TRSS / Yunzai", astrbot: "AstrBot", gscore: "GSCore" } as Record<string, string>)[value] || value })))
     const sourceCommands = computed(() => commands.value.filter(row => row.sourceId === sourceId.value))
     const pluginOptions = computed(() => [{value:"",label:"全部插件"}, ...[...new Map(sourceCommands.value.map(row => [row.pluginId, {value:row.pluginId,label:row.metadata?.pluginKey || row.metadata?.pluginName || "手动维护"}])).values()].sort((a,b)=>String(a.label).localeCompare(String(b.label)))])
     const visible = computed(() => sourceCommands.value.filter(row => (!pluginFilter.value || row.pluginId === pluginFilter.value) && (!statusFilter.value || (row.enabled !== false) === (statusFilter.value === "enabled")) && (!query.value || [row.id, row.title, row.retrievalText, row.metadata?.pluginKey, row.metadata?.pluginName, row.metadata?.fnc].join(" ").toLowerCase().includes(query.value.toLowerCase()))))
@@ -88,6 +91,16 @@ export const KnowledgeCommandWorkbench = {
       return [...result.values()].sort((a,b)=>String(a.label).localeCompare(String(b.label)))
     })
     function toggleGroup(id:string):void { const next=new Set(expanded.value);next.has(id)?next.delete(id):next.add(id);expanded.value=next }
+    function toggleEntry(id: string): void {
+      const next = new Set(expandedEntries.value)
+      next.has(id) ? next.delete(id) : next.add(id)
+      expandedEntries.value = next
+    }
+    function commandPreview(command: Row): string {
+      const lines = String(command.retrievalText || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean)
+      const purpose = lines.find(line => /^用途\s*[:：]/.test(line))
+      return purpose?.replace(/^用途\s*[:：]\s*/, "") || lines.filter(line => !/^(框架|插件名称|插件标识)\s*[:：]/.test(line)).join(" · ") || "暂无指令说明，点击标题查看详情。"
+    }
     function groupSelected(group:Row):boolean { return group.commands.every((row:Row)=>selected.value.includes(row.id)) }
     function selectGroup(group:Row):void { const ids=new Set<string>(group.commands.map((row:Row)=>row.id));selected.value=groupSelected(group)?selected.value.filter(id=>!ids.has(id)):[...new Set([...selected.value,...ids])] }
     async function setAvailability(kind:"plugin"|"command",ids:string[],enabled:boolean):Promise<void>{
@@ -244,7 +257,7 @@ export const KnowledgeCommandWorkbench = {
     }
     const operationLabel = (operation: string): string => ({ import: "导入文档", edit: "手动编辑", delete: "删除", restore: "历史回退", insert: "新增", update: "更新" }[operation] || operation)
     watch(() => [payload.value, policy.value], () => { importRevision++; preview.value = null; setDirtyScope("knowledge-command-workbench", Boolean(payload.value)) }, { flush: "sync" })
-    watch(sourceId, () => { selected.value = []; pluginFilter.value="";expanded.value=new Set() })
+    watch(sourceId, () => { selected.value = []; pluginFilter.value="";expanded.value=new Set();expandedEntries.value=new Set() })
     watch(() => [pluginFilter.value,statusFilter.value,query.value], () => { selected.value=[]; if(pluginFilter.value || query.value || statusFilter.value)expanded.value=new Set(groups.value.map(group=>group.id)) })
     watch(() => props.refreshToken, () => { void refresh() })
     onMounted(() => {
@@ -260,7 +273,7 @@ export const KnowledgeCommandWorkbench = {
       }, 2500)
     })
     onUnmounted(() => { disposed = true; revision++; importRevision++; clearInterval(timer); setDirtyScope("knowledge-command-workbench", false) })
-    return { collectSource, collectSources, collectOptions, currentSource, collectFields, loadCollectSources, pluginFilter, statusFilter, pluginOptions, sourceCommands, groups, expanded, toggleGroup, selectGroup, groupSelected, setAvailability, view, titles, navigate, busy, loading, error, commands, query, sourceId, selected, sources, visible, allSelected, selectVisible, payload, fileName, fileInput, pasteOpen, policy, inputInfo, preview, inspect, readFile, dropFile, applyImport, collected, collect, downloadCollected, copy, preparationPrompt, offlineCommand, downloadGuide, exportSource, create, refresh, updates, retryVectors, logs, logPage, logTotal, changes, openLog, loadLogs, showLog, deleteSelected, operationLabel, edit: (row: Row) => emit("edit", row) }
+    return { collectSource, collectSources, collectOptions, currentSource, collectFields, loadCollectSources, pluginFilter, statusFilter, pluginOptions, sourceCommands, groups, expanded, toggleGroup, expandedEntries, toggleEntry, commandPreview, selectGroup, groupSelected, setAvailability, view, titles, navigate, busy, loading, error, commands, query, sourceId, selected, sources, visible, allSelected, selectVisible, payload, fileName, fileInput, pasteOpen, policy, inputInfo, preview, inspect, readFile, dropFile, applyImport, collected, collect, downloadCollected, copy, preparationPrompt, offlineCommand, downloadGuide, exportSource, create, refresh, updates, retryVectors, logs, logPage, logTotal, changes, openLog, loadLogs, showLog, deleteSelected, operationLabel, edit: (row: Row) => emit("edit", row) }
   },
   template: `<div class="command-workbench">
     <header class="command-library-toolbar">
@@ -275,13 +288,15 @@ export const KnowledgeCommandWorkbench = {
     <div v-if="updates.pending" class="command-vector-notice" role="status"><Icon name="activity" :size="14"/><span>{{updates.pending}} 条向量正在等待更新<span v-if="updates.failed">，其中 {{updates.failed}} 条失败</span>。<span v-if="!updates.configured">请先在设置中选择向量模型。</span><span v-else>期间可使用关键词检索。</span></span><button v-if="updates.failed" type="button" class="btn small ghost" :disabled="busy" @click="retryVectors">重试</button><details v-if="updates.failures?.length"><summary>查看原因</summary><p v-for="failure in updates.failures" :key="failure.owner_id">{{failure.error}}</p></details></div>
 
     <template v-if="view==='library'">
+      <div v-if="commands.length" class="command-framework-filter"><span class="muted tiny">框架</span><RadioGroup label="按框架筛选" :options="sources" v-model="sourceId" :disabled="busy"/></div>
       <div v-if="commands.length" class="command-library-filters">
-        <label class="command-search"><Icon name="search" :size="16"/><input v-model="query" aria-label="搜索指令" placeholder="搜索指令、用途或插件"/></label>
+        <SearchInput class="command-search" v-model="query" placeholder="搜索指令、用途或插件"/>
         <Field label="插件" aria-label="按插件筛选" type="select" :options="pluginOptions" v-model="pluginFilter" :disabled="busy"/>
         <Field label="状态" aria-label="按启停状态筛选" type="select" :options="[{value:'',label:'全部状态'},{value:'enabled',label:'仅启用'},{value:'disabled',label:'仅停用'}]" v-model="statusFilter" :disabled="busy"/>
-        <Field v-if="sources.length>1" label="来源" type="select" :options="sources" v-model="sourceId" :disabled="busy"/>
+        <div class="command-filter-actions">
         <button type="button" class="btn small ghost" :disabled="busy || loading" @click="refresh"><Icon name="refresh" :size="14"/>刷新</button>
         <details class="command-more"><summary class="btn small ghost">更多<Icon name="chevron-down" :size="13"/></summary><div class="command-more-menu"><button type="button" :disabled="busy" @click="exportSource">导出已收录文档</button><button type="button" :disabled="busy" @click="create">手动新增</button><button type="button" :disabled="busy" @click="navigate('logs')">操作记录</button></div></details>
+        </div>
       </div>
       <div v-if="loading && !commands.length" class="command-library-empty" role="status"><Icon name="refresh" class="icon-spin" :size="24"/><p>正在读取指令知识…</p></div>
       <section v-else-if="!commands.length" class="command-library-empty">
@@ -291,7 +306,7 @@ export const KnowledgeCommandWorkbench = {
         <p class="command-empty-note">采集在机器人所在服务器执行，无需运行命令，也不会调用模型。</p><div class="row"><button type="button" class="btn small ghost" @click="navigate('guide')">查看完整指南与脚本</button><button type="button" class="btn small ghost" @click="navigate('logs')">操作记录与删除恢复</button><button type="button" class="btn small ghost" :disabled="busy" @click="create">手动新增</button></div>
       </section>
       <template v-else>
-        <div class="command-selection-bar"><label class="ui-check command-workbench-check"><input class="ui-check-box" type="checkbox" :checked="allSelected" :indeterminate="selected.length>0 && !allSelected" :disabled="busy || !visible.length" @change="selectVisible"/><span>全选筛选结果</span></label><span class="muted tiny">{{visible.length}} 条指令</span><span class="command-selection-count" v-if="selected.length">已选 {{selected.length}} 条 <button type="button" class="btn small ghost" :disabled="busy" @click="selected=[]">取消选择</button><button type="button" class="btn small outline" :disabled="busy" @click="setAvailability('command',selected,true)">启用所选</button><button type="button" class="btn small outline" :disabled="busy" @click="setAvailability('command',selected,false)">停用所选</button><button type="button" class="btn small danger" :disabled="busy" @click="deleteSelected">删除所选</button></span></div>
+        <div class="command-selection-bar"><label class="ui-check command-workbench-check"><input class="ui-check-box" type="checkbox" :checked="allSelected" :indeterminate="selected.length>0 && !allSelected" :disabled="busy || !visible.length" @change="selectVisible"/><span>全选筛选结果</span></label><span class="muted tiny">{{visible.length}} 条指令</span><div class="command-selection-count" v-if="selected.length" role="group" aria-label="批量操作"><span aria-live="polite">已选 {{selected.length}} 条</span><button type="button" class="btn small ghost" :disabled="busy" @click="selected=[]">取消选择</button><button type="button" class="btn small outline" :disabled="busy" @click="setAvailability('command',selected,true)">启用所选</button><button type="button" class="btn small outline" :disabled="busy" @click="setAvailability('command',selected,false)">停用所选</button><button type="button" class="btn small danger" :disabled="busy" @click="deleteSelected">删除所选</button></div></div>
         <div class="command-workbench-list"><PagedList :rows="groups" :page-size="12" label="插件" empty="没有匹配的指令，试试其他筛选条件。" v-slot="{item: group}">
           <section class="command-plugin-group" :class="{'is-disabled':!group.pluginEnabled}">
             <header class="command-plugin-head">
@@ -301,10 +316,18 @@ export const KnowledgeCommandWorkbench = {
               <Field class="command-availability-switch" label="插件推荐" type="switch" :model-value="group.pluginEnabled" :disabled="busy" @update:model-value="setAvailability('plugin',[group.id],$event)" tip="控制整个插件的知识推荐；重新开启会保留各条指令的启停选择，不影响宿主执行。"/>
             </header>
             <div v-if="expanded.has(group.id)" class="command-plugin-commands"><PagedList :rows="group.commands" :page-size="20" label="指令" v-slot="{item: command}">
-              <article class="command-workbench-entry" :class="{'is-selected':selected.includes(command.id),'is-disabled':command.enabled === false}">
+              <article class="command-workbench-entry" :class="{'is-selected':selected.includes(command.id),'is-disabled':command.enabled === false,'is-expanded':expandedEntries.has(command.id)}">
                 <label class="ui-check command-entry-select"><input type="checkbox" class="ui-check-box" :aria-label="'选择 '+command.title" :value="command.id" v-model="selected" :disabled="busy"/></label>
-                <div class="command-entry-copy"><div class="command-entry-head"><strong>{{command.title}}</strong><button type="button" class="btn small ghost" :disabled="busy" @click="edit(command)"><Icon name="pencil" :size="13"/>编辑与历史</button></div><p class="command-entry-description">{{command.retrievalText}}</p><p class="muted tiny">{{command.metadata?.pluginName || command.metadata?.pluginKey || '手动维护'}}<span v-if="command.metadata?.fnc"> · {{command.metadata.fnc}}</span><span v-if="command.pluginEnabled === false"> · 随插件停用</span></p></div>
-                <Field class="command-availability-switch" label="指令推荐" type="switch" :model-value="command.commandEnabled !== false" :disabled="busy || command.pluginEnabled === false" @update:model-value="setAvailability('command',[command.id],$event)"/>
+                <div class="command-entry-copy">
+                  <button type="button" class="command-entry-title" :aria-expanded="expandedEntries.has(command.id)" :aria-label="(expandedEntries.has(command.id) ? '收起正文：' : '展开正文：')+command.title" @click="toggleEntry(command.id)"><strong>{{command.title}}</strong><Icon :name="expandedEntries.has(command.id) ? 'chevron-up' : 'chevron-down'" :size="13"/></button>
+                  <p v-if="!expandedEntries.has(command.id)" class="command-entry-description">{{commandPreview(command)}}</p>
+                  <p class="command-entry-meta muted tiny"><span>{{command.metadata?.pluginName || command.metadata?.pluginKey || '手动维护'}}<span v-if="command.metadata?.fnc"> · {{command.metadata.fnc}}</span></span><span v-if="command.enabled === false" class="command-entry-status">{{command.pluginEnabled === false ? '随插件停用' : '已停用推荐'}}</span></p>
+                </div>
+                <div class="command-entry-actions" role="group" :aria-label="command.title+'的操作'">
+                  <button type="button" class="btn small outline" :aria-label="'编辑与历史：'+command.title" :disabled="busy" @click="edit(command)"><Icon name="pencil" :size="13"/>编辑与历史</button>
+                  <Field class="command-availability-switch" label="指令推荐" :aria-label="command.title+'的指令推荐'" type="switch" :model-value="command.commandEnabled !== false" :disabled="busy || command.pluginEnabled === false" @update:model-value="setAvailability('command',[command.id],$event)"/>
+                </div>
+                <div v-if="expandedEntries.has(command.id)" class="command-entry-detail"><p>{{command.retrievalText || '暂无指令说明。'}}</p></div>
               </article>
             </PagedList></div>
           </section>

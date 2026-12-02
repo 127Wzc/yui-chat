@@ -632,11 +632,12 @@ try {
   // Render the real shared dialog and fields, including their teleported content.
   const primitives={},components={}
   vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/ui/primitives.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:primitives,require:()=>vue})
-  vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/ui/components.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:components,require:spec=>spec==="vue"?vue:spec.includes("primitives")?primitives:{}})
+  const clientFormat=await import("../output/runtime/web/client/shared/format.js")
+  vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/ui/components.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:components,require:spec=>spec==="vue"?vue:spec.includes("primitives")?primitives:spec.includes("shared/format")?clientFormat:{}})
   // Compile/render the management components and verify default policy and removed AI/exclusion controls.
   const comparisonComponents=await import("../output/runtime/web/client/features/knowledge/knowledge-retrieval-results.js")
   for(const file of ["knowledge-command-workbench","knowledge-command-editor","knowledge-command-maintenance","knowledge-base-workspace"]){
-    const exports={};vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL(`../web/client/features/knowledge/${file}.ts`,import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,require:spec=>spec==="vue"?vue:spec.includes("knowledge-retrieval-results")?comparisonComponents:{},setTimeout,clearTimeout})
+    const exports={};vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL(`../web/client/features/knowledge/${file}.ts`,import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText,{exports,require:spec=>spec==="vue"?vue:spec.includes("knowledge-retrieval-results")?comparisonComponents:{},setTimeout,clearTimeout})
     const component=Object.values(exports)[0];assert(vue.compile(component.template))
     if(file==="knowledge-base-workspace"){
       const app=vue.createSSRApp(component,{draft:{retrievalResultLimit:3},globalResultLimit:3,globalSettingsOpen:true,globalSettingsDirty:true,baseHealth:()=>({}),documentOrigin:()=>null,canEditBuiltinCommand:()=>false,jobLabel:String,jobProgress:()=>0,jobProgressTone:()=>"",jobProgressLabel:String,shortId:String})
@@ -671,6 +672,35 @@ try {
       assert(!(await renderHealthPane("index",[{id:"completed-fixture",status:"completed"}])).includes("暂无重建任务记录"),"a short task list must not also display its empty state")
     }
     if(file==="knowledge-command-workbench"){
+      const rows = [
+        {id:"preview-one",sourceId:"yunzai",pluginId:"preview-plugin",title:"查看审美预测",enabled:true,commandEnabled:true,pluginEnabled:true,retrievalText:"插件名称：预测插件\n插件标识：preview-plugin\n指令：#预测\n用途：查看最近一次预测结果\n参数：无\n示例：#预测",metadata:{pluginKey:"preview-plugin",pluginName:"预测插件",fnc:"score"}},
+        {id:"preview-two",sourceId:"yunzai",pluginId:"preview-plugin",title:"接收预测图片",enabled:false,commandEnabled:false,pluginEnabled:true,retrievalText:"插件名称：预测插件\n指令：#接收图片\n示例：#接收图片",metadata:{pluginKey:"preview-plugin"}},
+      ]
+      let state
+      const app=vue.createSSRApp({...component,setup(props,context){
+        state=component.setup(props,context);state.loading.value=false;state.commands.value=[...rows,{...rows[0],id:"other-framework",sourceId:"gscore"}];state.expanded.value=new Set(["preview-plugin"])
+        state.selected.value=[rows[0].id];state.toggleEntry(rows[0].id)
+        return state
+      }})
+      app.component("Icon",{template:"<span />"});app.component("HelpTip",{template:"<span />"})
+      app.component("Field",components.Field);app.component("PagedList",components.PagedList)
+      app.component("RadioGroup",primitives.RadioGroup);app.component("SearchInput",primitives.SearchInput)
+      const html=await renderToString(app)
+      assert(html.includes('role="radiogroup" aria-label="按框架筛选"'));assert(html.includes('type="radio"'))
+      assert(html.includes("TRSS / Yunzai"));assert(html.includes("GSCore"))
+      assert(html.indexOf('aria-label="按框架筛选"')<html.indexOf('type="search"'),"framework radios precede the search field")
+      assert.deepEqual([...state.sources.value].map(row=>row.value),["yunzai","gscore"],"framework options use a stable order")
+      assert.equal(state.commandPreview(rows[0]),"查看最近一次预测结果","compact preview prioritizes purpose over repeated plugin metadata")
+      assert.equal(state.commandPreview(rows[1]),"指令：#接收图片 · 示例：#接收图片","older documents without purpose retain useful preview content")
+      assert.equal(state.commandPreview({retrievalText:"框架：TRSS\n插件名称：测试"}),"暂无指令说明，点击标题查看详情。")
+      assert(html.includes('aria-label="收起正文：查看审美预测" aria-expanded="true"') || html.includes('aria-expanded="true" aria-label="收起正文：查看审美预测"'))
+      assert(html.includes('class="command-entry-detail"'));assert(html.includes("参数：无"));assert(html.includes("已停用推荐"))
+      assert(html.includes('aria-label="查看审美预测的操作"'));assert(html.includes('aria-label="批量操作"'))
+      state.toggleEntry(rows[0].id)
+      assert.equal(state.expandedEntries.value.size,0,"title toggles the inline body closed")
+      assert.deepEqual([...state.selected.value],[rows[0].id],"expanding the body never changes selection")
+      assert(state.commands.value[0].commandEnabled,"expanding the body never changes recommendation availability")
+      state.selectGroup(state.groups.value[0]);assert.equal(state.selected.value.length,2,"group selection includes all children")
       let prompt=""
       for(const currentView of ["library","import","guide"]){
         const app=vue.createSSRApp({...component,setup(props,context){const state=component.setup(props,context);state.loading.value=false;state.view.value=currentView;prompt=state.preparationPrompt.value;return state}})

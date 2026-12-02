@@ -278,7 +278,7 @@
 .command-workbench-toolbar { display: grid; flex: 0 0 auto; gap: 9px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
 .command-workbench-search { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, .32fr) auto auto; align-items: end; gap: 8px; }
 .command-selection-bar, .command-batch-bar { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-.command-selection-count { margin-left: auto; color: var(--muted-foreground); font-size: 11.5px; }
+.command-selection-count { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-left: auto; color: var(--muted-foreground); font-size: 11.5px; }
 .command-selection-count > span { white-space: nowrap; }
 .command-workbench-check { align-items: center; gap: 7px; min-height: 28px; font-size: 12px; }
 .command-workbench-check > span { min-width: 0; font-size: inherit; font-weight: 400; overflow-wrap: anywhere; }
@@ -286,7 +286,7 @@
 .command-workbench-check .ui-check-box:indeterminate { background: var(--primary); }
 .command-workbench-check .ui-check-box:indeterminate::after { height: 2px; width: 8px; mask: none; -webkit-mask: none; transform: scale(1); }
 .command-workbench-list { min-width: 0; min-height: 0; flex: 1; overflow: auto; display: grid; align-content: start; gap: 8px; padding: 12px 3px 3px 1px; scrollbar-gutter: stable; }
-.command-plugin-group { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--card); }
+.command-plugin-group { min-width: 0; border: 1px solid var(--input); border-radius: 10px; background: var(--card); }
 .command-plugin-summary { display: grid; grid-template-columns: 20px 14px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; list-style: none; cursor: pointer; border-radius: inherit; }
 .command-plugin-summary::-webkit-details-marker { display: none; }
 .command-plugin-summary:hover { background: var(--muted); }
@@ -304,15 +304,12 @@
 .command-plugin-group.is-muted > .command-plugin-summary { color: var(--muted-foreground); background: var(--muted); filter: grayscale(1); }
 .command-plugin-content { display: grid; gap: 8px; padding: 10px; border-top: 1px solid var(--border); }
 .command-workbench-entry { min-width: 0; display: grid; grid-template-columns: 20px minmax(0, 1fr); align-items: start; gap: 8px; padding: 10px; border: 1px solid transparent; border-radius: var(--radius-sm); background: var(--muted); }
-.command-workbench-entry.is-selected { border-color: var(--ring); background: var(--primary-weak); }
 .command-workbench-entry.is-muted { color: var(--muted-foreground); background: var(--background); border-color: var(--border); filter: grayscale(1); }
-.command-workbench-entry.is-muted .command-entry-head > strong { color: var(--muted-foreground); }
 .command-workbench-entry.is-selected.is-muted { border-color: var(--muted-foreground); background: var(--muted); }
-.command-entry-select { align-self: start; }
-.command-entry-copy { min-width: 0; display: grid; gap: 5px; padding-top: 3px; }
-.command-entry-copy p, .command-entry-head > strong { min-width: 0; overflow-wrap: anywhere; }
-.command-entry-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.command-entry-actions { flex: 0 0 auto; justify-content: flex-end; }
+.command-entry-select { align-self: start; display: flex; align-items: center; justify-content: center; min-height: 32px; cursor: pointer; }
+.command-entry-copy { min-width: 0; display: grid; gap: 5px; }
+.command-entry-copy p { min-width: 0; overflow-wrap: anywhere; }
+.command-entry-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 14px; }
 .command-editor { min-width: 0; display: grid; gap: 20px; }
 .command-retrieval-text { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; line-height: 1.65; margin: 0; padding: 14px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--muted); max-height: 340px; overflow: auto; }
 .command-editor-section h3 { margin: 0; }
@@ -338,8 +335,6 @@
   .command-plugin-content { padding: 6px; }
   .command-plugin-controls { grid-column: 3 / -1; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
   .command-workbench-entry { padding: 8px; }
-  .command-entry-head { flex-wrap: wrap; }
-  .command-entry-actions { margin-left: auto; }
   .command-editor-metadata { grid-template-columns: 1fr; gap: 5px; }
   .command-editor-metadata dd + dt { margin-top: 6px; }
 }
@@ -1901,12 +1896,13 @@
 .command-library-title > strong { font-size: 14px; }
 .command-toolbar-actions { gap: 6px; }
 .command-inline-error { flex: 0 0 auto; margin: 12px 0 0; }
-.command-library-filters { display: flex; align-items: center; flex: 0 0 auto; gap: 8px; padding: 14px 0 10px; }
+.command-framework-filter { display: flex; align-items: center; flex-wrap: wrap; flex: 0 0 auto; gap: 8px 12px; padding-top: 12px; }
+.command-framework-filter .ui-radio-input:focus-visible ~ .ui-radio-text { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 2px; }
+.command-library-filters { display: flex; align-items: center; flex-wrap: wrap; flex: 0 0 auto; gap: 8px; padding: 10px 0; }
 .command-library-filters > .field { flex: 0 0 140px; }
 .command-library-filters > .field .field-label { display: none; }
-.command-search { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 140px; padding: 0 11px; height: 36px; border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--muted-foreground); background: var(--background); }
-.command-search:focus-within { border-color: var(--ring); box-shadow: 0 0 0 2px var(--primary-weak); }
-.command-search input { border: 0; outline: 0; width: 100%; min-width: 0; font: inherit; font-size: 12px; background: transparent; color: var(--foreground); }
+.command-search.ui-search { flex: 1 1 240px; min-width: 0; height: 36px; background: var(--background); }
+.command-filter-actions { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .command-more { position: relative; flex-shrink: 0; }
 .command-more > summary { list-style: none; cursor: pointer; }
 .command-more > summary::-webkit-details-marker { display: none; }
@@ -1930,8 +1926,6 @@
 .command-entry-copy > p { margin: 0; }
 .command-workbench-entry { border-color: var(--border); background: var(--card); padding: 12px; border-radius: 10px; }
 .command-workbench-entry:hover { background: color-mix(in srgb, var(--muted) 50%, var(--card)); }
-.command-entry-head { align-items: center; }
-.command-entry-head > strong { font-size: 13px; }
 .command-library-footnote { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; gap: 8px; padding-top: 8px; color: var(--muted-foreground); font-size: 11px; }
 .command-flow-pane { width: min(100%, 760px); margin: 0 auto; padding: 24px 3px 12px; min-height: 0; flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 20px; scrollbar-gutter: stable; }
 .command-flow-pane > * { flex-shrink: 0; }
@@ -1995,35 +1989,56 @@
   .command-library-empty h3 { font-size: 17px; }
   .command-flow { flex-direction: column; gap: 14px; padding: 4px 0; }
   .command-flow small { max-width: none; }
-  .command-library-filters { flex-wrap: wrap; }
-  .command-library-filters > .field { flex-basis: 110px; }
+  .command-search.ui-search { flex-basis: 100%; }
+  .command-library-filters > .field { flex: 1 1 110px; }
+  .command-filter-actions { flex-shrink: 0; }
   .command-flow-pane { padding-top: 18px; }
   .command-import-policy { grid-template-columns: 1fr; }
   .command-library-footnote { flex-wrap: wrap; }
-  .command-entry-head { flex-wrap: nowrap; }
-  .command-entry-head > strong { font-size: 12px; }
 }
 .command-import-policy input[type="radio"] { flex: 0 0 15px; width: 15px; height: 15px; min-height: 0; padding: 0; margin: 2px 0 0; box-shadow: none; appearance: auto; }
 
-.command-plugin-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px; }
+.command-plugin-head { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto auto; align-items: center; gap: 12px; padding: 12px; border-radius: inherit; background: color-mix(in srgb, var(--secondary) 70%, var(--card)); }
+.command-plugin-group:has(> .command-plugin-commands) > .command-plugin-head { border-radius: 9px 9px 0 0; }
 .command-plugin-expand { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 0; border: 0; background: transparent; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
-.command-plugin-expand strong { font-size: 13px; overflow-wrap: anywhere; }
+.command-plugin-expand strong { font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
 .command-plugin-expand:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 3px; }
 .command-plugin-head > .tiny { white-space: nowrap; }
-.command-plugin-commands { padding: 0 10px 10px; border-top: 1px solid var(--border); }
-.command-plugin-commands .command-workbench-entry { grid-template-columns: 20px minmax(0, 1fr) auto; margin-top: 8px; align-items: center; }
+.command-plugin-commands { position: relative; padding: 12px 12px 12px 32px; border-top: 1px solid var(--border); border-radius: 0 0 9px 9px; background: color-mix(in srgb, var(--background) 60%, var(--card)); }
+.command-plugin-commands::before { content: ""; position: absolute; left: 19px; top: 14px; bottom: 14px; width: 1px; background: var(--border); pointer-events: none; }
+.command-plugin-commands .command-workbench-entry { grid-template-columns: 28px minmax(0, 1fr) auto; margin-top: 0; align-items: start; gap: 4px 10px; border-radius: 8px; }
+.command-entry-title { display: flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--foreground); font: inherit; text-align: left; cursor: pointer; }
+.command-entry-title strong { min-width: 0; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
+.command-entry-title .icon { flex-shrink: 0; color: var(--muted-foreground); }
+.command-entry-title:hover { color: var(--primary); }
+.command-entry-title:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; border-radius: 3px; }
+.command-entry-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.command-entry-status { color: var(--muted-foreground); white-space: nowrap; }
+.command-entry-actions > .btn { white-space: nowrap; }
+.command-entry-detail { grid-column: 2 / -1; min-width: 0; padding-top: 10px; margin-top: 6px; border-top: 1px solid var(--border); }
+.command-entry-detail > p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; line-height: 1.7; }
 .command-availability-switch.field.is-switch { gap: 8px; padding: 3px 0; border: 0; background: transparent; white-space: nowrap; }
 .command-availability-switch .switch input:focus-visible + .track { outline: 2px solid var(--ring); outline-offset: 3px; }
 .command-workbench-entry.is-disabled { background: var(--muted); }
-.command-workbench-entry.is-disabled .command-entry-copy { opacity: .5; }
+.command-workbench-entry.is-selected { border-color: var(--ring); background: var(--primary-weak); }
+.command-workbench-entry.is-disabled .command-entry-title { color: var(--muted-foreground); }
 .command-plugin-group.is-disabled > .command-plugin-head { background: var(--muted); }
 .command-plugin-group.is-disabled .command-plugin-expand { color: var(--muted-foreground); }
+@media (max-width: 900px) {
+  .command-plugin-commands .command-workbench-entry { grid-template-columns: 28px minmax(0, 1fr); }
+  .command-entry-actions { grid-column: 2; justify-content: flex-start; padding-top: 6px; }
+  .command-entry-actions > .command-availability-switch { margin-left: auto; }
+}
 @media (max-width: 640px) {
   .command-plugin-head { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; }
   .command-plugin-head > .tiny { grid-column: 2; }
   .command-plugin-head > .command-availability-switch { grid-column: 3; grid-row: 1 / 3; }
-  .command-plugin-commands .command-workbench-entry { grid-template-columns: 20px minmax(0, 1fr); }
-  .command-plugin-commands .command-workbench-entry > .command-availability-switch { grid-column: 2; justify-self: end; }
+  .command-plugin-commands { padding: 8px 8px 8px 20px; }
+  .command-plugin-commands::before { left: 10px; top: 10px; bottom: 10px; }
+  .command-selection-count { width: 100%; padding: 8px 0; border-top: 1px solid var(--border); }
+  .command-selection-count > span { flex-basis: 100%; }
+  .command-entry-actions { gap: 6px 10px; }
+  .command-entry-actions > .command-availability-switch { flex: 1; justify-content: flex-end; }
 }
 
 /* 召回测试：保留同次查询的全部候选，排序只改变管理台展示。 */
