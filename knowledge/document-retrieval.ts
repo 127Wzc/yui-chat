@@ -1,6 +1,7 @@
-import { commandFramework } from "./command-framework.js"
+import { resolveCommandQueryFramework } from "./command-framework.js"
 import { cleanCommandRetrievalText, commandRetrievalValues } from "./command-retrieval-text.js"
 import { lexicalTerms } from "./lexical-text.js"
+import { commandLexicalText, commandQueryTerms, commandTermCoverage, commandTermWeights } from "./command-query-text.js"
 import { commandAvailability, commandEnabledSql, readCommandAvailability } from "./command-availability.js"
 import { sqliteClient } from "../core/storage/sqlite/client.js"
 import { assertKnowledgeAccess, authorizedKnowledgeBaseIds } from "./access.js"
@@ -73,7 +74,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
   const explicit = options.knowledgeBaseIds?.map(text).filter(Boolean) || []
   const allowed = explicit.length ? await assertKnowledgeAccess(e, explicit) : await authorizedKnowledgeBaseIds(e)
   if (!allowed.length) return empty()
-  const framework=commandFramework(options.framework)
+  const framework=resolveCommandQueryFramework(queryText, options.framework)
   // 推荐候选仅保留有具体发送示例的文本入口；待核实证据由指令目录提供。
   const sendableFilter = options.sendableCommandsOnly
     ? `${baseCommandFilter} AND (b.id<>'builtin-commands' OR (COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'notice*' AND COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'request*' AND COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'meta_event*' AND COALESCE(json_extract(d.metadata_json,'$.command.suggestedCommand'),'') <> ''))`
@@ -92,7 +93,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
   }
   const recallLexical = async (baseId: string): Promise<KnowledgeResult[]> => {
     if (options.vectorOnly) return []
-    const terms = knowledgeQueryTerms(baseId === "builtin-commands" ? normalizeSearchQuery(queryText) || queryText : queryText)
+    const terms = baseId === "builtin-commands" ? commandQueryTerms(normalizeSearchQuery(queryText) || queryText) : knowledgeQueryTerms(queryText)
     const q = [...new Set(terms.flatMap(lexicalTerms))].map(term => `"${term.replaceAll('"', "")}"`).join(" OR ")
     let rows: UnknownRecord[] = []
     try {
@@ -110,11 +111,14 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
     if (baseId === "builtin-commands") {
       supplement(await sqliteClient.all(`SELECT ${projection}, 0 AS score FROM ${joins} WHERE b.id=? AND ${commandFilter} AND json_extract(d.metadata_json,'$.command.suggestedCommand')=? LIMIT ?`, [baseId, queryText, candidateLimit]))
     }
-    return [...byId.values()].map(toResult).filter(item => {
+    const recalled = [...byId.values()].map(toResult)
+    const commandText = (item: KnowledgeResult): string => commandLexicalText(`${item.title}\n${commandRetrievalValues(item.content)}`)
+    const weights = commandTermWeights(terms, recalled.map(commandText))
+    return recalled.filter(item => {
       accepted(item)
       item.exactCommandMatch = baseId === "builtin-commands" && text(item.metadata.command?.suggestedCommand).trim() === queryText
-      const haystack = `${item.title}\n${baseId === "builtin-commands" ? commandRetrievalValues(item.content) : item.content}`.toLowerCase()
-      item.lexicalRelevance = item.exactCommandMatch ? 1 : terms.filter(term => haystack.includes(term)).length / Math.max(1, terms.length)
+      const haystack = baseId === "builtin-commands" ? commandLexicalText(`${item.title}\n${commandRetrievalValues(item.content)}`) : `${item.title}\n${item.content}`.toLowerCase()
+      item.lexicalRelevance = item.exactCommandMatch ? 1 : baseId === "builtin-commands" ? commandTermCoverage(terms, haystack, weights) : terms.filter(term => haystack.includes(term)).length / Math.max(1, terms.length)
       if (item.lexicalRelevance < diagnostics.threshold) { diagnostics.filtered++; return false }
       return true
     }).sort((a, b) => Number(b.exactCommandMatch) - Number(a.exactCommandMatch) || b.lexicalRelevance! - a.lexicalRelevance! || b.score - a.score || a.title.localeCompare(b.title) || a.id.localeCompare(b.id)).slice(0, candidateLimit)

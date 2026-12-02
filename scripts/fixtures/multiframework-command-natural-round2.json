@@ -1,0 +1,1420 @@
+{
+  "version": 1,
+  "k": 5,
+  "description": "Second independent authored natural-language cohort: all 60 cases and answers frozen before the first full-cohort run. 30 per framework, 48 positives requiring first hit, 12 empty guards; selected cases also check collected example text. No human-independent annotation or claim of proof against overfitting.",
+  "corpora": [
+    {
+      "sourceId": "gscore",
+      "file": "resources/command-examples/gscore-commands-prepared.json",
+      "documentIds": "all"
+    },
+    {
+      "sourceId": "yunzai",
+      "file": "resources/command-examples/commands-prepared.json",
+      "documentIds": "all"
+    },
+    {
+      "sourceId": "astrbot",
+      "file": "resources/command-examples/astrbot-commands-prepared.json",
+      "documentIds": "all"
+    }
+  ],
+  "cases": [
+    {
+      "id": "round2-gscore-codes-1",
+      "family": "round2-gscore-codes",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在GSCore里，NTE的兑换码应该从哪儿获取",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE兑换码"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-8e9f25769c62c32746d417e5df9f46a2a2b4fb212337b85d48a18ee5302bd9d0",
+          "cmd-c11f3fca666d0eee29934984b56e01cce5b8c22a7857330ba7466c7af355f6ef"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-codes-2",
+      "family": "round2-gscore-codes",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 有没有获取兑换码的入口，请给我指一下",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE兑换码"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-8e9f25769c62c32746d417e5df9f46a2a2b4fb212337b85d48a18ee5302bd9d0",
+          "cmd-c11f3fca666d0eee29934984b56e01cce5b8c22a7857330ba7466c7af355f6ef"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-original-1",
+      "family": "round2-gscore-original",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore NTE我只想拿到角色原图，不删除图片",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE角色原图"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-5c7dcf34f481b328ff916140720916f2ffe63b35b1aeee595a2d1cf5dcbcd3ac"
+        ],
+        "forbiddenIds": [
+          "cmd-c3a6918d945e557ef2ab2c2f8fff139b5fd80063d449523e288fd20dde6bb56c",
+          "cmd-bd888e90a3a2371287a0bcb3c65ef9c3ef857675f1adecf6564262d82b4caeba",
+          "cmd-b5f50ebf80e8c7fe13d768e761081a9abd68b488bc751de43235da33a288c6e0",
+          "cmd-a854b0c341697037439b5e9818670ab4616c414ed7e987fe87e1fbfba13bd7ae",
+          "cmd-92a03994d61fe5e31e476a3e5288919611a7171c942a2f4bb539200a52601b77",
+          "cmd-69c4bd15b7105681a92eb0169cdedc4a6f9f00e1577aa3aae6c089cd035def2f",
+          "cmd-19ee49c87b46a847e692dcb8140d8da320f10abe1092a36648e702399a173f18",
+          "cmd-1ff07b4f7b38d266b3a7ebe9c6545f232698532e8235316f73fd32f2e5cd686b",
+          "cmd-0e79dca141a828cdfac7af15844abd57378c1d4aad7eac03d060a7e7705bf352"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-original-2",
+      "family": "round2-gscore-original",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 角色面板的原图想读一读，用哪个入口",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE角色原图"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-5c7dcf34f481b328ff916140720916f2ffe63b35b1aeee595a2d1cf5dcbcd3ac"
+        ],
+        "forbiddenIds": [
+          "cmd-c3a6918d945e557ef2ab2c2f8fff139b5fd80063d449523e288fd20dde6bb56c",
+          "cmd-bd888e90a3a2371287a0bcb3c65ef9c3ef857675f1adecf6564262d82b4caeba",
+          "cmd-b5f50ebf80e8c7fe13d768e761081a9abd68b488bc751de43235da33a288c6e0",
+          "cmd-a854b0c341697037439b5e9818670ab4616c414ed7e987fe87e1fbfba13bd7ae",
+          "cmd-92a03994d61fe5e31e476a3e5288919611a7171c942a2f4bb539200a52601b77",
+          "cmd-69c4bd15b7105681a92eb0169cdedc4a6f9f00e1577aa3aae6c089cd035def2f",
+          "cmd-19ee49c87b46a847e692dcb8140d8da320f10abe1092a36648e702399a173f18",
+          "cmd-1ff07b4f7b38d266b3a7ebe9c6545f232698532e8235316f73fd32f2e5cd686b",
+          "cmd-0e79dca141a828cdfac7af15844abd57378c1d4aad7eac03d060a7e7705bf352"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-delete-original-1",
+      "family": "round2-gscore-delete-original",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore NTE删除角色原图的基础入口是什么",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE删除角色原图"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-0e79dca141a828cdfac7af15844abd57378c1d4aad7eac03d060a7e7705bf352"
+        ],
+        "forbiddenIds": [
+          "cmd-c3a6918d945e557ef2ab2c2f8fff139b5fd80063d449523e288fd20dde6bb56c",
+          "cmd-bd888e90a3a2371287a0bcb3c65ef9c3ef857675f1adecf6564262d82b4caeba",
+          "cmd-b5f50ebf80e8c7fe13d768e761081a9abd68b488bc751de43235da33a288c6e0",
+          "cmd-a854b0c341697037439b5e9818670ab4616c414ed7e987fe87e1fbfba13bd7ae",
+          "cmd-92a03994d61fe5e31e476a3e5288919611a7171c942a2f4bb539200a52601b77",
+          "cmd-69c4bd15b7105681a92eb0169cdedc4a6f9f00e1577aa3aae6c089cd035def2f",
+          "cmd-19ee49c87b46a847e692dcb8140d8da320f10abe1092a36648e702399a173f18",
+          "cmd-1ff07b4f7b38d266b3a7ebe9c6545f232698532e8235316f73fd32f2e5cd686b",
+          "cmd-5c7dcf34f481b328ff916140720916f2ffe63b35b1aeee595a2d1cf5dcbcd3ac"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-delete-original-2",
+      "family": "round2-gscore-delete-original",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 这次是删除原图，不是刷新角色面板",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE删除角色原图"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-0e79dca141a828cdfac7af15844abd57378c1d4aad7eac03d060a7e7705bf352"
+        ],
+        "forbiddenIds": [
+          "cmd-c3a6918d945e557ef2ab2c2f8fff139b5fd80063d449523e288fd20dde6bb56c",
+          "cmd-bd888e90a3a2371287a0bcb3c65ef9c3ef857675f1adecf6564262d82b4caeba",
+          "cmd-b5f50ebf80e8c7fe13d768e761081a9abd68b488bc751de43235da33a288c6e0",
+          "cmd-a854b0c341697037439b5e9818670ab4616c414ed7e987fe87e1fbfba13bd7ae",
+          "cmd-92a03994d61fe5e31e476a3e5288919611a7171c942a2f4bb539200a52601b77",
+          "cmd-69c4bd15b7105681a92eb0169cdedc4a6f9f00e1577aa3aae6c089cd035def2f",
+          "cmd-19ee49c87b46a847e692dcb8140d8da320f10abe1092a36648e702399a173f18",
+          "cmd-1ff07b4f7b38d266b3a7ebe9c6545f232698532e8235316f73fd32f2e5cd686b",
+          "cmd-5c7dcf34f481b328ff916140720916f2ffe63b35b1aeee595a2d1cf5dcbcd3ac"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-compress-1",
+      "family": "round2-gscore-compress",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore NTE角色面板图片要压缩，入口怎么找",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE压缩角色面板图"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-335c41bb3cc67738369f56dae0ea8cdd0e5df4ffd032fa522b44dda7428f684c"
+        ],
+        "forbiddenIds": [
+          "cmd-c3a6918d945e557ef2ab2c2f8fff139b5fd80063d449523e288fd20dde6bb56c",
+          "cmd-bd888e90a3a2371287a0bcb3c65ef9c3ef857675f1adecf6564262d82b4caeba",
+          "cmd-b5f50ebf80e8c7fe13d768e761081a9abd68b488bc751de43235da33a288c6e0",
+          "cmd-a854b0c341697037439b5e9818670ab4616c414ed7e987fe87e1fbfba13bd7ae",
+          "cmd-92a03994d61fe5e31e476a3e5288919611a7171c942a2f4bb539200a52601b77",
+          "cmd-69c4bd15b7105681a92eb0169cdedc4a6f9f00e1577aa3aae6c089cd035def2f",
+          "cmd-19ee49c87b46a847e692dcb8140d8da320f10abe1092a36648e702399a173f18",
+          "cmd-1ff07b4f7b38d266b3a7ebe9c6545f232698532e8235316f73fd32f2e5cd686b",
+          "cmd-0e79dca141a828cdfac7af15844abd57378c1d4aad7eac03d060a7e7705bf352"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-compress-2",
+      "family": "round2-gscore-compress",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 想对角色面板图做压缩处理，给一下命令",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE压缩角色面板图"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-335c41bb3cc67738369f56dae0ea8cdd0e5df4ffd032fa522b44dda7428f684c"
+        ],
+        "forbiddenIds": [
+          "cmd-c3a6918d945e557ef2ab2c2f8fff139b5fd80063d449523e288fd20dde6bb56c",
+          "cmd-bd888e90a3a2371287a0bcb3c65ef9c3ef857675f1adecf6564262d82b4caeba",
+          "cmd-b5f50ebf80e8c7fe13d768e761081a9abd68b488bc751de43235da33a288c6e0",
+          "cmd-a854b0c341697037439b5e9818670ab4616c414ed7e987fe87e1fbfba13bd7ae",
+          "cmd-92a03994d61fe5e31e476a3e5288919611a7171c942a2f4bb539200a52601b77",
+          "cmd-69c4bd15b7105681a92eb0169cdedc4a6f9f00e1577aa3aae6c089cd035def2f",
+          "cmd-19ee49c87b46a847e692dcb8140d8da320f10abe1092a36648e702399a173f18",
+          "cmd-1ff07b4f7b38d266b3a7ebe9c6545f232698532e8235316f73fd32f2e5cd686b",
+          "cmd-0e79dca141a828cdfac7af15844abd57378c1d4aad7eac03d060a7e7705bf352"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-summary-on-1",
+      "family": "round2-gscore-summary-on",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore NTE我想订阅签到汇总结果",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE订阅签到汇总"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-e5696a087658ab8e79eee9024d672cceddd76c6a119dd373b18407d98e3bf543",
+          "cmd-9f629ffd8298c30941321b7cf607910d2bd929c4e155464b8bacef39cc471a45"
+        ],
+        "forbiddenIds": [
+          "cmd-d6921f5edaa04a392a9429d3e13611f89c5fe05c09afb7a44a3b79223868bda7",
+          "cmd-f990cb2cdada967f780161b1e5233cdc3a9eb5f604e13b8e8285ab4ece27d9bf"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-summary-on-2",
+      "family": "round2-gscore-summary-on",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 签到结果汇总怎么订阅起来",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE订阅签到汇总"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-e5696a087658ab8e79eee9024d672cceddd76c6a119dd373b18407d98e3bf543",
+          "cmd-9f629ffd8298c30941321b7cf607910d2bd929c4e155464b8bacef39cc471a45"
+        ],
+        "forbiddenIds": [
+          "cmd-d6921f5edaa04a392a9429d3e13611f89c5fe05c09afb7a44a3b79223868bda7",
+          "cmd-f990cb2cdada967f780161b1e5233cdc3a9eb5f604e13b8e8285ab4ece27d9bf"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-summary-off-1",
+      "family": "round2-gscore-summary-off",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore NTE签到结果汇总我不再订阅了",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE退订签到汇总"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-d6921f5edaa04a392a9429d3e13611f89c5fe05c09afb7a44a3b79223868bda7",
+          "cmd-f990cb2cdada967f780161b1e5233cdc3a9eb5f604e13b8e8285ab4ece27d9bf"
+        ],
+        "forbiddenIds": [
+          "cmd-e5696a087658ab8e79eee9024d672cceddd76c6a119dd373b18407d98e3bf543",
+          "cmd-9f629ffd8298c30941321b7cf607910d2bd929c4e155464b8bacef39cc471a45"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-summary-off-2",
+      "family": "round2-gscore-summary-off",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 请给我取消签到结果汇总订阅的入口",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE退订签到汇总"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-d6921f5edaa04a392a9429d3e13611f89c5fe05c09afb7a44a3b79223868bda7",
+          "cmd-f990cb2cdada967f780161b1e5233cdc3a9eb5f604e13b8e8285ab4ece27d9bf"
+        ],
+        "forbiddenIds": [
+          "cmd-e5696a087658ab8e79eee9024d672cceddd76c6a119dd373b18407d98e3bf543",
+          "cmd-9f629ffd8298c30941321b7cf607910d2bd929c4e155464b8bacef39cc471a45"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-resign-1",
+      "family": "round2-gscore-resign",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore NTE漏签了，补签的基础入口在哪儿",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE补签"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-32428b70a658b2f329703f1e22a19735d76d9578861d8171ae2a8b5f5f0ff329"
+        ],
+        "forbiddenIds": [
+          "cmd-e657639525fcc99603482f8e9e29851088751326ba0cc792846d2e30d03754b9"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-resign-2",
+      "family": "round2-gscore-resign",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 想补签，先给入口，不指定未知日期",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE补签"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-32428b70a658b2f329703f1e22a19735d76d9578861d8171ae2a8b5f5f0ff329"
+        ],
+        "forbiddenIds": [
+          "cmd-e657639525fcc99603482f8e9e29851088751326ba0cc792846d2e30d03754b9"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-huanta-resign-1",
+      "family": "round2-gscore-huanta-resign",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 幻塔的补签入口帮忙找一下",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE幻塔补签"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-e657639525fcc99603482f8e9e29851088751326ba0cc792846d2e30d03754b9"
+        ],
+        "forbiddenIds": [
+          "cmd-32428b70a658b2f329703f1e22a19735d76d9578861d8171ae2a8b5f5f0ff329"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-huanta-resign-2",
+      "family": "round2-gscore-huanta-resign",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "用GSCore查一下幻塔补签的基础指令",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "NTE幻塔补签"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-e657639525fcc99603482f8e9e29851088751326ba0cc792846d2e30d03754b9"
+        ],
+        "forbiddenIds": [
+          "cmd-32428b70a658b2f329703f1e22a19735d76d9578861d8171ae2a8b5f5f0ff329"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-today-merchant-1",
+      "family": "round2-gscore-today-merchant",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 洛克今天的远行商人去哪儿看",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "洛克今日远行商人"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-270bfe582cdddad143e68f473f376fe163c4ffd0ffd69eb629b9ad726d97d247"
+        ],
+        "forbiddenIds": [
+          "cmd-b1688421f289c76c8a46b6bc37391055eaaf90c7fa9814205d02b9bf2e23c2d5"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-today-merchant-2",
+      "family": "round2-gscore-today-merchant",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "洛克 只查今日远行商人，不设置推送",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "洛克今日远行商人"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-270bfe582cdddad143e68f473f376fe163c4ffd0ffd69eb629b9ad726d97d247"
+        ],
+        "forbiddenIds": [
+          "cmd-b1688421f289c76c8a46b6bc37391055eaaf90c7fa9814205d02b9bf2e23c2d5"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-merchant-filter-1",
+      "family": "round2-gscore-merchant-filter",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 洛克远行商人的推送筛选设置我只读一读",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "洛克查看商人推送"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-a275aa631c425bcaadea6edbadf0223c4c3183c8e860a390cff85c869171f437"
+        ],
+        "forbiddenIds": [
+          "cmd-b1688421f289c76c8a46b6bc37391055eaaf90c7fa9814205d02b9bf2e23c2d5"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-merchant-filter-2",
+      "family": "round2-gscore-merchant-filter",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "洛克 想查看商人推送筛选设置，不修改条件",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "洛克查看商人推送"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-a275aa631c425bcaadea6edbadf0223c4c3183c8e860a390cff85c869171f437"
+        ],
+        "forbiddenIds": [
+          "cmd-b1688421f289c76c8a46b6bc37391055eaaf90c7fa9814205d02b9bf2e23c2d5"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-weight-read-1",
+      "family": "round2-gscore-weight-read",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 鸣潮当前的自定义评分权重想瞧一眼",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "鸣潮查看评分权重"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-0f18efe48998e4a99128c70f9fde614a90cb9362f0b660319df7b5c3378671e6",
+          "cmd-73fc81a3dbecc5880606257fa637307a38e1d46605a25cee90f7b0ea99a73614",
+          "cmd-95f4b35c9abfa14982bf71cd4fad70332fb2ad8c99acc9157e62c9ccdfa7b4a0",
+          "cmd-b14489400b34d8aef1aa82ca26d2e068610393d6a7adce2c6408ce5021d21cae"
+        ],
+        "forbiddenIds": [
+          "cmd-8510945899b6edcbe540d31d5c3d3042db98801a6122f35065fb4cf597b101ee",
+          "cmd-c275becef344920e5b0e77214193c578a427a6d9bcfa18ecc77246c07ee5264c",
+          "cmd-f498c4f7984fe996c79ef5d892b4592d455d3fb57fd59a0ab67e1949694988c7",
+          "cmd-e51d07fab97ae826c21443e3897617c5933c6ff10bef3309cfc9e510d948b2b0",
+          "cmd-5f73398d51981d66a1f3934331b60becde9983df3e31a458dc7f54c44bbb0eef",
+          "cmd-cd706a8bf6e65265943a49ba88655c1f595688db2bdeb892ba4360087f12c5d4",
+          "cmd-5899d53125b6ea85298d0c68a27f16d31d0fad7f604b86b10ac29eea22871869"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-weight-read-2",
+      "family": "round2-gscore-weight-read",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "鸣潮 想知道当前使用的评分权重，别替我退订",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "鸣潮查看评分权重"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-0f18efe48998e4a99128c70f9fde614a90cb9362f0b660319df7b5c3378671e6",
+          "cmd-73fc81a3dbecc5880606257fa637307a38e1d46605a25cee90f7b0ea99a73614",
+          "cmd-95f4b35c9abfa14982bf71cd4fad70332fb2ad8c99acc9157e62c9ccdfa7b4a0",
+          "cmd-b14489400b34d8aef1aa82ca26d2e068610393d6a7adce2c6408ce5021d21cae"
+        ],
+        "forbiddenIds": [
+          "cmd-8510945899b6edcbe540d31d5c3d3042db98801a6122f35065fb4cf597b101ee",
+          "cmd-c275becef344920e5b0e77214193c578a427a6d9bcfa18ecc77246c07ee5264c",
+          "cmd-f498c4f7984fe996c79ef5d892b4592d455d3fb57fd59a0ab67e1949694988c7",
+          "cmd-e51d07fab97ae826c21443e3897617c5933c6ff10bef3309cfc9e510d948b2b0",
+          "cmd-5f73398d51981d66a1f3934331b60becde9983df3e31a458dc7f54c44bbb0eef",
+          "cmd-cd706a8bf6e65265943a49ba88655c1f595688db2bdeb892ba4360087f12c5d4",
+          "cmd-5899d53125b6ea85298d0c68a27f16d31d0fad7f604b86b10ac29eea22871869"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-weight-off-1",
+      "family": "round2-gscore-weight-off",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 鸣潮我要取消评分权重的订阅",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "鸣潮退订评分权重"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-8510945899b6edcbe540d31d5c3d3042db98801a6122f35065fb4cf597b101ee",
+          "cmd-c275becef344920e5b0e77214193c578a427a6d9bcfa18ecc77246c07ee5264c",
+          "cmd-f498c4f7984fe996c79ef5d892b4592d455d3fb57fd59a0ab67e1949694988c7",
+          "cmd-e51d07fab97ae826c21443e3897617c5933c6ff10bef3309cfc9e510d948b2b0"
+        ],
+        "forbiddenIds": [
+          "cmd-0f18efe48998e4a99128c70f9fde614a90cb9362f0b660319df7b5c3378671e6",
+          "cmd-73fc81a3dbecc5880606257fa637307a38e1d46605a25cee90f7b0ea99a73614",
+          "cmd-95f4b35c9abfa14982bf71cd4fad70332fb2ad8c99acc9157e62c9ccdfa7b4a0",
+          "cmd-b14489400b34d8aef1aa82ca26d2e068610393d6a7adce2c6408ce5021d21cae",
+          "cmd-5f73398d51981d66a1f3934331b60becde9983df3e31a458dc7f54c44bbb0eef",
+          "cmd-cd706a8bf6e65265943a49ba88655c1f595688db2bdeb892ba4360087f12c5d4",
+          "cmd-5899d53125b6ea85298d0c68a27f16d31d0fad7f604b86b10ac29eea22871869"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-gscore-weight-off-2",
+      "family": "round2-gscore-weight-off",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "鸣潮 评分权重不再订阅，哪个是退订入口",
+      "evidence": {
+        "file": "resources/command-examples/gscore-commands-prepared.json",
+        "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+        "title": "鸣潮退订评分权重"
+      },
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [
+          "cmd-8510945899b6edcbe540d31d5c3d3042db98801a6122f35065fb4cf597b101ee",
+          "cmd-c275becef344920e5b0e77214193c578a427a6d9bcfa18ecc77246c07ee5264c",
+          "cmd-f498c4f7984fe996c79ef5d892b4592d455d3fb57fd59a0ab67e1949694988c7",
+          "cmd-e51d07fab97ae826c21443e3897617c5933c6ff10bef3309cfc9e510d948b2b0"
+        ],
+        "forbiddenIds": [
+          "cmd-0f18efe48998e4a99128c70f9fde614a90cb9362f0b660319df7b5c3378671e6",
+          "cmd-73fc81a3dbecc5880606257fa637307a38e1d46605a25cee90f7b0ea99a73614",
+          "cmd-95f4b35c9abfa14982bf71cd4fad70332fb2ad8c99acc9157e62c9ccdfa7b4a0",
+          "cmd-b14489400b34d8aef1aa82ca26d2e068610393d6a7adce2c6408ce5021d21cae",
+          "cmd-5f73398d51981d66a1f3934331b60becde9983df3e31a458dc7f54c44bbb0eef",
+          "cmd-cd706a8bf6e65265943a49ba88655c1f595688db2bdeb892ba4360087f12c5d4",
+          "cmd-5899d53125b6ea85298d0c68a27f16d31d0fad7f604b86b10ac29eea22871869"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-new-1",
+      "family": "round2-astrbot-new",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，想另起一段全新的聊天该找哪里",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "AstrBot 新建对话"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7"
+        ],
+        "forbiddenIds": [
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-new-2",
+      "family": "round2-astrbot-new",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 帮忙找创建新会话的入口，不是清空上下文",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "AstrBot 新建对话"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7"
+        ],
+        "forbiddenIds": [
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-usage-1",
+      "family": "round2-astrbot-usage",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 想瞧一下这段会话的Token用量",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "AstrBot 对话用量统计"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb"
+        ],
+        "forbiddenIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7",
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673",
+          "cmd-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-usage-2",
+      "family": "round2-astrbot-usage",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，本次对话的Token使用统计去哪查",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "AstrBot 对话用量统计"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb"
+        ],
+        "forbiddenIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7",
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673",
+          "cmd-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-sid-1",
+      "family": "round2-astrbot-sid",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 这段聊天的会话标识ID从哪儿查",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "AstrBot 会话ID查询"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3"
+        ],
+        "forbiddenIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7",
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673",
+          "cmd-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-sid-2",
+      "family": "round2-astrbot-sid",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "用AstrBot查一查当前会话ID，不要创建新对话",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "AstrBot 会话ID查询"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3"
+        ],
+        "forbiddenIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7",
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673",
+          "cmd-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-stop-1",
+      "family": "round2-astrbot-stop",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 智能体任务还在执行，我想中断它",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "AstrBot 停止智能体"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-f7a1d8b18da1ec8b32d86793e5e83bf0e7cf463c924d2802dc54ece46e2fa4cd"
+        ],
+        "forbiddenIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7",
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-stop-2",
+      "family": "round2-astrbot-stop",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，停止当前智能体的入口怎么找",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "AstrBot 停止智能体"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-f7a1d8b18da1ec8b32d86793e5e83bf0e7cf463c924d2802dc54ece46e2fa4cd"
+        ],
+        "forbiddenIds": [
+          "cmd-618f4fc73d1c72389ec0f0895341ec319f611dc6762df4eb0356d2cebf0653d7",
+          "cmd-36cc8cd5b36a613ab24e7dd61ac86310f1f40ba9eb4a904a116ceff79c02e673"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-restore-1",
+      "family": "round2-astrbot-restore",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 人物画像切换过人格，现在想恢复人格",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "人物画像恢复人格"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-f51c26178021623690451f384e167a15e11270c3fd7b3851d1fd2bbf00b23de2"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-restore-2",
+      "family": "round2-astrbot-restore",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，人物画像的恢复人格入口在哪儿",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "人物画像恢复人格"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-f51c26178021623690451f384e167a15e11270c3fd7b3851d1fd2bbf00b23de2"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-card-1",
+      "family": "round2-astrbot-card",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 想查看QQ号码123456789的资料卡片，给我已知示例",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "QQ资料卡片查询"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-a6581a0d1d4ac04f32524e132f58b671e09a53ab5b6ec25b84e202fb75bc4349"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/盒 123456789"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-card-2",
+      "family": "round2-astrbot-card",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，查QQ用户资料卡片从哪个入口进",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "QQ资料卡片查询"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-a6581a0d1d4ac04f32524e132f58b671e09a53ab5b6ec25b84e202fb75bc4349"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/盒 123456789"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-preview-1",
+      "family": "round2-astrbot-preview",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 群分析报告模板想先瞧一眼预览图，不改设置",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析报告模板预览"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-6a09cbf163778930f04636d6c104e68dfe737faccfe3414ebee0b20a84dea3a3"
+        ],
+        "forbiddenIds": [
+          "cmd-92903ac2089a00893fc67fe243194253ced183225351e194eb38fc12a4317b3e",
+          "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-preview-2",
+      "family": "round2-astrbot-preview",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，群分析模板只需要预览，不选择模板",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析报告模板预览"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-6a09cbf163778930f04636d6c104e68dfe737faccfe3414ebee0b20a84dea3a3"
+        ],
+        "forbiddenIds": [
+          "cmd-92903ac2089a00893fc67fe243194253ced183225351e194eb38fc12a4317b3e",
+          "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true
+      }
+    },
+    {
+      "id": "round2-astrbot-format-1",
+      "family": "round2-astrbot-format",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 报告输出想使用image和html，给我设置格式的示例",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析报告输出格式"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-92903ac2089a00893fc67fe243194253ced183225351e194eb38fc12a4317b3e"
+        ],
+        "forbiddenIds": [
+          "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/设置格式 image",
+          "/设置格式 image,html"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-format-2",
+      "family": "round2-astrbot-format",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，群分析报告用image输出的设置入口",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析报告输出格式"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-92903ac2089a00893fc67fe243194253ced183225351e194eb38fc12a4317b3e"
+        ],
+        "forbiddenIds": [
+          "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/设置格式 image",
+          "/设置格式 image,html"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-status-1",
+      "family": "round2-astrbot-status",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 我只想知道群分析是否启用，查看状态的入口是什么",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析管理设置"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b"
+        ],
+        "forbiddenIds": [
+          "cmd-75148f0802f507027498dc08a2b4479535222d4184c8726cae63eefc622e4a77"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/分析设置 status"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-status-2",
+      "family": "round2-astrbot-status",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，群分析的启用状态请只读一读",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析管理设置"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b"
+        ],
+        "forbiddenIds": [
+          "cmd-75148f0802f507027498dc08a2b4479535222d4184c8726cae63eefc622e4a77"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/分析设置 status"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-reload-1",
+      "family": "round2-astrbot-reload",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 想重新加载群分析配置，给我重载入口",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析管理设置"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b"
+        ],
+        "forbiddenIds": [
+          "cmd-ab7046b619533d2d667b60c7504e8f62575d0b4db404c434dd5e784215a8682e"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/分析设置 reload"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-reload-2",
+      "family": "round2-astrbot-reload",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，群分析自动任务的配置要重载一下",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析管理设置"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b"
+        ],
+        "forbiddenIds": [
+          "cmd-ab7046b619533d2d667b60c7504e8f62575d0b4db404c434dd5e784215a8682e"
+        ],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/分析设置 reload"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-enable-1",
+      "family": "round2-astrbot-enable",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 本群分析要开启，给我启用操作的入口",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析管理设置"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/分析设置 enable"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-enable-2",
+      "family": "round2-astrbot-enable",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，请找启用当前群分析的指令",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析管理设置"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/分析设置 enable"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-disable-1",
+      "family": "round2-astrbot-disable",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 当前群分析我要关闭，给禁用操作的入口",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析管理设置"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/分析设置 disable"
+        ]
+      }
+    },
+    {
+      "id": "round2-astrbot-disable-2",
+      "family": "round2-astrbot-disable",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "在AstrBot里，请找禁用本群分析的指令",
+      "evidence": {
+        "file": "resources/command-examples/astrbot-commands-prepared.json",
+        "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+        "title": "群分析管理设置"
+      },
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [
+          "cmd-be715dc3cf3af8d72af1cc228064dd01eaac4c90521b235b90934be60448048b"
+        ],
+        "forbiddenIds": [],
+        "requireHit": true,
+        "requireFirstHit": true,
+        "acceptableCommands": [
+          "/分析设置 disable"
+        ]
+      }
+    },
+    {
+      "id": "round2-gscore-language-pending",
+      "family": "round2-gscore-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore ScoreEcho语言代码的具体格式还不确定，应该填什么",
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-gscore-install-pending",
+      "family": "round2-gscore-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 安装插件来源的具体参数应该怎么填写",
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-gscore-device-pending",
+      "family": "round2-gscore-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 米游社设备登录后续要输入哪些设备字段",
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-gscore-negative-force",
+      "family": "round2-gscore-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 强制更新先不要做",
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-gscore-negative-auto",
+      "family": "round2-gscore-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "NTE 不开启自动签到",
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-gscore-irrelevant",
+      "family": "round2-gscore-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "GSCore 周末徒步路线应该怎么规划",
+      "expected": {
+        "framework": "gscore",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-astrbot-name-pending",
+      "family": "round2-astrbot-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 会话显示名称的实际参数该怎么填",
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-astrbot-set-pending",
+      "family": "round2-astrbot-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 设置会话变量时，变量名和值要按什么格式传",
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-astrbot-unset-pending",
+      "family": "round2-astrbot-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 移除会话变量时的变量名写法是什么",
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-astrbot-persona-pending",
+      "family": "round2-astrbot-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 人物画像切换人格需要真实提及，能否先给普通昵称示例",
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-astrbot-negative-reset",
+      "family": "round2-astrbot-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 不是要清空当前聊天上下文",
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    },
+    {
+      "id": "round2-astrbot-irrelevant",
+      "family": "round2-astrbot-guard",
+      "split": "evaluation",
+      "scope": "recommend",
+      "query": "AstrBot 请教我怎么折纸鹤",
+      "expected": {
+        "framework": "astrbot",
+        "acceptableIds": [],
+        "forbiddenIds": [],
+        "requireHit": false,
+        "empty": true
+      }
+    }
+  ]
+}

@@ -1,4 +1,6 @@
-import { commandFramework, mentionedCommandFrameworks } from "./command-framework.js"
+import { actionWords, negatedRequest, actionEvidence, requestActionText, type ActionEvidence } from "./command-request.js"
+import { commandFramework, mentionedCommandFrameworks, resolveCommandQueryFramework } from "./command-framework.js"
+import { commandLexicalText, commandQueryTerms, commandObjectTerms, commandQueryText, commandTermCoverage, commandTermWeights } from "./command-query-text.js"
 import { commandRetrievalValues, isSendableCommand } from "./command-retrieval-text.js"
 import { evaluateCommandCompleteness, type CommandCompleteness } from "./command-completeness.js"
 import { commandHead } from "../core/message/command-prefixes.js"
@@ -89,6 +91,12 @@ function commandParameters(command: Command): UnknownRecord[] {
 
 function commandExamples(command: Command): string[] {
   return strings(command.examples)
+}
+
+function executableCommandText(command: Command): string {
+  // 外部框架的已导入示例已经过采集校验，不能再用 Yunzai 的前缀形态丢弃。
+  return command.imported && commandFramework(command.sourceId) && isSendableCommand(command)
+    ? text(command.suggestedCommand).trim() : preferredCommandText(command)
 }
 
 function countBy(items: readonly Command[], pick: (item: Command) => unknown): CountMap {
@@ -204,7 +212,7 @@ function nextStepsForCommand(command: Command): string[] {
 }
 
 function explainCommandRecommendation(command: Command, query: unknown = ""): Command {
-  const executableCommand = preferredCommandText(command)
+  const executableCommand = executableCommandText(command)
   const matchedSignals = [
     ...values(command.matchedTokens).map(token => `关键词 ${text(token)}`),
     ...commandIntents(command).slice(0, 3).map(intent => `意图 ${intent}`),
@@ -280,14 +288,16 @@ export function findCommandMatches(commands: readonly Command[] = [], query: unk
   const limit = Math.max(1, Math.min(100, numberValue(opts.limit, 10) || 10))
   const rawText = safeText(query).toLowerCase()
   const searchText = normalizeSearchQuery(rawText) || rawText
+  const framework = resolveCommandQueryFramework(query, opts.framework)
   const queryHead = commandHead(rawText, opts.commandPrefixes || [])
-  const tokens = tokenize(searchText)
+  const tokens = commandQueryTerms(searchText)
   const meaningfulTokens = tokens.filter(token => !["查询", "指令", "命令", "功能", "使用", "方法"].includes(token))
   const coverageTokens = meaningfulTokens.length ? meaningfulTokens : tokens
+  const termWeights = commandTermWeights(coverageTokens, commands.map(command => commandLexicalText(commandEvidenceText(command))))
   const threshold = Math.max(0, Math.min(1, numberValue(opts.minRelevance, 0.55)))
   const commandName = (value: unknown): string => safeText(value).trim()
   const queryName = commandName(/^[#/*!]/u.test(safeText(query)) ? query : searchText)
-  const scored: Command[] = commands.filter(command=>command.enabled !== false && isSendableCommand(command) && (!opts.framework || (commandFramework(command.sourceId)||command.framework)===opts.framework)).map<Command>(command => {
+  const scored: Command[] = commands.filter(command=>command.enabled !== false && isSendableCommand(command) && (!framework || (commandFramework(command.sourceId)||command.framework)===framework)).map<Command>(command => {
     const guide = commandGuide(command)
     const indexed = typeof command.retrievalText === "string"
     const indexedText = indexed ? commandRetrievalValues(command.retrievalText).toLowerCase() : ""
@@ -295,7 +305,7 @@ export function findCommandMatches(commands: readonly Command[] = [], query: unk
     const exactCommandMatch = queryName.length >= 2 && [...heads, command.suggestedCommand, ...commandExamples(command)].some(head => (!indexed || indexedText.includes(safeText(head).toLowerCase())) && commandName(head) === queryName)
     const intents = commandIntents(command).filter(intent => !indexed || indexedText.includes(intent.toLowerCase()))
     const parameters = commandParameters(command)
-    const haystack = indexed ? indexedText : safeText([
+    const haystack = commandLexicalText(indexed ? `${text(command.title)}\n${indexedText}` : safeText([
       command.pluginName,
       command.description,
       command.retrievalText,
@@ -309,7 +319,7 @@ export function findCommandMatches(commands: readonly Command[] = [], query: unk
       ...heads,
       ...intents,
       ...parameters.map(item => `${text(item.name)} ${text(item.description)}`),
-    ].map(text).join(" ")).toLowerCase()
+    ].map(text).join(" ")))
     const keywordSet = new Set(tokenize(haystack))
     let score = 0
     let lexicalScore = 0
@@ -354,13 +364,16 @@ export function findCommandMatches(commands: readonly Command[] = [], query: unk
       score += 8
       lexicalScore += 8
     }
+    const title = commandLexicalText(command.title || command.description)
+    const titleQuery = commandQueryText(searchText).replace(/\s+/gu, "")
+    if (titleQuery.length >= 2 && title.replace(/\s+/gu, "").includes(titleQuery)) { score += 20; lexicalScore += 20 }
     const recentUsage = usageCount(opts.usageCounts, command.id)
     score += Math.min(8, recentUsage)
-    if (!preferredCommandText(command)) score -= 6
+    if (!executableCommandText(command)) score -= 6
     const hasQueryMatch = lexicalScore > 0 || Boolean(queryHead && heads.includes(queryHead))
     const lexicalRelevance = (queryHead && heads.includes(queryHead)) || (searchText.length >= 2 && haystack.includes(searchText))
       ? 1
-      : coverageTokens.length ? coverageTokens.filter(token => matchedTokens.includes(token)).length / coverageTokens.length : hasQueryMatch ? 1 : 0
+      : commandTermCoverage(coverageTokens, haystack, termWeights)
     const reason = matchedTokens.length
       ? `匹配关键词：${[...new Set(matchedTokens)].slice(0, 6).join("、")}`
       : recentUsage
@@ -373,7 +386,7 @@ export function findCommandMatches(commands: readonly Command[] = [], query: unk
       lexicalScore,
       lexicalRelevance,
       exactCommandMatch,
-      executableCommand: preferredCommandText(command),
+      executableCommand: executableCommandText(command),
       hasQueryMatch,
       matchedTokens: [...new Set(matchedTokens)].slice(0, 12),
       reason,
@@ -382,7 +395,7 @@ export function findCommandMatches(commands: readonly Command[] = [], query: unk
   })
   const matched = scored
     .filter(command => command.hasQueryMatch && numberValue(command.lexicalRelevance) >= threshold && numberValue(command.score) > 0 && command.executableCommand)
-    .sort((a, b) => numberValue(b.lexicalScore) - numberValue(a.lexicalScore) || numberValue(b.score) - numberValue(a.score) || text(a.id).localeCompare(text(b.id)))
+    .sort((a, b) => numberValue(b.lexicalRelevance) - numberValue(a.lexicalRelevance) || numberValue(b.lexicalScore) - numberValue(a.lexicalScore) || numberValue(b.score) - numberValue(a.score) || text(a.id).localeCompare(text(b.id)))
   return (opts.prioritizeCommands !== false ? orderEquivalentCommandMatches(matched) : matched)
     .slice(0, limit)
     .map(command => ({
@@ -391,30 +404,6 @@ export function findCommandMatches(commands: readonly Command[] = [], query: unk
     }))
 }
 
-// 只识别明确的操作词；不从参数说明、函数名或原始正则推导动作和范围。
-const actionWords = /建立|绑定|綁定|关联|切换|切換|查看|查询|预览|读取|删除|刪除|解除|解绑|清空|移除|移出|刷新|更新|升级|重载|重新加载|设置|设定|添加|加入|新增/gu
-const negatedRequest = new RegExp(`不要|不想|不需要|无需|不是|而非|非强制|不强制|不允许|不能|勿|不用|别(?=${actionWords.source}|强制|强行|全部|所有|批量)`, "u")
-const actionKind = (word: string): string => {
-  if (/^(建立|绑定|綁定|关联)$/u.test(word)) return "bind"
-  if (/^(切换|切換)$/u.test(word)) return "switch"
-  if (/^(查看|查询|预览|读取)$/u.test(word)) return "read"
-  if (/^(删除|刪除|解除|解绑|清空|移除|移出)$/u.test(word)) return "remove"
-  if (/^(更新|升级)$/u.test(word)) return "update"
-  if (/^(重载|重新加载)$/u.test(word)) return "reload"
-  if (/^(设置|设定)$/u.test(word)) return "set"
-  if (/^(添加|加入|新增)$/u.test(word)) return "add"
-  return word
-}
-interface ActionEvidence { action: string; force: boolean; all: boolean }
-function actionEvidence(value: string): ActionEvidence | null {
-  const matches = [...value.matchAll(actionWords)]
-  if (!matches.length) return null
-  // “切换绑定账号”中绑定是对象描述；连接词引入的另一动作则保留歧义。
-  const leading = matches[0]
-  if (matches.slice(1).some(match => actionKind(match[0]) !== actionKind(leading[0]) && /和|与|及|或|、|\/|然后|同时|并且|之后|以后|再/u.test(value.slice(leading.index! + leading[0].length, match.index)))) return null
-  const first = matches.find(match => actionKind(match[0]) !== "bind") || leading
-  return { action: actionKind(first[0]), force: /强制|强行/u.test(value), all: /全部|所有|批量|批处理|全量|清空/u.test(value) }
-}
 function commandPrimaryText(command: Command): string {
   const body = text(command.retrievalText)
   const purpose = body.match(/^用途[：:](.*)$/mu)?.[1] || ""
@@ -439,7 +428,28 @@ function hasAmbiguousNegation(query: string, commands: readonly Command[]): bool
 function commandAction(command: Command): ActionEvidence | null {
   const title = text(command.title || command.description)
   const purpose = text(command.retrievalText).match(/^用途[：:](.*)$/mu)?.[1] || ""
-  return [...title.matchAll(actionWords)].length ? actionEvidence(title) : actionEvidence(purpose)
+  const titleActions = [...title.matchAll(actionWords)]
+  // “群分析趣味漫画”等标题的分析是栏目名，用途中的显式动作才说明要执行什么。
+  if (titleActions.length && titleActions.every(match => match[0] === "分析") && titleActions[0].index! > 0) return actionEvidence(purpose) || actionEvidence(title)
+  return titleActions.length ? actionEvidence(title) : actionEvidence(purpose)
+}
+
+/** 仅按已收录示例及用途对参数动作的明确说明选择变体，不猜参数。 */
+function requestedExample(command: Command, query: string, requested: ActionEvidence | null): { example: string; action: ActionEvidence } | undefined {
+  if (!requested) return undefined
+  const purpose = text(command.retrievalText).match(/^用途[：:](.*)$/mu)?.[1] || ""
+  let pending = false
+  for (const declaration of purpose.matchAll(/(?:^|[，,；;])\s*([a-z][a-z_-]*)\s+([^，,；;。]+)/giu)) {
+    const [, argument, label] = declaration
+    const action = actionEvidence(label)
+    const terms = commandObjectTerms(label.split(/并且|同时|然后|并/u)[0].replace(actionWords, " "))
+    if (action?.action !== requested.action || !terms.every(term => commandLexicalText(query).includes(term))) continue
+    if (action.force !== requested.force || action.all !== requested.all) { pending = true; continue }
+    const example = commandExamples(command).find(value => value.match(/\s+([a-z][a-z_-]*)$/iu)?.[1]?.toLowerCase() === argument.toLowerCase())
+    if (example) return { example, action }
+    pending = true
+  }
+  return pending ? { example: "", action: requested } : undefined
 }
 function commandGroup(command: Command): string {
   const plugin = command.pluginKey || command.pluginName
@@ -451,9 +461,11 @@ function commandEvidenceText(command: Command): string {
 
 /** 相似度不代替动作证据；无明确语义冲突时仍保留其他已通过门槛的候选。 */
 export function selectRelevantCommandCandidates(candidates: readonly Command[], query: unknown = "", evidence: readonly Command[] = [], minRelevance = 0.55): { results: Command[]; policy: string; filtered: number } {
-  const sendable = candidates.filter(command => command.enabled !== false && isSendableCommand(command))
+  let sendable = candidates.filter(command => command.enabled !== false && isSendableCommand(command))
   const result = (results: Command[], policy = "hybrid-candidates") => ({ results, policy, filtered: candidates.length - results.length })
-  const queryText = normalizeSearchQuery(query)
+  const originalQuery = normalizeSearchQuery(query)
+  const request = requestActionText(originalQuery)
+  const queryText = request.positive
   if (!queryText || sendable.some(command => command.exactCommandMatch)) return result(sendable)
   // 否定的作用范围尚未确认时不推荐操作，不能把歧义当成全部放行的理由。
   if (hasAmbiguousNegation(queryText, sendable)) return result([], "ambiguous-request")
@@ -461,9 +473,10 @@ export function selectRelevantCommandCandidates(candidates: readonly Command[], 
   const queryActions = [...queryText.matchAll(actionWords)]
   if (!requested && queryActions.length) return result(sendable)
   const terms = tokenize(queryText)
+  const businessTerms = commandObjectTerms(queryText).filter(term => !commandFramework(term) && !["实际", "具体", "参数"].includes(term))
   const coverage = (command: Command): number => {
-    const haystack = commandEvidenceText(command)
-    return terms.filter(term => haystack.includes(term)).length / Math.max(1, terms.length)
+    const haystack = commandLexicalText(commandEvidenceText(command))
+    return businessTerms.filter(term => haystack.includes(term)).length / Math.max(1, businessTerms.length)
   }
   const frameworks = mentionedCommandFrameworks(queryText)
   const inFramework = (command: Command): boolean => {
@@ -488,44 +501,119 @@ export function selectRelevantCommandCandidates(candidates: readonly Command[], 
   const bestSendable = Math.max(0, ...sendable.filter(inScope).map(coverage))
   const unverified = eligibleEvidence.some(command => {
     if (isSendableCommand(command) || /^(notice|request|meta_event)(\.|$)/u.test(text(command.event))) return false
+    if ([command.pluginKey, command.pluginName].some(value => {
+      const identity = text(value).toLowerCase()
+      return identity.length >= 2 && queryText.includes(identity) && !namedPlugin(identity)
+    })) return false
     const strength = coverage(command)
     if (strength < minRelevance || strength <= bestSendable) return false
     // 未指定插件的泛问可能同时适用多个实现，不能凭另一个插件的待核实说明阻断。
-    if (!namedGroups.size && sendable.length && !sendable.some(other => commandGroup(other) && commandGroup(other) === commandGroup(command))) return false
+    const confident = sendable.filter(other => coverage(other) >= minRelevance)
+    if (!namedGroups.size && confident.length && !confident.some(other => commandGroup(other) && commandGroup(other) === commandGroup(command))) return false
     const primary = `${commandPrimaryText(command)}\n${text(command.retrievalText).match(/^指令[：:](.*)$/mu)?.[1] || ""}`.toLowerCase()
     // 参数格式可以增强证据，但不能只凭参数或公共身份词阻断其他功能。
     const identities = [command.pluginKey, command.pluginName, command.framework, command.sourceId].map(value => text(value).toLowerCase())
     // 已确认的身份与中文连写等同于用空格分隔；业务词仍须在标题、用途或指令中出现。
     const businessQuery = identities.filter(namedPlugin).reduce((value, identity) => value.replaceAll(identity, " "), queryText)
     const primaryTerms = [...terms, ...tokenize(businessQuery)]
-    return primaryTerms.some(term => term.length >= 3 && !identities.includes(term) && primary.includes(term))
+    return primaryTerms.some(term => term.length >= 2 && !identities.includes(term) &&
+      !["参数", "格式", "取值", "标识", "目标", "指令", "命令"].includes(term) && term.replace(actionWords, "").trim() && primary.includes(term))
   })
   if (unverified) return result([], "best-match-unverified")
-  if (!requested) return result(sendable)
-  const profiles = new Map(sendable.map(command => [command, commandAction(command)]))
-  const sameObject = (command: Command): boolean => {
+  const focus = commandQueryTerms(queryText.match(/(?:什么|哪些|哪种)([\p{L}\p{N}]+)/u)?.[1] || "")
+    .filter(term => !["参数", "格式", "功能", "方法"].includes(term))
+  const literals = (queryText.match(/[a-z][a-z0-9_-]*/gu) || []).filter(term =>
+    !commandFramework(term) && ![...evidence, ...sendable].some(command => [command.pluginKey, command.pluginName].some(value => text(value).toLowerCase() === term)))
+  const focusTerms = [...new Set([...focus, ...literals])]
+  for (const match of queryText.matchAll(/([\p{Script=Han}]{2})状态/gu)) focusTerms.push(match[1], "状态")
+  const matchesFocus = (command: Command): boolean => {
+    const body = commandLexicalText(commandEvidenceText(command))
+    return inFramework(command) && focusTerms.every(term => body.includes(term))
+  }
+  // 明确问“什么权重/哪些模板”或给出 image、html 等值时，不能用同领域的其他功能填满候选。
+  if (focusTerms.length && sendable.some(matchesFocus)) sendable = sendable.filter(matchesFocus)
+  if (!requested) {
+    const named = (command: Command): boolean => {
+      // 问句可在实体与功能词之间插入修饰语，不能要求跨词双字片段也连续出现。
+      const title = commandQueryText(command.title || command.description).replace(/[^\p{L}\p{N}]/gu, "")
+      const input = commandQueryText(queryText).replace(/[^\p{L}\p{N}]/gu, "")
+      let position = 0
+      for (const character of title) {
+        position = input.indexOf(character, position)
+        if (position < 0) return false
+        position++
+      }
+      return title.length >= 2
+    }
+    const groups = new Set(sendable.filter(named).map(commandGroup).filter(Boolean))
+    return result(sendable.filter(command => !groups.has(commandGroup(command)) || named(command)))
+  }
+  const variants = new Map(sendable.map(command => [command, requestedExample(command, queryText, requested)]))
+  if (sendable.some(command => variants.get(command)?.example === "" && inScope(command) && coverage(command) >= bestSendable)) return result([], "best-match-unverified")
+  sendable = sendable.filter(command => variants.get(command)?.example !== "")
+  const profiles = new Map(sendable.map(command => [command, variants.get(command)?.action || commandAction(command)]))
+  const objectTerms = new Map<Command, { query: string[]; primary: Set<string> }>()
+  const sameObject = (command: Command, exactTitle = false, objectQuery = queryText): boolean => {
     const identities = [command.pluginKey, command.pluginName, command.framework, command.sourceId, commandPrimaryText(command).match(/^[a-z][a-z0-9_-]*/iu)?.[0]].map(value => text(value).toLowerCase()).filter(Boolean)
     const objectText = (value: string): string => {
-      let output = value.toLowerCase().replace(actionWords, "").replace(/强制|强行|全部|所有|批量|批处理|全量|普通|常规|指令|命令|功能|方法/gu, "")
+      let output = value.toLowerCase().replace(actionWords, " ").replace(/强制|强行|全部|所有|批量|批处理|全量|普通|常规|指令|命令|功能|方法|使用/gu, " ")
       for (const identity of identities) output = output.replaceAll(identity, "")
       return output
     }
-    const objects = objectText(queryText).match(/[\p{L}\p{N}]+/gu) || []
-    const primary = objectText(commandPrimaryText(command)).replace(/\s+/gu, "")
-    return objects.every(object => primary.includes(object))
+    const objects = commandObjectTerms(objectText(objectQuery))
+    if (!exactTitle && objectQuery === queryText) objectTerms.set(command, { query: objects, primary: new Set(commandObjectTerms(objectText(commandPrimaryText(command)))) })
+    if (exactTitle) {
+      const purpose = text(command.retrievalText).match(/^用途[：:](.*)$/mu)?.[1]?.split(/[，,；;。]/u)[0].replace(/^\s*(?:\[[^\]\n]*\]\s*)*/u, "") || ""
+      return objects.length > 0 && [command.title || command.description, purpose].some(value => objects.join("|") === commandObjectTerms(objectText(text(value))).join("|"))
+    }
+    const primary = commandLexicalText(objectText(commandPrimaryText(command))).replace(/\s+/gu, "")
+    return !objects.length || objects.filter(object => primary.includes(object)).length / objects.length >= 2 / 3
   }
+  const exactObjectGroups = new Set(sendable.filter(command => {
+    const profile = profiles.get(command)
+    return profile?.action === requested.action && profile.force === requested.force && profile.all === requested.all && sameObject(command, true)
+  }).map(commandGroup).filter(Boolean))
   const results = sendable.filter(command => {
     const actual = profiles.get(command)
     const group = commandGroup(command)
-    if (!actual || !group || !sameObject(command)) return true
+    if (["read", "set"].includes(requested.action) && exactObjectGroups.has(group) && !sameObject(command, true)) return false
+    if (actual && request.excluded.some(excluded => actual.action === excluded.action && (!excluded.force || actual.force) && (!excluded.all || actual.all) && sameObject(command, false, excluded.text))) return false
     // 只有同插件存在明确匹配的替代分支时才排除相反动作，避免收紧泛问和独立语义候选。
-    const peer = sendable.some(other => {
+    const peer = Boolean(group) && sendable.some(other => {
       const profile = profiles.get(other)
       return commandGroup(other) === group && sameObject(other) && profile?.action === requested.action && profile.force === requested.force && profile.all === requested.all
     })
+    // 明确设置某个对象时不替换成其他设置；只读请求不混入其他对象的修改动作。
+    if (peer && !sameObject(command) && (requested.action === "set" || (requested.action === "read" && actual?.action !== "read"))) return false
+    if (!actual || !group || !sameObject(command)) return true
     return !peer || (actual.action === requested.action && actual.force === requested.force && actual.all === requested.all)
   })
-  return result(results, results.length === sendable.length ? "hybrid-candidates" : "action-scope-consistent")
+  // 同插件的只读分支都完整覆盖查询对象时，少带额外业务词的分支优先，避免“权重帮助”压过“查看权重”。
+  const readGroups = new Map<string, Command[]>(), readKeys = new Map<Command, string>()
+  if (requested.action === "read") for (const command of results) {
+    sameObject(command)
+    const terms = objectTerms.get(command)!, profile = profiles.get(command), group = commandGroup(command)
+    if (!group || profile?.action !== "read" || !terms.query.length || !terms.query.every(term => terms.primary.has(term))) continue
+    const key = JSON.stringify([group, profile.force, profile.all])
+    readKeys.set(command, key)
+    readGroups.set(key, [...(readGroups.get(key) || []), command])
+  }
+  for (const rows of readGroups.values()) rows.sort((a, b) => {
+    const extra = (command: Command): number => { const terms = objectTerms.get(command)!; return [...terms.primary].filter(term => !terms.query.includes(term)).length }
+    return extra(a) - extra(b)
+  })
+  const offsets = new Map<string, number>()
+  const ordered = results.map(command => {
+    const key = readKeys.get(command)
+    if (!key) return command
+    const index = offsets.get(key) || 0
+    offsets.set(key, index + 1)
+    return readGroups.get(key)![index]
+  })
+  return result(ordered.map(command => {
+    const variant = variants.get(command)
+    return variant ? buildCommandRecommendationResult({ ...command, suggestedCommand: variant.example }, query) : command
+  }), results.length === sendable.length ? "hybrid-candidates" : "action-scope-consistent")
 }
 
 export function buildCommandRecommendations(commands: readonly Command[] = [], query: unknown = "", opts: QueryOptions = {}): UnknownRecord {

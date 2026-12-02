@@ -81,7 +81,7 @@ pnpm i
 | `#yui定时任务` | 查看自己的提醒 |
 | `#yui诊断` | 主人查看运行状态 |
 
-指令知识支持页面即时采集已加载指令，再通过[外部整理与导入流程](docs/command-knowledge.md)在外部整理后增量维护。
+指令知识支持页面即时采集已加载指令，再通过[外部整理与导入流程](docs/command-knowledge.md)在外部整理后增量维护。 仓库提供三框架的[采集示例数据](resources/command-examples/README.md)，可按需导入或用于离线回归。
 
 配置通过管理台维护。运行数据统一位于 Yunzai 的 `data/yui-chat/`，其中 `cache/` 保存可清理缓存，`cache/temp/` 保存临时媒体与渲染文件；配置包不包含聊天、记忆和日志正文。
 

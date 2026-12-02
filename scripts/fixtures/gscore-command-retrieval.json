@@ -5,12 +5,12 @@
   "description": "GSCore 专项本地词法召回题库；108 条开发回归问法用于文案调整，另加 12 条未用于调整的不同功能验收问法；按永久文档 ID 绑定，不伪造 JavaScript 正则 selector。不执行业务指令、不请求外部模型。",
   "corpora": [
     {
-      "file": "gscore-commands-prepared.json",
+      "file": "resources/command-examples/gscore-commands-prepared.json",
       "sourceId": "gscore",
       "documentIds": "all"
     },
     {
-      "file": "commands-prepared.json",
+      "file": "resources/command-examples/commands-prepared.json",
       "sourceId": "yunzai",
       "documentIds": [
         "cmd-55d689c0baf2258ea4892290d529cced848ced970c22239b42d1fa645fa0a669",
@@ -22,7 +22,7 @@
       ]
     },
     {
-      "file": "astrbot-commands-prepared.json",
+      "file": "resources/command-examples/astrbot-commands-prepared.json",
       "sourceId": "astrbot",
       "documentIds": [
         "cmd-1a8829d3c3d162116f54b685ac35add998134ec1fb2a90622b775b08b3f1fbba",

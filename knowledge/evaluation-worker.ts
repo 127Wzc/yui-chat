@@ -61,24 +61,29 @@ async function main(): Promise<void> {
       for (const target of c.context.deletedTargets || []) {
         const binding = input.manifest.bindings.find((b: Row) => b.targetId === target)
         if (!binding?.commandId) continue
-        const document = await sqliteClient.get("SELECT * FROM knowledge_documents WHERE json_extract(metadata_json,'$.commandId')=?", [binding.commandId])
-        if (document) { savedDocuments.push(document); savedChunks.push(...await sqliteClient.all("SELECT * FROM knowledge_chunks WHERE document_id=?", [document.id])); keys.add(binding.commandId) }
+        const document = await sqliteClient.get("SELECT * FROM knowledge_documents WHERE id=? AND knowledge_base_id='builtin-commands'", [binding.documentId])
+        if (document) {
+          savedDocuments.push(document)
+          savedChunks.push(...await sqliteClient.all("SELECT * FROM knowledge_chunks WHERE document_id=?", [document.id]))
+          const metadata = JSON.parse(String(document.metadata_json))
+          keys.add(JSON.stringify([metadata.importSourceId || metadata.command?.framework, binding.commandId]))
+        }
       }
       try {
-        if (savedDocuments.length) { await sqliteClient.transaction(savedDocuments.map(d => ({ sql: "DELETE FROM knowledge_documents WHERE id=?", params: [d.id] }))); commands = commands.filter(row => !keys.has(row.id)) }
+        if (savedDocuments.length) { await sqliteClient.transaction(savedDocuments.map(d => ({ sql: "DELETE FROM knowledge_documents WHERE id=?", params: [d.id] }))); commands = commands.filter(row => !keys.has(JSON.stringify([row.sourceId, row.id]))) }
         const event = { user_id: "evaluation", group_id: "evaluation", isGroup: c.context.channel === "group", isMaster: c.context.role === "master", sender: { role: c.context.role === "groupOwner" ? "owner" : c.context.role === "groupAdmin" ? "admin" : "member" } }
         const start = performance.now()
-        const response = await recommendCommandHybrid(observer, c.query, { event, limit: input.dataset.k, signal: AbortSignal.timeout(30000) }) as Row
+        const response = await recommendCommandHybrid(observer, c.query, { event, framework: c.context.framework, limit: input.dataset.k, signal: AbortSignal.timeout(30000) }) as Row
         const latencyMs = performance.now() - start
         const vectorValid = mode === "lexical" || response.retrieval.vectorAvailable === true
         const rankValid = mode !== "hybrid-rerank" || ["applied", "cached"].includes(response.retrieval.rerank) || response.retrieval.rerank === "disabled" && !response.results.length
         if (!vectorValid || !rankValid) throw new Error("requested model branch did not complete")
         const warmStart = performance.now()
         cacheOnly = true; cacheMiss = false
-        try { await recommendCommandHybrid(observer, c.query, { event, limit: input.dataset.k, signal: AbortSignal.timeout(30000) }) }
+        try { await recommendCommandHybrid(observer, c.query, { event, framework: c.context.framework, limit: input.dataset.k, signal: AbortSignal.timeout(30000) }) }
         catch { cacheMiss = true /* 缓存测量失败不改写已成功的首次查询。 */ }
         finally { cacheOnly = false }
-        rows.push({ caseId: c.id, query: c.query, status: "ok", latencyMs, warmLatencyMs: cacheMiss ? null : performance.now() - warmStart, retrieval: response.retrieval, results: response.results.map((r: Row) => ({ id: r.id, pluginKey: r.pluginKey, fnc: r.fnc, regexp: r.regexp, regexpFlags: r.regexpFlags || "", suggestedCommand: r.recommendation?.command || r.suggestedCommand || r.fnc, rerankScore: r.rerankScore, vectorSimilarity: r.vectorSimilarity })) })
+        rows.push({ caseId: c.id, query: c.query, status: "ok", latencyMs, warmLatencyMs: cacheMiss ? null : performance.now() - warmStart, retrieval: response.retrieval, results: response.results.map((r: Row) => ({ id: r.id, ...(["yunzai", "gscore", "astrbot"].includes(r.sourceId || r.framework) ? { framework: r.sourceId || r.framework, commandId: r.id } : {}), pluginKey: r.pluginKey, fnc: r.fnc, regexp: r.regexp, regexpFlags: r.regexpFlags || "", suggestedCommand: r.recommendation?.command || r.suggestedCommand || r.fnc, rerankScore: r.rerankScore, vectorSimilarity: r.vectorSimilarity })) })
         process.send?.({ type: "progress", mode, completed: rows.length, total: input.dataset.cases.length })
       } catch {
         rows.push({ caseId: c.id, query: c.query, status: "error", reason: "本条请求或指定检索分支未完成；已停止以避免把降级结果冒充对比成绩。", results: [] })

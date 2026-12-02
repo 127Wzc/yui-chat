@@ -3,6 +3,7 @@ import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import http from "node:http"
+import crypto from "node:crypto"
 import express from "express"
 
 const root = await fs.mkdtemp(path.join(os.tmpdir(), "yui-evaluation-"))
@@ -12,23 +13,74 @@ let sqliteClient, apiServer, modelServer
 try {
   const { configStore } = await import("../output/runtime/config/store.js")
   ;({ sqliteClient } = await import("../output/runtime/core/storage/sqlite/client.js"))
-  const { knowledgeEvaluation, normalizeEvaluationDataset } = await import("../output/runtime/knowledge/evaluation.js")
+  const { knowledgeEvaluation, normalizeEvaluationDataset, scoreEvaluation, matchesEvaluationSelector } = await import("../output/runtime/knowledge/evaluation.js")
   const { evaluationRunner } = await import("../output/runtime/knowledge/evaluation-runner.js")
   const { registerKnowledgeEvaluationRoutes } = await import("../output/runtime/web/http/routes/knowledge/evaluation.js")
   const { requireWebAuth } = await import("../output/runtime/web/http/auth.js")
   await configStore.load()
   const first = await knowledgeEvaluation.overview()
-  assert.equal(first.dataset.cases.length, 211)
+  const seed = JSON.parse(await fs.readFile(new URL("../resources/benchmarks/command-retrieval-current.json",import.meta.url),"utf8"))
+  // Relocating sample resources must not silently replace frozen question/answer payloads.
+  const relocation = JSON.parse(await fs.readFile(new URL("../resources/command-examples/path-relocation.json",import.meta.url),"utf8"))
+  const digest = value => crypto.createHash("sha256").update(value).digest("hex")
+  const originalHashes = new Map(), originalPaths = new Map()
+  for (const sample of relocation.samples) {
+    const raw = await fs.readFile(new URL(`../${sample.file}`,import.meta.url))
+    assert.equal(digest(raw),sample.sha256,"sample contents must survive relocation byte-for-byte")
+    originalPaths.set(sample.file,sample.originalFile)
+    originalPaths.set(`plugins/yui-chat/${sample.file}`,`plugins/yui-chat/${sample.originalFile}`)
+  }
+  for (const archived of relocation.originalFrozenManifests) {
+    const raw = await fs.readFile(new URL(`../${archived.file}`,import.meta.url),"utf8")
+    assert.equal(digest(raw),archived.sha256)
+    for (const [file,hash] of Object.entries(JSON.parse(raw).files)) originalHashes.set(file,hash)
+  }
+  const restorePaths = value => typeof value === "string" ? originalPaths.get(value)||value : Array.isArray(value) ? value.map(restorePaths) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key,item])=>[originalPaths.get(key)||key,restorePaths(item)])) : value
+  for (const moved of relocation.updatedDatasets) {
+    const raw = await fs.readFile(new URL(`../${moved.file}`,import.meta.url),"utf8")
+    assert.equal(digest(raw),moved.afterSha256)
+    assert.equal(originalHashes.get(moved.file),moved.beforeSha256)
+    assert.equal(digest(JSON.stringify(restorePaths(JSON.parse(raw)),null,2)+"\n"),moved.beforeSha256,"only resource paths may differ from the original frozen inputs")
+  }
+  assert.equal(first.dataset.cases.length, 314)
+  assert.deepEqual(first.dataset, normalizeEvaluationDataset(seed))
+  assert(first.dataset.cases.slice(0,211).every(c=>c.context.framework==="yunzai"),"original TRSS questions retain their intended framework instead of silently becoming cross-framework questions")
+  const sourceBundles=new Map()
+  for(const framework of ["gscore","astrbot"]){
+    const raw=await fs.readFile(new URL(`../resources/command-examples/${framework}-commands-prepared.json`,import.meta.url),"utf8")
+    sourceBundles.set(framework,JSON.parse(raw))
+    assert.equal(seed.files.find(f=>f.file===`plugins/yui-chat/resources/command-examples/${framework}-commands-prepared.json`).sha256,crypto.createHash("sha256").update(raw).digest("hex"))
+  }
+  const byTarget=new Map(first.dataset.targets.map(t=>[t.id,t])),familySplits=new Map(),queries=new Set()
+  for(const target of first.dataset.targets){
+    if(!target.selector.commandId){assert(new RegExp(target.selector.regexp,target.selector.regexpFlags).test(target.example));continue}
+    const doc=sourceBundles.get(target.selector.framework)?.documents.find(d=>d.id===target.selector.commandId)
+    assert(doc,`permanent target must exist in its recorded corpus: ${target.id}`)
+    assert.equal(target.selector.pluginKey,doc.metadata.pluginKey);assert.equal(target.selector.fnc,doc.metadata.fnc)
+    assert.equal(target.example,doc.metadata.suggestedCommand||"","pending examples must remain empty rather than fabricated")
+    assert(target.evidence.length>=2)
+  }
+  for(const c of first.dataset.cases){
+    const queryKey=JSON.stringify([c.context.framework||"",c.query.trim()]);assert(!queries.has(queryKey),`duplicate prompt/scope: ${c.id}`);queries.add(queryKey)
+    if(c.kind!=="positive")continue
+    if(familySplits.has(c.family))assert.equal(c.split,familySplits.get(c.family),`rewrites of the same family must not leak across splits: ${c.id}`)
+    familySplits.set(c.family,c.split)
+    const targets=c.expected.relevantGroups.flat().map(id=>byTarget.get(id))
+    assert(targets.every(t=>t.example),`unverified commands cannot be positive executable-answer targets: ${c.id}`)
+    if(c.queryType==="exact")assert(targets.some(t=>t.selector.commandId?sourceBundles.get(t.selector.framework).documents.find(d=>d.id===t.selector.commandId).metadata.examples?.includes(c.query):new RegExp(t.selector.regexp,t.selector.regexpFlags).test(c.query)),`exact question must be a verified example: ${c.id}`)
+  }
+  assert.equal(first.runs.find(r=>r.id==="builtin-20261123").matchesCurrent,false,"the reviewed question bank must not inherit historical scores")
   assert.equal(first.revision, 0)
   assert.equal((await sqliteClient.get("SELECT count(*) n FROM knowledge_evaluation_state")).n, 0, "viewing built-in results must not create mutable state")
   const historical = await knowledgeEvaluation.getRun("builtin-20261123")
+  assert.equal(historical.dataset.cases.length,211)
   assert.equal(historical.metrics.hybrid.all.hits, 162)
   assert.equal(historical.metrics["hybrid-rerank"].all.hits, 153)
   assert.equal(historical.metrics["hybrid-rerank"].all.falseRecommendations, 0)
   const item = structuredClone(first.dataset.cases[0]); delete item.id; item.query = "手工新增：原神体力"
   const saved = await knowledgeEvaluation.saveCase(item, 0)
   assert.equal(saved.revision, 1)
-  assert.equal(saved.dataset.cases.length, 212)
+  assert.equal(saved.dataset.cases.length, first.dataset.cases.length+1)
   assert.equal((await knowledgeEvaluation.getRun("builtin-20261123")).dataset.cases.length, 211, "history snapshot must not track edits")
   await assert.rejects(()=>knowledgeEvaluation.saveCase(item, 0),e=>e.statusCode===409)
   const concurrent = await Promise.allSettled([knowledgeEvaluation.saveCase({...item,query:"并发甲"},1),knowledgeEvaluation.saveCase({...item,query:"并发乙"},1)])
@@ -46,7 +98,7 @@ try {
   const addedId = saved.dataset.cases.at(-1).id
   const deleted = await knowledgeEvaluation.deleteCase(addedId,targetEdited.revision)
   assert(!deleted.dataset.cases.some(c=>c.id===addedId))
-  assert.equal((await knowledgeEvaluation.getRun("builtin-20261123")).dataset.targets.length,first.dataset.targets.length)
+  assert.equal((await knowledgeEvaluation.getRun("builtin-20261123")).dataset.targets.length,historical.dataset.targets.length)
   const bundle = await knowledgeEvaluation.exportRun("builtin-20261123")
   const imported = await knowledgeEvaluation.importRun(bundle)
   const repeated = await knowledgeEvaluation.importRun(bundle)
@@ -57,6 +109,28 @@ try {
   assert.notEqual(importedRun.fingerprint,current.fingerprint)
   const bad = structuredClone(bundle); bad.runs.lexical[0].query = "篡改后的问法"
   await assert.rejects(()=>knowledgeEvaluation.importRun(bad),/问法与题库快照不一致/)
+
+  // Permanent command IDs are scoped by framework. Python registration syntax is
+  // never compiled as JavaScript or invented to satisfy the legacy selector.
+  const external = first.dataset.targets.find(t=>t.id==="astrbot-stats")
+  const externalCase = first.dataset.cases.find(c=>c.id==="astrbot-stats-exact")
+  const modern = normalizeEvaluationDataset({...first.dataset,targets:[external],cases:[{...externalCase,expected:{...externalCase.expected,forbiddenTargets:[]}}]})
+  const modernBundle = {dataset:modern,runs:{lexical:[{caseId:externalCase.id,status:"ok",results:[{...external.selector,id:external.selector.commandId,suggestedCommand:"/stats"}]}]}}
+  assert.equal(scoreEvaluation(modernBundle).metrics.lexical.all.hits,1)
+  assert.equal(scoreEvaluation({...modernBundle,runs:{lexical:[{...modernBundle.runs.lexical[0],results:[{...external.selector,framework:"gscore"}]}]}}).metrics.lexical.all.hits,0)
+  assert.equal(scoreEvaluation({...modernBundle,manifest:{bindings:[{targetId:external.id,snapshot:{...external.selector,framework:"gscore"}}]},runs:{lexical:[{...modernBundle.runs.lexical[0],results:[{...external.selector,framework:"gscore"}]}]}}).metrics.lexical.all.hits,0,"reviewed aliases cannot turn a different framework into the expected permanent identity")
+  assert(matchesEvaluationSelector(external.selector,external.selector))
+  assert(!matchesEvaluationSelector(external.selector,{...external.selector,framework:"gscore"}))
+  assert(!matchesEvaluationSelector(first.dataset.targets[0].selector,{...first.dataset.targets[0].selector,framework:"astrbot"}))
+  const pythonTarget={...external,id:"python-registration",selector:{...external.selector,framework:"gscore",regexp:"(?P<name>.+)",regexpFlags:""}}
+  assert.equal(normalizeEvaluationDataset({...modern,targets:[pythonTarget],cases:[]}).targets[0].selector.regexp,"(?P<name>.+)")
+  assert.throws(()=>normalizeEvaluationDataset({...modern,targets:[{...external,selector:{...external.selector,framework:"unknown"}}],cases:[]}),/目标框架/)
+  assert.equal(modern.cases[0].context.framework,"astrbot")
+  assert.throws(()=>normalizeEvaluationDataset({...modern,targets:[{...external,example:""}]}),/示例待核实/)
+  assert.throws(()=>normalizeEvaluationDataset({...modern,cases:[{...modern.cases[0],context:{...modern.cases[0].context,framework:"gscore"}}]}),/预期目标与查询框架不一致/)
+  assert.throws(()=>normalizeEvaluationDataset({...modern,cases:[{...modern.cases[0],context:{...modern.cases[0].context,framework:"unknown"}}]}),/查询框架/)
+  const roundTrip=await knowledgeEvaluation.importRun({dataset:modern,title:"跨框架结果回读",runs:modernBundle.runs})
+  assert.equal((await knowledgeEvaluation.getRun(roundTrip.id)).metrics.lexical.all.hits,1)
 
   await configStore.update(c=>{c.web.authToken="evaluation-test-token"})
   const app = express()
@@ -101,16 +175,28 @@ try {
   await knowledgeStore.init()
   const existing=await knowledgeRepository.getBase("builtin-commands")
   await knowledgeRepository.upsertBase({id:"builtin-commands",name:"内置指令知识库",protected:true,config:{...existing.config,embeddingModel:"eval-embedding",dimensions:2,distanceMetric:"cosine"}})
-  await commandImports.apply({schemaVersion:1,sourceId:"fixture",documents:[{id:"fixture-stamina",title:"原神体力",retrievalText:"原神体力查询，查看树脂恢复情况。",metadata:{...first.dataset.targets[0].selector,suggestedCommand:"#原神体力",description:"查询原神体力",event:"message",pluginName:"测试指令"}}]})
+  await commandImports.apply({schemaVersion:1,sourceId:"yunzai",documents:[{id:"fixture-stamina",title:"原神体力",retrievalText:"原神体力查询，查看树脂恢复情况。",metadata:{...first.dataset.targets[0].selector,suggestedCommand:"#原神体力",description:"查询原神体力",event:"message",pluginName:"测试指令"}}]})
+  for(const [framework,targetId] of [["gscore","gscore-help"],["astrbot","astrbot-stats"]]){
+    const source=JSON.parse(await fs.readFile(new URL(`../resources/command-examples/${framework}-commands-prepared.json`,import.meta.url),"utf8"))
+    const target=first.dataset.targets.find(t=>t.id===targetId)
+    const doc=source.documents.find(d=>d.id===target.selector.commandId)
+    assert(doc)
+    await commandImports.apply({...source,complete:false,documents:[doc]})
+  }
+  const choices=await knowledgeEvaluation.commandOptions("Token")
+  assert(choices.some(c=>c.selector.framework==="astrbot"&&c.selector.commandId===external.selector.commandId),"command picker includes external commands without a JavaScript regexp")
+  const sameId=first.dataset.targets.find(t=>t.id==="gscore-help").selector.commandId
+  await assert.rejects(()=>commandImports.apply({schemaVersion:1,sourceId:"astrbot",documents:[{id:sameId,title:"跨框架ID碰撞测试入口",retrievalText:"框架：AstrBot\n指令：/collision\n用途：跨框架ID碰撞测试入口\n参数：无\n示例：/collision",metadata:{framework:"astrbot",pluginKey:"evaluation-collision-fixture",fnc:"collision",suggestedCommand:"/collision",examples:["/collision"],description:"跨框架ID碰撞测试入口",origin:{type:"fixture"}}}]}),/ID 已属于其他来源/,"import already rejects cross-framework permanent-ID reuse")
   const chunks=await sqliteClient.all("SELECT id,content_hash FROM knowledge_chunks WHERE knowledge_base_id='builtin-commands'")
   const space=await vectorIndex.ensureSpace({modelName:"eval-embedding",dimensions:2,distanceMetric:"cosine",scopeKey:`builtin-commands:fixture:fp-${embeddingIdentity("eval-embedding")}`})
   await vectorIndex.upsertBatch(space,chunks.map(c=>({ownerType:"knowledge_chunk",ownerId:c.id,contentHash:c.content_hash,vector:[1,0]})))
   await sqliteClient.run("UPDATE knowledge_bases SET active_vector_space_id=? WHERE id='builtin-commands'",[space.id])
-  const small=normalizeEvaluationDataset({...first.dataset,cases:[first.dataset.cases[0],first.dataset.cases.find(c=>c.kind==="negative")]})
+  const gscoreCase=first.dataset.cases.find(c=>c.id==="gscore-help-exact")
+  const small=normalizeEvaluationDataset({...first.dataset,cases:[first.dataset.cases[0],first.dataset.cases.find(c=>c.kind==="negative"),gscoreCase,externalCase,{...gscoreCase,id:"gscore-isolated-deletion",kind:"policy",context:{...gscoreCase.context,deletedTargets:["gscore-help"]},expected:{relevantGroups:[],forbiddenTargets:["gscore-help"],action:"no-match",checks:["删除场景不返回原目标。"]}}]})
   await knowledgeEvaluation.replaceDataset(small,(await knowledgeEvaluation.current()).revision)
   const configBefore=JSON.stringify(configStore.get()),docsBefore=JSON.stringify(await sqliteClient.all("SELECT * FROM knowledge_documents ORDER BY id"))
   const plan=await evaluationRunner.plan()
-  assert.equal(plan.questions,2);assert.equal(modelCalls,0,"reading plan, editing, importing and opening results must not call models")
+  assert.equal(plan.questions,small.cases.length);assert.equal(modelCalls,0,"reading plan, editing, importing and opening results must not call models")
   await assert.rejects(()=>evaluationRunner.start({expectedRevision:plan.revision,signature:"stale"}),e=>e.statusCode===409)
   const started=await evaluationRunner.start({expectedRevision:plan.revision,signature:plan.signature})
   await assert.rejects(()=>evaluationRunner.start({expectedRevision:plan.revision,signature:plan.signature}),e=>e.statusCode===409)
@@ -122,7 +208,15 @@ try {
   const finished=await waitRun(started.id)
   assert.equal(finished.status,"completed",JSON.stringify(finished))
   const result=await knowledgeEvaluation.getRun(started.id)
-  for(const mode of ["lexical","hybrid","hybrid-rerank"])assert.equal(result.modes[mode].length,2)
+  for(const mode of ["lexical","hybrid","hybrid-rerank"]){
+    assert.equal(result.modes[mode].length,small.cases.length)
+    for(const [caseId,framework] of [["gscore-help-exact","gscore"],["astrbot-stats-exact","astrbot"]]){
+      const row=result.modes[mode].find(r=>r.caseId===caseId)
+      assert(row.hit,`${mode}: external command must be scored by its real permanent ID`)
+      assert(row.results.every(r=>r.framework===framework),`${mode}: framework context reaches both retrieval paths`)
+    }
+    assert(!result.modes[mode].find(r=>r.caseId==="gscore-isolated-deletion").results.length,"deleted external target is absent only in the private evaluation copy")
+  }
   assert(modelCalls>0)
   assert(modelCalls<=plan.maxEmbeddingCalls+plan.maxRerankCalls,"warm cache probes must not issue extra paid requests")
   assert(result.modes["hybrid-rerank"].some(row=>row.warmLatencyMs===null),"uncached rerank warm probes must leave latency unmeasured")
@@ -138,8 +232,8 @@ try {
   assert.equal((await waitRun(cancelling.id)).status,"cancelled")
   await assert.rejects(()=>sqliteClient.evaluationSnapshot(path.join(root,"not-an-evaluation.sqlite3")),/临时路径/)
   await sqliteClient.close();await sqliteClient.init()
-  assert.equal((await knowledgeEvaluation.current()).dataset.cases.length,2,"questions must survive a database reconnect")
-  assert.equal((await knowledgeEvaluation.getRun(started.id)).modes.hybrid.length,2,"run snapshots must survive reconnect")
+  assert.equal((await knowledgeEvaluation.current()).dataset.cases.length,small.cases.length,"questions must survive a database reconnect")
+  assert.equal((await knowledgeEvaluation.getRun(started.id)).modes.hybrid.length,small.cases.length,"run snapshots must survive reconnect")
   const orphan=path.join(temp,"knowledge-evaluation-00000000-0000-0000-0000-000000000000")
   await fs.mkdir(orphan,{recursive:true});await fs.writeFile(path.join(orphan,"state.sqlite3"),"private fixture")
   await sqliteClient.run("UPDATE knowledge_evaluation_runs SET status='running' WHERE id=?",[imported.id])

@@ -13,10 +13,24 @@ const require = createRequire(import.meta.url)
 const args = process.argv.slice(2)
 const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name) + 1] : fallback
 const output = path.resolve(root, option("--output", "gscore-retrieval-results.json"))
+const firstRun = args.includes("--first-run")
+if (firstRun) await fs.stat(output).then(() => { throw new Error("First-run report already exists; use a different output for regressions") }, error => { if (error.code !== "ENOENT") throw error })
 const fixtureFile = path.resolve(root, option("--fixture", "scripts/fixtures/gscore-command-retrieval.json"))
 const fixtureText = await fs.readFile(fixtureFile, "utf8")
 const fixture = JSON.parse(fixtureText)
+const split = option("--split", "all")
+assert(["all", "development", "evaluation"].includes(split), "Unknown split")
+const cases = fixture.cases.filter(row => split === "all" || row.split === split)
+assert(cases.length, "Selected split is empty")
 const digest = value => crypto.createHash("sha256").update(value).digest("hex")
+const retrievalSources = ["command-framework", "command-request", "command-query-text", "command-query-service", "command-retrieval-text", "command-hybrid-retrieval", "document-retrieval"].map(name => `knowledge/${name}.ts`)
+const retrievalSourceSha256 = Object.fromEntries(await Promise.all(retrievalSources.map(async file => [file, digest(await fs.readFile(path.join(root, file)))])))
+const frozenFile = option("--frozen-inputs", "")
+const frozen = frozenFile ? JSON.parse(await fs.readFile(path.resolve(root, frozenFile), "utf8")) : null
+const assertFrozenInputs = async () => {
+  for (const [file, hash] of Object.entries(frozen?.files || {})) assert.equal(digest(await fs.readFile(path.resolve(root, file))), hash, `Frozen input changed: ${file}`)
+}
+await assertFrozenInputs()
 assert.equal(fixture.version, 1)
 assert.equal(new Set(fixture.cases.map(row => row.id)).size, fixture.cases.length)
 await fs.mkdir(path.join(root, "output"), { recursive: true })
@@ -47,7 +61,8 @@ try {
   const { validateCollectedExamples } = await runtime("knowledge/command-example-validation.js")
   const { cleanCommandRetrievalText } = await runtime("knowledge/command-retrieval-text.js")
   const { buildCommandDoc } = await runtime("knowledge/command-document-builder.js")
-  const { buildCommandRecommendations } = await runtime("knowledge/command-query-service.js")
+  const { buildCommandRecommendations, findCommandMatches } = await runtime("knowledge/command-query-service.js")
+  const { commandQueryTerms } = await runtime("knowledge/command-query-text.js")
   const { recommendCommandHybrid } = await runtime("knowledge/command-hybrid-retrieval.js")
   const { searchKnowledgeDetailed } = await runtime("knowledge/document-retrieval.js")
   await configStore.load()
@@ -74,6 +89,7 @@ try {
     for (const row of selected) known.set(row.id, { ...row, sourceId: source.sourceId })
   }
   for (const row of fixture.cases) for (const id of [...row.expected.acceptableIds, ...row.expected.forbiddenIds]) assert(known.has(id), `Unknown expected ID: ${row.id}`)
+  for (const row of fixture.cases) for (const example of row.expected.acceptableCommands || []) assert(row.expected.acceptableIds.some(id => (known.get(id).metadata.examples || []).includes(example)), `Expected command is not a collected example: ${row.id}`)
   const imported = await commandImports.list()
   assert.equal(imported.length, known.size)
   const commands = imported.map(row => {
@@ -86,7 +102,11 @@ try {
   }
   const event = { user_id: "gscore-local-evaluation", isMaster: true, isGroup: false }
   const rows = []
-  for (const test of fixture.cases) {
+  for (const test of cases) {
+    if (test.id === option("--trace-case", "")) {
+      const matches = findCommandMatches(commands, test.query, { framework: test.framework, minRelevance: 0, limit: 100, prioritizeCommands: false })
+      console.log(JSON.stringify({ traceCase: test.id, terms: commandQueryTerms(test.query), matches: matches.filter((row, index) => index < 8 || test.expected.acceptableIds.includes(row.id)).map(row => ({ title: row.title, relevance: row.lexicalRelevance, score: row.lexicalScore })), targets: commands.filter(row => test.expected.acceptableIds.includes(row.id)).slice(0, 1) }))
+    }
     const started = performance.now()
     const options = { framework: test.framework, signal: AbortSignal.timeout(30000), limit: fixture.k }
     const found = test.scope === "search"
@@ -95,14 +115,19 @@ try {
     const results = found.results.map(row => {
       const id = String(row.commandId || row.id), original = known.get(id)
       assert(original, `Returned unknown document ID: ${id}`)
-      return { id, title: original.title, framework: original.sourceId, suggestedCommand: original.metadata.suggestedCommand, score: row.fusionScore ?? row.lexicalRelevance ?? row.score }
+      return { id, title: original.title, framework: original.sourceId, suggestedCommand: row.recommendation?.command || row.suggestedCommand || original.metadata.suggestedCommand, score: row.fusionScore ?? row.lexicalRelevance ?? row.score }
     })
     const returned = results.map(row => row.id)
     const first = returned.findIndex(id => test.expected.acceptableIds.includes(id))
     const forbidden = returned.filter(id => test.expected.forbiddenIds.includes(id))
-    const frameworkLeaks = results.filter(row => test.framework && row.framework !== test.framework).map(row => row.id)
-    rows.push({ caseId: test.id, family: test.family, split: test.split, scope: test.scope, query: test.query, status: "ok", latencyMs: performance.now() - started, requireHit: test.expected.requireHit, hit: first >= 0, firstHit: first === 0, firstRank: first < 0 ? null : first + 1, forbidden, frameworkLeaks, empty: results.length === 0, results, retrieval: found.retrieval })
-    if (rows.length % 25 === 0) console.log(JSON.stringify({ completed: rows.length, total: fixture.cases.length }))
+    const expectedFramework = test.expected.framework || test.framework
+    const frameworkLeaks = results.filter(row => expectedFramework && row.framework !== expectedFramework).map(row => row.id)
+    const commandMismatches = test.expected.acceptableCommands ? results.filter(row => test.expected.acceptableIds.includes(row.id) && !test.expected.acceptableCommands.includes(row.suggestedCommand)).map(row => row.suggestedCommand) : []
+    const empty = results.length === 0
+    const expectEmpty = test.expected.empty === true || test.family === "negative"
+    const passed = (!test.expected.requireHit || first >= 0) && (!test.expected.requireFirstHit || first === 0) && !forbidden.length && !frameworkLeaks.length && !commandMismatches.length && (!expectEmpty || empty)
+    rows.push({ caseId: test.id, family: test.family, split: test.split, scope: test.scope, query: test.query, status: "ok", latencyMs: performance.now() - started, requireHit: test.expected.requireHit, hit: first >= 0, firstHit: first === 0, firstRank: first < 0 ? null : first + 1, forbidden, frameworkLeaks, commandMismatches, expectEmpty, empty, passed, results, retrieval: found.retrieval })
+    if (rows.length % 25 === 0) console.log(JSON.stringify({ completed: rows.length, total: cases.length }))
   }
   const groups = {}
   for (const family of new Set(rows.map(row => row.family))) {
@@ -110,9 +135,15 @@ try {
     groups[family] = { cases: selected.length, positives: positives.length, hits: positives.filter(row => row.hit).length, firstHits: positives.filter(row => row.firstHit).length, hitAt5: positives.length ? positives.filter(row => row.hit).length / positives.length : null, top1: positives.length ? positives.filter(row => row.firstHit).length / positives.length : null, forbiddenCases: selected.filter(row => row.forbidden.length).length, frameworkLeaks: selected.reduce((sum, row) => sum + row.frameworkLeaks.length, 0), nonempty: selected.filter(row => !row.empty).length }
   }
   assert.equal(networkCalls, 0)
-  const report = { version: 1, mode: "production-lexical", fixture: path.relative(root, fixtureFile), fixtureSha256: digest(fixtureText), corpus, importedDocuments: imported.length, importSummaries, completed: rows.length, planned: fixture.cases.length, externalModelCalls: 0, realCommandExecutions: 0, compilation: "temporary TypeScript transpilation; not a full type check", limitations: ["No real embedding or reranker was used; these scores describe local lexical retrieval only", "Knowledge retrieval of a pending entry is not permission to recommend an unverified executable example", "Forbidden near-neighbor candidates are reported separately from target hits"], summary: groups, rows }
-  await fs.writeFile(output, JSON.stringify(report, null, 2) + "\n")
+  await assertFrozenInputs()
+  for (const [file, hash] of Object.entries(retrievalSourceSha256)) assert.equal(digest(await fs.readFile(path.join(root, file))), hash, `Retrieval source changed during run: ${file}`)
+  const report = { version: 1, mode: "production-lexical", fixture: path.relative(root, fixtureFile), fixtureSha256: digest(fixtureText), retrievalSourceSha256, selectedSplit: split, fullFixtureCases: fixture.cases.length, corpus, importedDocuments: imported.length, importSummaries, completed: rows.length, planned: cases.length, externalModelCalls: 0, realCommandExecutions: 0, compilation: "temporary TypeScript transpilation; not a full type check", limitations: ["No real embedding or reranker was used; these scores describe local lexical retrieval only", "Knowledge retrieval of a pending entry is not permission to recommend an unverified executable example", "Forbidden near-neighbor candidates are reported separately from target hits"], summary: groups, rows }
+  await fs.writeFile(output, JSON.stringify(report, null, 2) + "\n", { flag: firstRun ? "wx" : "w" })
   console.log(JSON.stringify({ output: path.relative(root, output), completed: rows.length, summary: groups }))
+  if (args.includes("--assert-quality")) {
+    const failures = rows.filter(row => !row.passed)
+    assert.deepEqual(failures.map(row => row.caseId), [], "Retrieval quality regressed; inspect the saved per-case report")
+  }
 } finally {
   indexJobs?.stop()
   if (modelLogs) await modelLogs.stop({ flush: false })

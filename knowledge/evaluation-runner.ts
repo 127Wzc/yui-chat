@@ -6,7 +6,7 @@ import type { ChildProcess } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { configStore, tempDir } from "../config/store.js"
 import { sqliteClient } from "../core/storage/sqlite/client.js"
-import { knowledgeEvaluation, evaluationModes } from "./evaluation.js"
+import { knowledgeEvaluation, evaluationModes, evaluationSelectorKey, matchesEvaluationSelector } from "./evaluation.js"
 import { hostRuntime } from "../core/runtime/host-runtime.js"
 import { errorSummary } from "../core/shared/error-details.js"
 
@@ -85,18 +85,20 @@ async function execute(task: NonNullable<typeof active>, bundle: Row, modelSigna
     await sqliteClient.evaluationSnapshot(path.join(directory, "vectors.sqlite3"), "vectors")
     stage = "固定知识库与目标标识"
     const documents = await sqliteClient.all("SELECT id,content_hash,metadata_json FROM knowledge_documents WHERE knowledge_base_id='builtin-commands' ORDER BY id")
-    const commands = documents.map(d => ({ documentId: d.id, ...JSON.parse(String(d.metadata_json)).command }))
-    const key = (s: Row): string => JSON.stringify([s.pluginKey, s.fnc, s.regexp, s.regexpFlags || ""])
+    const commands = documents.map(d => {
+      const metadata = JSON.parse(String(d.metadata_json))
+      return { ...metadata.command, documentId: d.id, framework: metadata.importSourceId || metadata.command?.framework, commandId: metadata.commandId || metadata.command?.id }
+    })
     const known = await knowledgeEvaluation.getRun("builtin-20261123")
     bundle.manifest.corpus = { documents: documents.length, plugins: new Set(commands.map(c => c.pluginKey)).size, fingerprint: hash(documents) }
     bundle.manifest.bindings = bundle.dataset.targets.map((target: Row) => {
-      let found = commands.find(c => key(c) === key(target.selector)), status = "exact"
+      let found = commands.find(c => matchesEvaluationSelector(target.selector, c)), status = "exact"
       if (!found) {
         const existing = known.dataset.targets.find((t: Row) => t.id === target.id)
-        const alias = existing && key(existing.selector) === key(target.selector) ? known.manifest.bindings.find((b: Row) => b.targetId === target.id)?.snapshot : null
-        if (alias) { found = commands.find(c => key(c) === key(alias)); status = "reviewed-alias" }
+        const alias = existing && evaluationSelectorKey(existing.selector) === evaluationSelectorKey(target.selector) ? known.manifest.bindings.find((b: Row) => b.targetId === target.id)?.snapshot : null
+        if (alias) { found = commands.find(c => matchesEvaluationSelector(alias, c)); status = "reviewed-alias" }
       }
-      return { targetId: target.id, snapshot: found ? { pluginKey: found.pluginKey, fnc: found.fnc, regexp: found.regexp, regexpFlags: found.regexpFlags || "" } : null, commandId: found?.id, status: found ? status : "absent" }
+      return { targetId: target.id, snapshot: found ? target.selector.commandId ? { ...target.selector } : { pluginKey: found.pluginKey, fnc: found.fnc, regexp: found.regexp, regexpFlags: found.regexpFlags || "" } : null, commandId: found?.commandId, documentId: found?.documentId, status: found ? status : "absent" }
     })
     const inputFile = path.join(directory, "input.json")
     await fs.writeFile(inputFile, JSON.stringify({ dataset: bundle.dataset, manifest: bundle.manifest, modelSignature }), { mode: 0o600 })

@@ -10,7 +10,14 @@ export interface EvaluationDataset { version: number; k: number; createdAt: stri
 const baselineId = "builtin-20261123"
 const record = (value: unknown): Row => value && typeof value === "object" && !Array.isArray(value) ? value as Row : {}
 const fingerprint = (value: unknown): string => crypto.createHash("sha256").update(JSON.stringify(value)).digest("hex")
-const selectorKey = (value: Row): string => JSON.stringify([value.pluginKey, value.fnc, value.regexp, value.regexpFlags || ""])
+export const evaluationSelectorKey = (value: Row): string => value.commandId
+  ? JSON.stringify([value.framework, value.commandId])
+  : JSON.stringify([value.pluginKey, value.fnc, value.regexp, value.regexpFlags || ""])
+const selectorKey = evaluationSelectorKey
+export function matchesEvaluationSelector(binding: Row, command: Row): boolean {
+  if (binding.commandId) return binding.framework === command.framework && binding.commandId === command.commandId
+  return !["gscore", "astrbot"].includes(command.framework) && selectorKey(binding) === selectorKey({ ...command, commandId: undefined })
+}
 function fail(message: string, statusCode = 400): never { throw Object.assign(new Error(message), { statusCode }) }
 function text(value: unknown, max: number, label: string, required = false): string {
   if (value !== undefined && typeof value !== "string") fail(`${label}必须是文本`)
@@ -24,6 +31,9 @@ const strings = (value: unknown, max = 30): string[] => [...new Set(list(value |
 function choice(value: unknown, options: string[], label: string): string { if (!options.includes(String(value))) fail(`${label}无效`); return String(value) }
 function selector(value: unknown): Row {
   const row = record(value)
+  if (row.commandId !== undefined) {
+    return { framework: choice(row.framework, ["yunzai", "gscore", "astrbot"], "目标框架"), commandId: id(row.commandId), pluginKey: text(row.pluginKey, 200, "插件标识"), fnc: text(row.fnc, 200, "处理函数"), regexp: text(row.regexp, 1500, "原始注册规则"), regexpFlags: text(row.regexpFlags, 10, "正则选项") }
+  }
   const result = { pluginKey: text(row.pluginKey, 200, "插件标识", true), fnc: text(row.fnc, 200, "处理函数", true), regexp: text(row.regexp, 1500, "注册规则", true), regexpFlags: text(row.regexpFlags, 10, "正则选项") }
   try { new RegExp(result.regexp, result.regexpFlags) } catch { fail("注册规则的正则语法无效") }
   return result
@@ -32,7 +42,8 @@ export function normalizeEvaluationDataset(value: unknown): EvaluationDataset {
   const input = record(value)
   const targets = list(input.targets, 3000, "预期目标").map(value => {
     const row = record(value)
-    return { id: id(row.id), family: text(row.family || row.id, 120, "功能分组", true), selector: selector(row.selector), pluginName: text(row.pluginName, 200, "插件名称"), example: text(row.example, 1000, "建议指令", true), meaning: text(row.meaning, 4000, "用途", true), declaredPermission: text(row.declaredPermission || "unknown", 100, "声明权限"), executionConditions: strings(row.executionConditions), evidence: list(row.evidence || [], 12, "来源依据").map(value => { const proof = record(value); return { file: text(proof.file, 500, "来源路径", true), startLine: Math.max(1, Math.trunc(Number(proof.startLine) || 1)), endLine: Math.max(1, Math.trunc(Number(proof.endLine) || 1)), claim: text(proof.claim, 1000, "来源说明", true) } }) }
+    const binding = selector(row.selector)
+    return { id: id(row.id), family: text(row.family || row.id, 120, "功能分组", true), selector: binding, pluginName: text(row.pluginName, 200, "插件名称"), example: text(row.example, 1000, "建议指令", !binding.commandId), meaning: text(row.meaning, 4000, "用途", true), declaredPermission: text(row.declaredPermission || "unknown", 100, "声明权限"), executionConditions: strings(row.executionConditions), evidence: list(row.evidence || [], 12, "来源依据").map(value => { const proof = record(value); return { file: text(proof.file, 500, "来源路径", true), startLine: Math.max(1, Math.trunc(Number(proof.startLine) || 1)), endLine: Math.max(1, Math.trunc(Number(proof.endLine) || 1)), claim: text(proof.claim, 1000, "来源说明", true) } }) }
   })
   const ids = new Set(targets.map(t => t.id))
   if (ids.size !== targets.length || new Set(targets.map(t => selectorKey(t.selector))).size !== targets.length) fail("预期目标标识或完整注册规则重复")
@@ -44,10 +55,12 @@ export function normalizeEvaluationDataset(value: unknown): EvaluationDataset {
     const relevant = relevantGroups.flat(), forbiddenTargets = references(expected.forbiddenTargets || [])
     if (new Set(relevant).size !== relevant.length || forbiddenTargets.some(v => relevant.includes(v))) fail("预期答案组不能重叠，也不能同时列为排除目标")
     if (kind === "positive" && !relevant.length) fail("正例必须选择至少一个预期目标")
+    if (kind === "positive" && relevant.some(id => !targets.find(t => t.id === id)?.example)) fail("示例待核实的目标不能用于指令推荐正例")
+    if (kind === "positive" && context.framework && relevant.some(id => (targets.find(t => t.id === id)?.selector.framework || "yunzai") !== context.framework)) fail("正例预期目标与查询框架不一致")
     if (kind === "negative" && relevant.length) fail("无匹配反例不能填写可接受目标")
     const action = choice(expected.action, ["recommend", "no-match", "clarify", "explain-restriction"], "预期动作")
     if (kind === "negative" && action !== "no-match") fail("无匹配反例的预期动作必须为不推荐")
-    return { id: id(row.id), family: text(row.family || "manual", 120, "功能分组", true), split: choice(row.split, ["development", "evaluation"], "数据划分"), kind, queryType: choice(row.queryType, ["exact", "paraphrase", "typo", "boundary"], "问法类型"), query: text(row.query, 4000, "题目", true), context: { role: choice(context.role === "admin" ? "groupAdmin" : context.role || "member", ["member", "groupAdmin", "groupOwner", "master"], "提问角色"), channel: choice(context.channel || "group", ["group", "private"], "对话场景"), ...(context.deletedTargets?.length ? { deletedTargets: references(context.deletedTargets) } : {}) }, expected: { relevantGroups, forbiddenTargets, action, checks: strings(expected.checks) } }
+    return { id: id(row.id), family: text(row.family || "manual", 120, "功能分组", true), split: choice(row.split, ["development", "evaluation"], "数据划分"), kind, queryType: choice(row.queryType, ["exact", "paraphrase", "typo", "boundary"], "问法类型"), query: text(row.query, 4000, "题目", true), context: { role: choice(context.role === "admin" ? "groupAdmin" : context.role || "member", ["member", "groupAdmin", "groupOwner", "master"], "提问角色"), channel: choice(context.channel || "group", ["group", "private"], "对话场景"), ...(context.framework ? { framework: choice(context.framework, ["yunzai", "gscore", "astrbot"], "查询框架") } : {}), ...(context.deletedTargets?.length ? { deletedTargets: references(context.deletedTargets) } : {}) }, expected: { relevantGroups, forbiddenTargets, action, checks: strings(expected.checks) } }
   })
   if (new Set(cases.map(c => c.id)).size !== cases.length) fail("题目标识重复")
   const k = Number(input.k || 5)
@@ -58,6 +71,7 @@ export function normalizeEvaluationDataset(value: unknown): EvaluationDataset {
 }
 
 let baselinePromise: Promise<Row> | null = null
+let currentSeedPromise: Promise<EvaluationDataset> | null = null
 async function baseline(): Promise<Row> {
   baselinePromise ||= fs.readFile(fileURLToPath(new URL("../resources/benchmarks/command-retrieval-baseline.json", import.meta.url)), "utf8").then(raw => { const result = JSON.parse(raw); result.dataset = normalizeEvaluationDataset(result.dataset); return result })
   return baselinePromise
@@ -65,7 +79,8 @@ async function baseline(): Promise<Row> {
 async function current(): Promise<{ revision: number; dataset: EvaluationDataset; fingerprint: string }> {
   if (!sqliteClient.status.available) fail("SQLite 尚未就绪，题库不可用", 503)
   const row = await sqliteClient.get("SELECT revision,dataset_json FROM knowledge_evaluation_state WHERE id=1")
-  const dataset = row ? normalizeEvaluationDataset(JSON.parse(String(row.dataset_json))) : copy((await baseline()).dataset) as EvaluationDataset
+  if (!row) currentSeedPromise ||= fs.readFile(fileURLToPath(new URL("../resources/benchmarks/command-retrieval-current.json", import.meta.url)), "utf8").then(raw => normalizeEvaluationDataset(JSON.parse(raw)))
+  const dataset = row ? normalizeEvaluationDataset(JSON.parse(String(row.dataset_json))) : copy(await currentSeedPromise!)
   return { revision: Number(row?.revision || 0), dataset, fingerprint: fingerprint(dataset) }
 }
 async function mutate(expectedRevision: unknown, change: (dataset: EvaluationDataset) => void): Promise<Row> {
@@ -78,7 +93,7 @@ async function mutate(expectedRevision: unknown, change: (dataset: EvaluationDat
   if (fingerprint(dataset) === state.fingerprint) return state
   try {
     await sqliteClient.transaction([
-      { sql: "INSERT OR IGNORE INTO knowledge_evaluation_state(id,revision,dataset_json,updated_at) VALUES(1,0,?,?)", params: [JSON.stringify((await baseline()).dataset), Date.now()] },
+      { sql: "INSERT OR IGNORE INTO knowledge_evaluation_state(id,revision,dataset_json,updated_at) VALUES(1,0,?,?)", params: [JSON.stringify(state.dataset), Date.now()] },
       { sql: "UPDATE knowledge_evaluation_state SET dataset_json=?,revision=revision+1,updated_at=? WHERE id=1 AND revision=?", params: [JSON.stringify(dataset), Date.now(), expectedRevision], expectChanges: 1 },
     ])
   } catch (error) { if (String(record(error).message || error).includes("条件写入")) fail("题库已被其他操作修改，请刷新后重试", 409); throw error }
@@ -112,13 +127,13 @@ export function scoreEvaluation(bundle: Row, binding = "audited"): Row {
   const dataset = bundle.dataset as EvaluationDataset
   const caseById = new Map(dataset.cases.map(c => [c.id, c]))
   const mapping = new Map(dataset.targets.map(t => [selectorKey(t.selector), t.id]))
-  if (binding !== "original") for (const b of bundle.manifest?.bindings || []) if (b.snapshot && dataset.targets.some(t => t.id === b.targetId)) mapping.set(selectorKey(b.snapshot), b.targetId)
+  if (binding !== "original") for (const b of bundle.manifest?.bindings || []) if (b.snapshot && dataset.targets.some(t => t.id === b.targetId && !t.selector.commandId)) mapping.set(selectorKey(b.snapshot), b.targetId)
   const modes: Row = {}, metrics: Row = {}
   for (const mode of evaluationModes) {
     if (!bundle.runs[mode]) continue
     modes[mode] = bundle.runs[mode].map((row: Row) => {
       const c = caseById.get(row.caseId)!
-      const matchedIds = row.status === "ok" ? row.results.slice(0, dataset.k).map((r: Row) => mapping.get(selectorKey(r)) || null) : []
+      const matchedIds = row.status === "ok" ? row.results.slice(0, dataset.k).map((r: Row) => mapping.get(selectorKey(r)) || (!["gscore", "astrbot"].includes(r.framework) ? mapping.get(selectorKey({ pluginKey: r.pluginKey, fnc: r.fnc, regexp: r.regexp, regexpFlags: r.regexpFlags })) : null) || null) : []
       const relevant = new Set(c.expected.relevantGroups.flat()), rank = row.status === "ok" ? matchedIds.findIndex((v: string | null) => relevant.has(v)) : -1
       return { ...row, matchedIds, hit: rank >= 0, firstHit: rank === 0, reciprocalRank: rank < 0 ? 0 : 1 / (rank + 1), precision: matchedIds.length ? new Set(matchedIds.filter((v: string | null) => relevant.has(v))).size / matchedIds.length : 0 }
     })
@@ -167,6 +182,15 @@ export const knowledgeEvaluation = {
   },
   async commandOptions(query: string): Promise<Row[]> {
     const rows = await sqliteClient.all("SELECT title,metadata_json FROM knowledge_documents WHERE knowledge_base_id='builtin-commands' AND source_type='command' AND (title LIKE ? OR content LIKE ?) ORDER BY title LIMIT 40", [`%${query.slice(0,100)}%`, `%${query.slice(0,100)}%`])
-    return rows.flatMap(row => { const command = record(JSON.parse(String(row.metadata_json)).command); if (!command.pluginKey || !command.fnc || !command.regexp || !command.suggestedCommand) return []; return [{ selector: { pluginKey: command.pluginKey, fnc: command.fnc, regexp: command.regexp, regexpFlags: command.regexpFlags || "" }, example: command.suggestedCommand, meaning: command.description || row.title, pluginName: command.pluginName || command.pluginKey, declaredPermission: command.permission || "unknown", executionConditions: [], evidence: [] }] })
+    return rows.flatMap(row => {
+      const metadata = record(JSON.parse(String(row.metadata_json))), command = record(metadata.command)
+      const framework = metadata.importSourceId || command.framework
+      const commandId = metadata.commandId || command.id
+      const binding = ["yunzai", "gscore", "astrbot"].includes(framework) && commandId
+        ? { framework, commandId, pluginKey: command.pluginKey, fnc: command.fnc }
+        : command.pluginKey && command.fnc && command.regexp ? { pluginKey: command.pluginKey, fnc: command.fnc, regexp: command.regexp, regexpFlags: command.regexpFlags || "" } : null
+      if (!binding) return []
+      return [{ selector: binding, example: command.suggestedCommand || "", meaning: command.description || row.title, pluginName: command.pluginName || command.pluginKey, declaredPermission: command.permission || "unknown", executionConditions: [], evidence: [] }]
+    })
   },
 }

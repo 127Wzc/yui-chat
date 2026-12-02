@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "frozenBeforeFirstRun": true,
+  "files": {
+    "scripts/fixtures/multiframework-command-natural-holdout.json": "4b74954de1002e12d2cd877d094369ff1782018cd4a4f56f94526fe61951719b",
+    "scripts/fixtures/multiframework-command-retrieval.json": "6b2b718cfd343f579c5bc842c2063317c94c680390cabaffcb47c4ab572993b9",
+    "scripts/fixtures/gscore-command-retrieval.json": "5727b45fc3d6bc6ec4ac42867a311b419b9cb3a819d5d33ed72299af27d2ce12",
+    "resources/benchmarks/command-retrieval-current.json": "7504a105cc68b4e364d571051de95d1f7ab7dcc75bfcfcfd0b687fb744d68306",
+    "gscore-commands-prepared.json": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+    "commands-prepared.json": "8390a873a30ea7d43b559186541359f94a627da3bf51e49fee7a78f2be539537",
+    "astrbot-commands-prepared.json": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4"
+  },
+  "sourceBefore": {
+    "knowledge/command-query-text.ts": "ecaa312387339a325cc437f27017b77c564f4611279941e1170a4984d849f04e",
+    "knowledge/command-query-service.ts": "4cd27a7e2a84c2996dad184dca59085eb1c37ad81a77c1eddafcf9705602c202",
+    "knowledge/command-hybrid-retrieval.ts": "dc0efbf0e7bf2354b9485bfda426aa090b5c7120ee358572b93c9f30692cae0b",
+    "knowledge/document-retrieval.ts": "296a9d8882d58eccbec9a171193724cfee2dc38b3b2c62075e990f84ff8a88f1"
+  },
+  "notes": "Frozen before first retrieval. sourceBefore is provenance, not the post-fix source. Once inspected these cases are regression tests, not future blind validation."
+}

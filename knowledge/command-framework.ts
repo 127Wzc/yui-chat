@@ -14,6 +14,13 @@ export function mentionedCommandFrameworks(query: string): CommandFramework[] {
     names[key].split(/\s*\/\s*/u).some(name => new RegExp(`(?<![a-z0-9_-])${name}(?![a-z0-9_-])`, "iu").test(query)),
   )
 }
+/** 显式范围优先；自然问句只提及一个已知框架时在候选限额前限定该框架。 */
+export function resolveCommandQueryFramework(query: unknown, explicit?: unknown): CommandFramework | undefined {
+  const selected = commandFramework(explicit)
+  if (selected) return selected
+  const mentioned = mentionedCommandFrameworks(String(query ?? ""))
+  return mentioned.length === 1 ? mentioned[0] : undefined
+}
 export function frameworkText(text: string, framework: unknown): string {
   const label=frameworkLabel(framework)
   return label ? ["框架："+label,...text.split("\n").filter(line=>!/^\s*框架[：:]/u.test(line))].join("\n") : text

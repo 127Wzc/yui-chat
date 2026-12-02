@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "frozenBeforeFirstRun": true,
+  "files": {
+    "scripts/fixtures/multiframework-command-natural-holdout.json": "f71e957135548db26c4426b7e10c1152645ec5d14b6a2e48c5e2f7a52aeecc63",
+    "scripts/fixtures/multiframework-command-retrieval.json": "fbc3b1990f640de6a66b81772f187499621d8ad9a11f96c9e7f1f6bbf12b589c",
+    "scripts/fixtures/gscore-command-retrieval.json": "3d81ef797daeeb450c771e8273bb2c339ad2e4e34d6878ff1cf62e946252f2e6",
+    "resources/benchmarks/command-retrieval-current.json": "969c857ffdd708df7802ed02051da9ee227f59e22cd1bbbd958076f2f04fb05b",
+    "resources/command-examples/gscore-commands-prepared.json": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+    "resources/command-examples/commands-prepared.json": "8390a873a30ea7d43b559186541359f94a627da3bf51e49fee7a78f2be539537",
+    "resources/command-examples/astrbot-commands-prepared.json": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+    "scripts/fixtures/archive/multiframework-command-natural-holdout.frozen.json": "d5d92e6a89753092b812e091ec2607241b87a761d11289e54b2c0f7e91441fde"
+  },
+  "sourceBefore": {
+    "knowledge/command-query-text.ts": "ecaa312387339a325cc437f27017b77c564f4611279941e1170a4984d849f04e",
+    "knowledge/command-query-service.ts": "4cd27a7e2a84c2996dad184dca59085eb1c37ad81a77c1eddafcf9705602c202",
+    "knowledge/command-hybrid-retrieval.ts": "dc0efbf0e7bf2354b9485bfda426aa090b5c7120ee358572b93c9f30692cae0b",
+    "knowledge/document-retrieval.ts": "296a9d8882d58eccbec9a171193724cfee2dc38b3b2c62075e990f84ff8a88f1"
+  },
+  "notes": "Frozen before first retrieval. sourceBefore is provenance, not the post-fix source. Once inspected these cases are regression tests, not future blind validation.",
+  "preRelocation": {
+    "manifest": "scripts/fixtures/archive/multiframework-command-natural-holdout.frozen.json",
+    "sha256": "d5d92e6a89753092b812e091ec2607241b87a761d11289e54b2c0f7e91441fde",
+    "change": "Resource/evidence paths only. Question text, answers and sample bytes unchanged."
+  }
+}

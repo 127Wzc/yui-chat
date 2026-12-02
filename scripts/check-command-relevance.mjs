@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { commandRetrievalValues, isSendableCommand } from "../output/runtime/knowledge/command-retrieval-text.js"
 import { findCommandMatches, selectRelevantCommandCandidates, buildCommandRecommendations, buildCommandRecommendationResult } from "../output/runtime/knowledge/command-query-service.js"
+import { commandQueryTerms } from "../output/runtime/knowledge/command-query-text.js"
+import { resolveCommandQueryFramework } from "../output/runtime/knowledge/command-framework.js"
 
 // Synthetic documents exercise policy behavior; these are not collected plugin commands.
 const document = (id, plugin, title, purpose, extra = {}) => ({
@@ -17,6 +19,14 @@ const incidental = document("incidental", "工具甲", "手动签到", "手动�
 assert.equal(findCommandMatches([incidental], "手动重载插件 插件标识").length, 0, "field names cannot supply business relevance")
 const value = document("value", "工具甲", "配置说明", "说明插件标识的格式。")
 assert.equal(findCommandMatches([value], "插件标识 格式").length, 1, "business field values remain searchable")
+const withStatus = { ...incidental, retrievalText: incidental.retrievalText + "\n可信状态：配置已解析；未验证运行结果。" }
+assert.deepEqual(findCommandMatches([withStatus], "配置"), [], "collection status cannot supply configuration intent")
+assert(withStatus.retrievalText.includes("配置已解析"), "projection must not rewrite stored facts")
+for (const noun of ["用法", "用量", "里程"]) assert(commandQueryTerms(`请查一下${noun}`).includes(noun), `function-word removal must preserve ${noun}`)
+assert.equal(resolveCommandQueryFramework("更新GSCore依赖的入口在哪里"), "gscore")
+assert.equal(resolveCommandQueryFramework("AstrBot 指令帮助", "gscore"), "gscore", "explicit scope has precedence")
+assert.equal(resolveCommandQueryFramework("比较 GSCore 与 AstrBot 的帮助"), undefined, "multiple named frameworks do not invent a single scope")
+assert.equal(resolveCommandQueryFramework("XGSCoreExtra 的帮助"), undefined, "identifier fragments cannot name a framework")
 
 for (const framework of ["gscore", "astrbot", "yunzai"]) {
   const plugin = `Toolkit_${framework}`
@@ -29,6 +39,9 @@ for (const framework of ["gscore", "astrbot", "yunzai"]) {
   assert.deepEqual(ids(selectRelevantCommandCandidates(candidates, `${plugin} 刷新缓存`)), [normal.id])
   assert.deepEqual(ids(selectRelevantCommandCandidates(candidates, `${plugin} 强制刷新缓存`)), [forced.id])
   assert.deepEqual(ids(selectRelevantCommandCandidates(candidates, `${plugin} 查看缓存`)), [read.id])
+  assert.deepEqual(ids(selectRelevantCommandCandidates(candidates, `${plugin} 我只想查看缓存，不刷新`)), [read.id], "a positive operation and a separate exclusion have explicit scope")
+  assert.deepEqual(ids(selectRelevantCommandCandidates(candidates, `${plugin} 更新缓存内容，别用强制刷新`)), [normal.id])
+  assert.deepEqual(ids(selectRelevantCommandCandidates(candidates, `${plugin} 不刷新缓存`)), [], "a lone negation still cannot imply the opposite action")
   for (const negation of ["不要强制", "不强制", "非强制", "不能强制", "别强制"]) {
     const question = `${plugin} ${negation}刷新缓存`
     assert.deepEqual(ids(selectRelevantCommandCandidates(candidates, question)), [], "uncertain negation cannot release opposite actions")
@@ -71,6 +84,53 @@ for (const framework of ["gscore", "astrbot", "yunzai"]) {
   assert.equal(selectRelevantCommandCandidates([normal, forced]).results.length, 2, "no query means no semantic exclusion")
   assert.equal(selectRelevantCommandCandidates([normal, { ...forced, exactCommandMatch: true }], `${plugin} 刷新缓存`).results.length, 2, "exact registered command evidence is preserved")
 
+  const preview = make(`${framework}-preview`, plugin, "群分析报告模板预览", "查看所有报告模板及预览图。")
+  const template = make(`${framework}-template`, plugin, "群分析选择报告模板", "选择报告所用的模板。")
+  const format = make(`${framework}-format`, plugin, "群分析报告输出格式", "设置报告输出格式，支持 image、html。")
+  const templates = [template, format, preview]
+  assert.deepEqual(ids(selectRelevantCommandCandidates(templates, `${plugin} 群分析报告模板预览`)), [preview.id], "the 分析 topic and 所有 in a template list cannot change its read operation")
+  assert.deepEqual(ids(selectRelevantCommandCandidates(templates, `${plugin} 我想换群分析报告模板，先看设置入口`)), [template.id], "another setting object cannot substitute for the requested template")
+  assert.deepEqual(ids(selectRelevantCommandCandidates(templates, `${plugin} 如何选择image和html输出`)), [format.id], "explicit values must belong to the candidate")
+  assert.deepEqual(ids(selectRelevantCommandCandidates(templates, `${plugin} 我想换报告模板，不是调整输出格式`)), [template.id], "negative clauses bind to their own object instead of excluding every setting")
+  const ungrouped = [template, format].map(row => ({ ...row, pluginKey: "", pluginName: "" }))
+  assert.deepEqual(ids(selectRelevantCommandCandidates(ungrouped, "选择报告模板")), ungrouped.map(row => row.id), "missing plugin identities cannot establish sibling settings")
+  const enabled = make(`${framework}-enabled`, plugin, "开启自动备份", "开启自动备份。")
+  const disabled = make(`${framework}-disabled`, plugin, "关闭自动备份", "关闭自动备份。")
+  assert.deepEqual(ids(selectRelevantCommandCandidates([enabled, disabled], `${plugin} 我不想继续自动备份了`)), [disabled.id])
+  assert.deepEqual(ids(selectRelevantCommandCandidates([enabled, disabled], `${plugin} 不关闭自动备份`)), [])
+
+  const noticeRead = make(`${framework}-notice-read`, plugin, "查看通知", "查看通知。")
+  const subscribe = make(`${framework}-subscribe`, plugin, "订阅通知", "订阅通知。")
+  const unsubscribe = make(`${framework}-unsubscribe`, plugin, "退订通知", "取消订阅通知。")
+  const notices = [subscribe, unsubscribe, noticeRead]
+  assert.deepEqual(ids(buildCommandRecommendations(notices, `${plugin} 我只需要看看通知，不订阅消息`)), [noticeRead.id], "recall and selection share positive/negative clause scope")
+  assert.deepEqual(ids(buildCommandRecommendations(notices, `取消 ${plugin} 的通知订阅怎么操作`)), [unsubscribe.id], "a separated cancellation verb still binds to subscription")
+  assert.deepEqual(ids(buildCommandRecommendations(notices, `${plugin} 通知怎么订阅起来`)), [subscribe.id], "aspect particles cannot become an operation object")
+  assert.deepEqual(ids(buildCommandRecommendations(notices, `${plugin} 想知道当前通知，别替我退订`)), [noticeRead.id], "a positive information request is distinct from the excluded operation")
+  assert.deepEqual(ids(buildCommandRecommendations(notices, `${plugin} 别替我退订通知`)), [], "an assistant pronoun cannot hide a standalone negation")
+
+  const baseEntry = make(`${framework}-base-entry`, plugin, "Orbit补签", "基础补签入口。")
+  const specificEntry = make(`${framework}-specific-entry`, plugin, "Orbit幻塔补签", "幻塔补签入口。")
+  assert.deepEqual(ids(buildCommandRecommendations([specificEntry, baseEntry], "Orbit 补签")), [baseEntry.id], "Latin identifiers must not cause the following Han scope words to disappear")
+
+  const settingsRead = make(`${framework}-settings-read`, plugin, "查看推送筛选设置", "查看推送筛选设置。")
+  const settingsWrite = make(`${framework}-settings-write`, plugin, "设置推送筛选条件", "设置推送筛选条件。")
+  assert.deepEqual(ids(selectRelevantCommandCandidates([settingsWrite, settingsRead], `${plugin} 推送筛选设置我只读一读`)), [settingsRead.id], "postposed read-only intent overrides 设置 used as an object noun")
+
+  const management = make(`${framework}-management`, plugin, "缓存管理设置", "管理缓存设置；status 查看状态，enable 启用缓存，reload 重载配置并重新安排缓存任务。", {
+    suggestedCommand: "#fixture-manage enable", examples: ["#fixture-manage enable", "#fixture-manage status", "#fixture-manage reload"],
+  })
+  const managementSnapshot = JSON.stringify(management)
+  const selected = selectRelevantCommandCandidates([management], `${plugin} 我想查看缓存启用状态`)
+  assert.equal(selected.results[0]?.recommendation.command, "#fixture-manage status", "a read request must use the explicitly documented and collected status example")
+  assert.equal(JSON.stringify(management), managementSnapshot, "example selection must not mutate the saved default")
+  assert.equal(selectRelevantCommandCandidates([management], `${plugin} 缓存是否启用，查看状态`).results[0]?.recommendation.command, "#fixture-manage status", "asking whether enabled is a status read, not an enable request")
+  assert.equal(selectRelevantCommandCandidates([management], `${plugin} 重载配置`).results[0]?.recommendation.command, "#fixture-manage reload", "documented secondary effects do not hide the collected reload entry")
+  assert.equal(selectRelevantCommandCandidates([management], `${plugin} 重新加载缓存的配置`).results[0]?.recommendation.command, "#fixture-manage reload", "argument matching compares the object independently of the action's wording")
+  const noStatusExample = { ...management, examples: ["#fixture-manage enable"] }
+  assert(!selectRelevantCommandCandidates([noStatusExample], `${plugin} 查看缓存启用状态`).results.some(row => row.recommendation?.command === "#fixture-manage status"), "a documented argument without a collected sendable example cannot be invented")
+  assert.deepEqual(selectRelevantCommandCandidates([noStatusExample], `${plugin} 查看缓存启用状态`).results, [], "a pending requested variant cannot fall back to the opposite default action")
+
   const pending = make(`${framework}-pending`, plugin, `${plugin}角色面板查询`, "查询角色面板。", {
     suggestedCommand: "", examples: [],
     retrievalText: `框架：${framework}\n插件名称：${plugin}\n插件标识：${plugin}\n指令：角色面板<后续内容>\n用途：查询角色面板。\n参数：角色标识的格式待核实。\n示例：待核实（无法确认可靠发送示例）`,
@@ -111,6 +171,15 @@ for (const framework of ["gscore", "astrbot", "yunzai"]) {
     }
   }
 }
+
+const imported = document("imported-no-prefix", "ExampleKit", "示例实时体力", "查看实时体力信息。", {
+  imported: true, suggestedCommand: "example体力", examples: ["example体力"],
+  retrievalText: "框架：GSCore\n插件名称：ExampleKit\n用途：查看实时体力信息。\n示例：example体力",
+})
+assert.equal(findCommandMatches([imported], "我想看ExampleKit里的实时体力，在哪查看")[0]?.id, imported.id, "a verified imported example does not need a Yunzai command prefix")
+assert.equal(buildCommandRecommendations([imported], "ExampleKit 实时体力").results[0]?.recommendation.command, "example体力")
+assert.deepEqual(findCommandMatches([{ ...imported, suggestedCommand: "", examples: [] }], "ExampleKit 实时体力"), [], "natural language recall cannot invent a pending example")
+assert.deepEqual(findCommandMatches([imported], "GSCore 护照预约"), [], "framework identity is not business relevance")
 
 const corePending = document("core-pending", "core_command", "GSCore强制更新插件", "强行强制更新插件，目标标识格式待核实。", {
   suggestedCommand: "", examples: [],

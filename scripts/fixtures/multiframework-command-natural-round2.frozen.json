@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "frozenBeforeFirstRun": true,
+  "files": {
+    "scripts/fixtures/multiframework-command-natural-round2.json": "409130a0f25f67f778a1d1ad384820ac0523089b29dc17ae28ee17e809d456ee",
+    "scripts/fixtures/multiframework-command-retrieval.json": "fbc3b1990f640de6a66b81772f187499621d8ad9a11f96c9e7f1f6bbf12b589c",
+    "scripts/fixtures/multiframework-command-natural-holdout.json": "f71e957135548db26c4426b7e10c1152645ec5d14b6a2e48c5e2f7a52aeecc63",
+    "resources/benchmarks/command-retrieval-current.json": "969c857ffdd708df7802ed02051da9ee227f59e22cd1bbbd958076f2f04fb05b",
+    "scripts/fixtures/gscore-command-retrieval.json": "3d81ef797daeeb450c771e8273bb2c339ad2e4e34d6878ff1cf62e946252f2e6",
+    "scripts/fixtures/multiframework-command-natural-holdout.frozen.json": "ff0b408c9db627ad2d648fd60498302c4a95f4e504e8104d0e942bc31fcb8ecc",
+    "resources/command-examples/gscore-commands-prepared.json": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+    "resources/command-examples/commands-prepared.json": "8390a873a30ea7d43b559186541359f94a627da3bf51e49fee7a78f2be539537",
+    "resources/command-examples/astrbot-commands-prepared.json": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+    "scripts/fixtures/archive/multiframework-command-natural-round2.frozen.json": "f4c395574fa1a58cc587ea4c3c4a8d2b975c2bf302bbfca90547c3ac45cc7bd7"
+  },
+  "sourceBefore": {
+    "knowledge/command-framework.ts": "9d335ddf3ae2c4801bedda587120ca8cc3d6c584d384e07c1dc8028cfabf9dcc",
+    "knowledge/command-request.ts": "9e6812c8168fb987722f47c68f23ac293bc7b414bd60314c8038d12155e33169",
+    "knowledge/command-query-text.ts": "7fb3b0fce0687fd054d02e08d5a5fae410e19817be39fe49380cce7a2166f9cb",
+    "knowledge/command-query-service.ts": "0fc1dd7f29ed588f0c25d8a554b44b73108f2b6dac4beeae13d15484c7a34382",
+    "knowledge/command-retrieval-text.ts": "e769fe8619c7c270c73659d77e296515568bf6b39554971cd36e51b2c6c6621d",
+    "knowledge/command-hybrid-retrieval.ts": "341ae11e3455a0a9e7eb32e8cd3a1703dc69d82dc83e66ba07feb5fdbe5410c5",
+    "knowledge/document-retrieval.ts": "ba7c321ec2a67b935f95e0f57ed8729849f2db91a804f83ae79faeee78d75132"
+  },
+  "preRelocation": {
+    "manifest": "scripts/fixtures/archive/multiframework-command-natural-round2.frozen.json",
+    "sha256": "f4c395574fa1a58cc587ea4c3c4a8d2b975c2bf302bbfca90547c3ac45cc7bd7",
+    "change": "Resource/evidence paths only. Question text, answers and sample bytes unchanged."
+  }
+}

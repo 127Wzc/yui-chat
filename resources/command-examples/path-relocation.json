@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "samples": [
+    {
+      "file": "resources/command-examples/commands-prepared.json",
+      "originalFile": "commands-prepared.json",
+      "sha256": "8390a873a30ea7d43b559186541359f94a627da3bf51e49fee7a78f2be539537",
+      "sourceId": "yunzai",
+      "documents": 1330
+    },
+    {
+      "file": "resources/command-examples/gscore-commands-prepared.json",
+      "originalFile": "gscore-commands-prepared.json",
+      "sha256": "685825fac74a270270994f3a9a0edfeedbf1f343cf09cf6d91c704d908d0f2d0",
+      "sourceId": "gscore",
+      "documents": 538
+    },
+    {
+      "file": "resources/command-examples/astrbot-commands-prepared.json",
+      "originalFile": "astrbot-commands-prepared.json",
+      "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+      "sourceId": "astrbot",
+      "documents": 22
+    }
+  ],
+  "updatedDatasets": [
+    {
+      "file": "scripts/fixtures/gscore-command-retrieval.json",
+      "beforeSha256": "5727b45fc3d6bc6ec4ac42867a311b419b9cb3a819d5d33ed72299af27d2ce12",
+      "afterSha256": "3d81ef797daeeb450c771e8273bb2c339ad2e4e34d6878ff1cf62e946252f2e6",
+      "questionsAndAnswersUnchanged": true
+    },
+    {
+      "file": "scripts/fixtures/multiframework-command-retrieval.json",
+      "beforeSha256": "6b2b718cfd343f579c5bc842c2063317c94c680390cabaffcb47c4ab572993b9",
+      "afterSha256": "fbc3b1990f640de6a66b81772f187499621d8ad9a11f96c9e7f1f6bbf12b589c",
+      "questionsAndAnswersUnchanged": true
+    },
+    {
+      "file": "scripts/fixtures/multiframework-command-natural-holdout.json",
+      "beforeSha256": "4b74954de1002e12d2cd877d094369ff1782018cd4a4f56f94526fe61951719b",
+      "afterSha256": "f71e957135548db26c4426b7e10c1152645ec5d14b6a2e48c5e2f7a52aeecc63",
+      "questionsAndAnswersUnchanged": true
+    },
+    {
+      "file": "scripts/fixtures/multiframework-command-natural-round2.json",
+      "beforeSha256": "932ba23d9ebc24fc31153d6ece610c5c96bec1da8802878068b14b83644133d0",
+      "afterSha256": "409130a0f25f67f778a1d1ad384820ac0523089b29dc17ae28ee17e809d456ee",
+      "questionsAndAnswersUnchanged": true
+    },
+    {
+      "file": "resources/benchmarks/command-retrieval-current.json",
+      "beforeSha256": "7504a105cc68b4e364d571051de95d1f7ab7dcc75bfcfcfd0b687fb744d68306",
+      "afterSha256": "969c857ffdd708df7802ed02051da9ee227f59e22cd1bbbd958076f2f04fb05b",
+      "questionsAndAnswersUnchanged": true
+    }
+  ],
+  "originalFrozenManifests": [
+    {
+      "file": "scripts/fixtures/archive/multiframework-command-natural-holdout.frozen.json",
+      "sha256": "d5d92e6a89753092b812e091ec2607241b87a761d11289e54b2c0f7e91441fde"
+    },
+    {
+      "file": "scripts/fixtures/archive/multiframework-command-natural-round2.frozen.json",
+      "sha256": "f4c395574fa1a58cc587ea4c3c4a8d2b975c2bf302bbfca90547c3ac45cc7bd7"
+    }
+  ]
+}
