@@ -33,7 +33,7 @@ export const evaluationRunner = {
   },
   async plan(): Promise<Row> {
     const current = await knowledgeEvaluation.current(), cfg = configStore.get() as Row
-    if (!current.dataset.cases.length || current.dataset.cases.length > 500) fail("单次评测需要 1–500 道题")
+    if (!current.dataset.cases.length || current.dataset.cases.length > 1000) fail("单次评测需要 1–1000 道题")
     const base = await sqliteClient.get("SELECT retrieval_json,active_vector_space_id FROM knowledge_bases WHERE id='builtin-commands'")
     const baseConfig = JSON.parse(String(base?.retrieval_json || "{}"))
     const embedding = cfg.models.find((m: Row) => m.name === baseConfig.embeddingModel)

@@ -64,6 +64,34 @@ try {
   for (const query of ["测试输入正文", "测试返回正文"]) assert.equal((await get(`/api/logs/runs?query=${encodeURIComponent(query)}`)).items.length, 1)
   assert.equal(modelLogStore.matchesRun({ metadata_json: '{"error":"authentication_error"}' }, { query: "authentication_error" }), true)
   assert.equal((await get(`/api/logs/runs?from=${now + 1}`)).items.length, 0)
+  const summaryUrl = `/api/logs/summary?from=${now - 1000}&to=${now + 1000}`
+  const toolTotals = totals => Object.fromEntries(["toolCalls", "toolSuccesses", "toolFailures", "toolSuccessRate"].map(key => [key, totals[key]]))
+  const emptyTools = { toolCalls: 0, toolSuccesses: 0, toolFailures: 0, toolSuccessRate: null }
+  assert.deepEqual(toolTotals((await get(summaryUrl)).summary.totals), emptyTools, "model/run records without tool calls have no tool rate")
+  const insertTool = (id, status, { runId = "daily-001", startedAt = now, endedAt = now + 1 } = {}) => sqliteClient.run(
+    "INSERT INTO tool_call_events(id, run_id, tool_name, status, started_at, ended_at) VALUES(?,?,?,?,?,?)",
+    [id, runId, id, status, startedAt, endedAt],
+  )
+  for (const status of ["accepted", "queued", "pending", "running", "skipped"]) await insertTool(`excluded-${status}`, status)
+  await insertTool("unfinished-ok", "ok", { endedAt: 0 })
+  assert.deepEqual(toolTotals((await get(summaryUrl)).summary.totals), emptyTools, "non-final background records and skipped calls do not count, even with ended_at set")
+  for (const status of ["ok", "partial", "error", "denied", "failed", "ambiguous", "canceled", "interrupted", "blocked"]) {
+    await insertTool(`terminal-${status}`, status, { runId: status === "error" ? "daily-000" : "daily-001" })
+  }
+  await insertTool("other-group-ok", "ok", { runId: "daily-054" })
+  await insertTool("first-person-failed", "failed", { runId: "daily-055" })
+  await insertTool("outside-before", "ok", { startedAt: now - 8 * 86400000 })
+  await insertTool("outside-after", "ok", { startedAt: now + 2 * 86400000 })
+  const mixedSummary = (await get(summaryUrl)).summary
+  assert.deepEqual(toolTotals(mixedSummary.totals), { toolCalls: 11, toolSuccesses: 2, toolFailures: 9, toolSuccessRate: 2 / 11 * 100 }, "rate comes from final tool records, not model calls or ai_runs counters")
+  assert.equal(mixedSummary.totals.calls, 0, "tool records must not create model usage")
+  assert.deepEqual(toolTotals((await get("/api/logs/summary")).summary.totals), toolTotals(mixedSummary.totals), "default seven-day range excludes old and future tool calls")
+  assert.deepEqual(toolTotals((await get(summaryUrl + "&source=dailyStill.decision&groupId=fixture-group")).summary.totals), { toolCalls: 9, toolSuccesses: 1, toolFailures: 8, toolSuccessRate: 1 / 9 * 100 }, "tool summary respects run source and group filters")
+  const failedToolTotals = (await get(summaryUrl + "&source=firstPerson")).summary.totals
+  assert.deepEqual(toolTotals(failedToolTotals), { toolCalls: 1, toolSuccesses: 0, toolFailures: 1, toolSuccessRate: 0 }, "all failed is a real zero, not missing data")
+  assert.equal((await get(summaryUrl + "&status=error")).summary.totals.toolCalls, 1, "run-status filters remain effective")
+  assert.equal((await get(summaryUrl + "&query=terminal-ok")).summary.totals.toolCalls, 8, "text search selects matching runs before summarizing their tools")
+  assert.deepEqual(toolTotals((await get(summaryUrl + "&query=excluded-queued&source=firstPerson")).summary.totals), emptyTools, "empty filtered results have no rate")
   const refs = new Set()
   for (let page = 1; page <= 7; page++) {
     const result = await get(`/api/artifacts?pageSize=20&page=${page}`)
@@ -85,6 +113,7 @@ try {
   const { components } = await import("../output/runtime/web/client/ui/components.js")
   const { LogsTab, sourceLabel, purposeLabel, logSourceOptions, logPurposeOptions } = await import("../output/runtime/web/client/features/logs/logs-tab.js")
   const { DailyStillTab } = await import("../output/runtime/web/client/features/daily-still/daily-still-tab.js")
+  const { OverviewTab } = await import("../output/runtime/web/client/features/overview/overview-tab.js")
   const clientSource = await fs.readFile(path.join(root, "output/runtime/web/client/features/daily-still/daily-still-tab.js"), "utf8")
   const clientVersion = clientSource.match(/store\.js(\?v=[^"\']+)/)?.[1] || ""
   const { store } = await import("../output/runtime/web/client/app/store/store.js" + clientVersion)
@@ -94,6 +123,17 @@ try {
     const app = createSSRApp(component, props)
     for (const [name, value] of Object.entries(components)) app.component(name, name === "SideDrawer" ? { props: ["open"], template: '<div v-if="open"><slot /><slot name="actions" /></div>' } : value)
     return renderToString(app)
+  }
+  for (const [totals, expected] of [
+    [{ calls: 601 }, "暂无数据"],
+    [{ ...emptyTools, calls: 601 }, "暂无数据"],
+    [failedToolTotals, "0.0%"],
+    [mixedSummary.totals, "18.2%"],
+    [{ toolSuccessRate: 100, toolFailures: 0 }, "100.0%"],
+  ]) {
+    store.logsSummary = { totals }
+    assert.equal(OverviewTab.setup().metrics.value.find(item => item.label === "工具成功率").value, expected)
+    assert((await render(OverviewTab)).includes(expected), "overview renders no-data separately from actual percentages")
   }
   for (const [key, label] of [
     ["firstPersonContinuation", "自然续聊"], ["initiativeGreeting", "主动问候"],

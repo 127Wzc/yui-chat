@@ -1698,6 +1698,17 @@ class ModelLogStore {
     } else {
       rows = await sqliteClient.all<UnknownRecord>("SELECT day, model_name, purpose, input_tokens, output_tokens, total_tokens, estimated_tokens, cached_tokens, reasoning_tokens, calls, failures, duration_ms, estimated_cost FROM ai_usage_daily WHERE day >= ? AND day <= ? ORDER BY day ASC", [dayOf(start), dayOf(end)])
     }
+    // 后台受理与最终结果分别记录；只统计有最终结果的调用，跳过不算实际执行。
+    const tools = await sqliteClient.get<UnknownRecord>(
+      `SELECT COUNT(*) AS calls, COALESCE(SUM(CASE WHEN status = 'ok' THEN 1 ELSE 0 END), 0) AS successes
+       FROM tool_call_events
+       WHERE ended_at > 0 AND started_at >= ? AND started_at <= ?
+         AND status IN ('ok', 'partial', 'error', 'denied', 'failed', 'ambiguous', 'canceled', 'interrupted', 'blocked')
+         ${filteredRunWhere ? `AND run_id IN (SELECT id FROM ai_runs WHERE ${filteredRunWhere.sql})` : ""}`,
+      [start, end, ...(filteredRunWhere?.params || [])],
+    )
+    const toolCalls = asInt(tools?.calls)
+    const toolSuccesses = asInt(tools?.successes)
     const merged = new Map<string, SummaryRow>()
     const add = (row: UnknownRecord): void => {
       const day = String(row.day || "")
@@ -1752,7 +1763,8 @@ class ModelLogStore {
     })
     return {
       range: { from: start, to: end },
-      totals: { ...totals, currency: COST_CURRENCY },
+      totals: { ...totals, toolCalls, toolSuccesses, toolFailures: toolCalls - toolSuccesses,
+        toolSuccessRate: toolCalls ? toolSuccesses / toolCalls * 100 : null, currency: COST_CURRENCY },
       daily: [...daily.values()].sort((a, b) => a.day.localeCompare(b.day)),
       models: publicModels,
       purposes: [...purposes.values()].sort((a, b) => b.total - a.total),

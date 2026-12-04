@@ -18,9 +18,10 @@ const modes = ["lexical", "hybrid", "hybrid-rerank"]
 const digest = value => crypto.createHash("sha256").update(value).digest("hex")
 const selector = c => JSON.stringify([c.pluginKey, c.fnc, c.regexp, c.regexpFlags || ""])
 const writeJson = (file, value) => fs.writeFile(path.join(output, file), JSON.stringify(value, null, 2) + "\n")
-const fixtureFile = path.join(root, "scripts/fixtures/command-retrieval-source-benchmark.json")
-const rawFixture = await fs.readFile(fixtureFile, "utf8")
-const dataset = JSON.parse(rawFixture)
+const fixtureFile = path.join(root, "resources/benchmarks/command-retrieval-baseline.json")
+// Historical 211-question runner; the current unified bank runs through evaluationRunner.
+const dataset = JSON.parse(await fs.readFile(fixtureFile, "utf8")).dataset
+const rawFixture = JSON.stringify(dataset, null, 2) + "\n"
 
 // Binding decisions are made before retrieval. Flattened source paths are accepted
 // only when function and complete regex match. The two version variants are separately

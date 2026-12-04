@@ -40,7 +40,7 @@ interface OverviewConfig extends UnknownRecord {
 }
 interface DiagnosticsData extends UnknownRecord { summary?: { errorCount?: number; warnCount?: number } }
 interface LogSummary extends UnknownRecord {
-  totals?: { total?: number; calls?: number; failures?: number; toolSuccessRate?: number; toolFailures?: number }
+  totals?: { total?: number; calls?: number; failures?: number; toolSuccessRate?: number | null; toolFailures?: number }
   daily?: Array<{ total?: number }>
   models?: Array<{ name?: string }>
   purposes?: Array<UnknownRecord>
@@ -329,7 +329,7 @@ export const OverviewTab = {
       { label: "近 7 天 Token", value: number(logTotals.value.total), icon: "activity", tone: "blue", tip: "所有模型输入与输出 Token" },
       { label: "模型调用", value: number(logTotals.value.calls), icon: "cpu", tone: "purple", tip: "最近 7 天统一模型调用量" },
       { label: "模型失败率", value: `${logTotals.value.calls ? ((Number(logTotals.value.failures || 0) / Number(logTotals.value.calls)) * 100).toFixed(1) : "0.0"}%`, icon: "alert", tone: logTotals.value.failures ? "orange" : "green" },
-      { label: "工具成功率", value: `${Number(logTotals.value.toolSuccessRate || 0).toFixed(1)}%`, icon: "wrench", tone: logTotals.value.toolFailures ? "orange" : "green" },
+      { label: "工具成功率", value: logTotals.value.toolSuccessRate == null ? "暂无数据" : `${logTotals.value.toolSuccessRate.toFixed(1)}%`, icon: "wrench", tone: logTotals.value.toolFailures ? "orange" : "green", tip: "近 7 天有最终结果的工具调用中，完整成功的比例；不含排队、进行中和跳过" },
       { label: "活跃对话", value: number(asRecord<ConversationData>(store.conversations).conversations?.length || 0), icon: "message", tone: "blue", tip: "当前仍在使用的会话" },
     ])
     const daily = computed(() => logsSummary.value.daily || [])

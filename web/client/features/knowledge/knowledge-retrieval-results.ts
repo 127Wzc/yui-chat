@@ -10,6 +10,7 @@ const PROCESSING: Record<string, { label: string; order: number }> = {
   recall_limit: { label: "召回上限截断", order: 2 },
   below_threshold: { label: "低于重排最低分", order: 3 },
   command_conflict: { label: "同指令折叠", order: 4 },
+  query_mismatch: { label: "范围或动作不符", order: 4 },
   input_budget: { label: "重排输入预算不足", order: 5 },
   candidate_limit: { label: "未入重排候选", order: 6 },
   unavailable: { label: "当前不可检索", order: 7 },

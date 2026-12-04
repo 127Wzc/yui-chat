@@ -51,16 +51,18 @@ export function normalizeEvaluationDataset(value: unknown): EvaluationDataset {
   const cases = list(input.cases, 10000, "题目").map(value => {
     const row = record(value), expected = record(row.expected), context = record(row.context)
     const kind = choice(row.kind, ["positive", "negative", "ambiguous", "policy"], "样本类别")
+    const gameContext = text(context.gameContext, 1000, "已确认承接的游戏话题")
     const relevantGroups = list(expected.relevantGroups || [], 20, "预期功能组").map(group => { const result = references(group); if (!result.length) fail("预期功能组不能为空"); return result })
     const relevant = relevantGroups.flat(), forbiddenTargets = references(expected.forbiddenTargets || [])
     if (new Set(relevant).size !== relevant.length || forbiddenTargets.some(v => relevant.includes(v))) fail("预期答案组不能重叠，也不能同时列为排除目标")
     if (kind === "positive" && !relevant.length) fail("正例必须选择至少一个预期目标")
-    if (kind === "positive" && relevant.some(id => !targets.find(t => t.id === id)?.example)) fail("示例待核实的目标不能用于指令推荐正例")
+    if (kind === "positive" && row.scope !== "search" && relevant.some(id => !targets.find(t => t.id === id)?.example)) fail("示例待核实的目标不能用于指令推荐正例")
     if (kind === "positive" && context.framework && relevant.some(id => (targets.find(t => t.id === id)?.selector.framework || "yunzai") !== context.framework)) fail("正例预期目标与查询框架不一致")
     if (kind === "negative" && relevant.length) fail("无匹配反例不能填写可接受目标")
     const action = choice(expected.action, ["recommend", "no-match", "clarify", "explain-restriction"], "预期动作")
     if (kind === "negative" && action !== "no-match") fail("无匹配反例的预期动作必须为不推荐")
-    return { id: id(row.id), family: text(row.family || "manual", 120, "功能分组", true), split: choice(row.split, ["development", "evaluation"], "数据划分"), kind, queryType: choice(row.queryType, ["exact", "paraphrase", "typo", "boundary"], "问法类型"), query: text(row.query, 4000, "题目", true), context: { role: choice(context.role === "admin" ? "groupAdmin" : context.role || "member", ["member", "groupAdmin", "groupOwner", "master"], "提问角色"), channel: choice(context.channel || "group", ["group", "private"], "对话场景"), ...(context.framework ? { framework: choice(context.framework, ["yunzai", "gscore", "astrbot"], "查询框架") } : {}), ...(context.deletedTargets?.length ? { deletedTargets: references(context.deletedTargets) } : {}) }, expected: { relevantGroups, forbiddenTargets, action, checks: strings(expected.checks) } }
+    const regression = record(row.regression)
+    return { id: id(row.id), family: text(row.family || "manual", 120, "功能分组", true), split: choice(row.split, ["development", "evaluation"], "数据划分"), kind, queryType: choice(row.queryType, ["exact", "paraphrase", "typo", "boundary"], "问法类型"), query: text(row.query, 4000, "题目", true), ...(row.scope ? { scope: choice(row.scope, ["recommend", "search"], "检索范围") } : {}), ...(row.regression ? { regression: { requireHit: regression.requireHit === true, requireFirstHit: regression.requireFirstHit === true, empty: regression.empty === true, acceptableCommands: strings(regression.acceptableCommands), ...(regression.framework ? { framework: choice(regression.framework, ["yunzai", "gscore", "astrbot"], "检查框架") } : {}) } } : {}), context: { role: choice(context.role === "admin" ? "groupAdmin" : context.role || "member", ["member", "groupAdmin", "groupOwner", "master"], "提问角色"), channel: choice(context.channel || "group", ["group", "private"], "对话场景"), ...(context.framework ? { framework: choice(context.framework, ["yunzai", "gscore", "astrbot"], "查询框架") } : {}), ...(gameContext ? { gameContext } : {}), ...(context.deletedTargets?.length ? { deletedTargets: references(context.deletedTargets) } : {}) }, expected: { relevantGroups, forbiddenTargets, action, checks: strings(expected.checks) } }
   })
   if (new Set(cases.map(c => c.id)).size !== cases.length) fail("题目标识重复")
   const k = Number(input.k || 5)

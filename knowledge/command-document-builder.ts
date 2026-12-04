@@ -420,11 +420,22 @@ export function preserveCommandSource(input: UnknownRecord, source: UnknownRecor
   }
 }
 
-/** 保持不同指令的相对位置，每个冲突组最多展示两个实现。 */
+/** 等价 GSCore 别名占一个功能名额；同发送文本的冲突组最多展示两个实现。 */
 export function collapseEquivalentCommandMatches<T>(rows: readonly T[], command: (row: T) => UnknownRecord = row => row as UnknownRecord): T[] {
   const counts = new Map<string, number>()
+  const aliases = new Set<string>()
   return rows.filter(row => {
-    const name = commandConflictKey(command(row))
+    const item = command(row)
+    // 静态 GSCore 目录为每个触发别名单独建档；相同处理入口、标题与用途才可合并。
+    // 不仅按 fnc 合并：同一函数可能包含查看、刷新、强制刷新等不同分支。
+    const purpose = String(item.retrievalText || "").match(/^用途[：:]([^\n]+)/mu)?.[1]
+    if ((item.framework || item.sourceId) === "gscore" && item.pluginKey && item.registrationKey && item.fnc && item.title && purpose) {
+      const constraints = String(item.retrievalText || "").split("\n").filter(line => /^(?:游戏|参数|权限|前置条件)[：:]/u.test(line))
+      const alias = JSON.stringify([item.pluginKey, item.registrationKey, item.fnc, item.title, purpose, constraints, item.permission, item.event, item.area, item.pluginArea, item.servicePermissionLevel, item.pluginPermissionLevel, item.triggerType])
+      if (aliases.has(alias)) return false
+      aliases.add(alias)
+    }
+    const name = commandConflictKey(item)
     if (!name) return true
     const count = (counts.get(name) || 0) + 1
     counts.set(name, count)

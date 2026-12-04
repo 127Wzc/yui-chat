@@ -4,7 +4,7 @@ type Row = Record<string, unknown>
 export function commandRetrievalValues(value: unknown): string {
   return String(value ?? "")
     .replace(/^[ \t]*可信状态[：:][^\n]*(?:\n|$)/gmu, "")
-    .replace(/^\s*(?:框架|插件名称|插件标识|指令|用途|参数|示例|权限|别名|前置条件|可信状态|使用说明|常见问法|示例指令)[：:][ \t]*/gmu, "")
+    .replace(/^\s*(?:游戏|框架|插件名称|插件标识|指令|用途|参数|示例|权限|别名|前置条件|可信状态|使用说明|常见问法|示例指令)[：:][ \t]*/gmu, "")
 }
 
 /** 去掉采集实现字段；原始事实始终保留在 metadata 中。兼容多行正则。 */

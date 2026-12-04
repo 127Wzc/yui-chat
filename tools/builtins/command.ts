@@ -9,6 +9,7 @@ import type { ToolExecutionContext } from "../support/tool-contract.js"
 import { buildKnowledgePrompt } from "../../knowledge/retrieval.js"
 import { estimateTokens, truncateTextToTokens } from "../../core/chat/token-budget.js"
 import { COMMAND_COMPLETENESS_ISSUE_LABELS } from "../../knowledge/command-query-service.js"
+import { resolveCommandGame } from "../../knowledge/command-game.js"
 
 interface CommandToolContext extends ToolExecutionContext {
   e?: UnknownRecord
@@ -45,20 +46,23 @@ export class CommandSearchTool {
       query: { type: "string", description: "Preserve the original user question and important domain/action distinctions; do not reduce it to vague keywords." },
       limit: { type: "number", description: "Maximum result count." },
       framework: { type: "string", enum: ["yunzai","gscore","astrbot"], description: "Optional framework filter; omit unless requested." },
+      gameContext: { type: "string", maxLength: 1000, description: "仅在本轮明确承接游戏话题时填写其原文或简短摘要，例如上文正在查询原神。结合引用、个人对话和群话题判断，不以其他群友最近提及的游戏替当前用户做决定；无可靠上下文则省略。" },
     },
     required: ["query"],
   }
 
   async execute(args: ToolArgs = {}, context: CommandToolContext = {}): Promise<string> {
     if (!(await knowledgeStore.list(context.e || {})).some(base => base.id === BUILTIN_COMMANDS_ID)) return "没有访问内置指令库的权限。"
-    const recommendation = await commandObserver.recommendCommandsHybrid(args.query || "", { limit: args.limit, framework: args.framework, event: context.e, signal: context.agent?.signal })
+    const recommendation = await commandObserver.recommendCommandsHybrid(args.query || "", { limit: args.limit, framework: args.framework, gameContext: args.gameContext, event: context.e, signal: context.agent?.signal })
+    if (recommendation.clarification) return text(recommendation.clarification)
     const results = records(recommendation.results)
-    if (!results.length) return "没有找到匹配的指令。可以换一种说法，或先发送 #yuihelp 查看已索引能力。"
+    const pluginHelp = records(recommendation.pluginHelp)
+    if (!results.length && !pluginHelp.length) return "没有找到匹配的指令。可以换一种说法，或先发送 #yuihelp 查看已索引能力。"
     const base = record(recommendation.knowledgeBase)
-    return buildKnowledgePrompt(results.map(item => ({
+    return buildKnowledgePrompt([...results, ...pluginHelp].map(item => ({
       knowledgeBaseId: BUILTIN_COMMANDS_ID, knowledgeBaseName: base.name,
       fieldDescription: base.fieldDescription, title: item.suggestedCommand || item.example || item.fnc,
-      content: `推荐指令：${text(item.suggestedCommand || item.example)}\n权限：${text(item.permission) || "未知"}\n${text(item.retrievalText || item.description || item.summary)}\n推荐理由：${text(item.reason) || "匹配指令知识库"}`,
+      content: `${pluginHelp.includes(item) ? "插件帮助导航（不代表具体功能命中）" : "推荐指令"}：${text(item.suggestedCommand || item.example)}\n权限：${text(item.permission) || "未知"}\n${text(item.retrievalText || item.description || item.summary)}\n推荐理由：${text(item.reason) || "匹配指令知识库"}`,
     })), Number(record(record(record(configStore.get()).knowledge).retrieval).resultTokenBudget) || 800)
   }
 }
@@ -74,6 +78,7 @@ export class CommandRecommendTool {
       query: { type: "string", description: "Preserve the original user question and important domain/action distinctions; do not reduce it to vague keywords." },
       limit: { type: "number", description: "Maximum result count." },
       framework: { type: "string", enum: ["yunzai","gscore","astrbot"], description: "Optional framework filter; omit unless requested." },
+      gameContext: { type: "string", maxLength: 1000, description: "本轮已确认承接的游戏话题，来自用户原文或明确引用；不要根据无关群友的最近发言猜测。没有则省略。" },
       includeAudit: { type: "boolean", description: "Whether to include knowledge quality hints." },
     },
     required: ["query"],
@@ -81,13 +86,16 @@ export class CommandRecommendTool {
 
   async execute(args: ToolArgs = {}, context: CommandToolContext = {}): Promise<string> {
     if (!(await knowledgeStore.list(context.e || {})).some(base => base.id === BUILTIN_COMMANDS_ID)) return "没有访问内置指令库的权限。"
-    const recommendation = await commandObserver.recommendCommandsHybrid(args.query || "", { limit: args.limit, framework: args.framework, event: context.e, signal: context.agent?.signal })
+    const recommendation = await commandObserver.recommendCommandsHybrid(args.query || "", { limit: args.limit, framework: args.framework, gameContext: args.gameContext, event: context.e, signal: context.agent?.signal })
     const result: UnknownRecord = {
       query: recommendation.query,
       generatedAt: recommendation.generatedAt,
       count: recommendation.count,
       summary: recommendation.summary,
       knowledgeBase: recommendation.knowledgeBase,
+      gameScope: recommendation.gameScope,
+      clarification: recommendation.clarification || "",
+      pluginHelp: records(recommendation.pluginHelp).map(item => ({ id: item.id, framework: item.framework, pluginKey: item.pluginKey, pluginName: item.pluginName, command: item.suggestedCommand, description: item.description, permission: item.permission, reason: item.reason })),
       ordering: record(recommendation.retrieval).commandOrdering || "relevance-with-command-priority",
       recommendations: records(recommendation.results).map(item => ({
         id: item.id,
@@ -225,6 +233,7 @@ export class KnowledgeManageTool {
       scope: { type: "string", enum: ["authorized", "selected"], default: "authorized", description: "优先 selected 并传精确库 ID；authorized 且省略 ID 才查询全部授权库。" },
       knowledgeBaseIds: { type: "array", minItems: 1, uniqueItems: true, items: { type: "string" }, description: "相关授权库 ID；传入后仅查询这些库，不传空数组。recommend 必须为 [\"builtin-commands\"]；未知 ID 先 list。" },
       query: { type: "string", minLength: 1, description: "search/recommend 必填。结合本轮问题与上下文补全指代，简洁保留领域、对象、动作、否定、时间及群聊/引用条件；保留真实命令前缀，仅去礼貌语，不猜命令、不堆同义词、不套文档字段模板。例如‘机器人怎么关闭本群的入群验证’→‘关闭 本群 入群验证’。" },
+      gameContext: { type: "string", maxLength: 1000, description: "若本轮省略游戏名，但根据个人对话、明确引用及完整群话题已确认在承接某款游戏，填写该话题的原文或简短摘要；例如上文正在查询原神。当前明确游戏名优先，原石、星琼、菲林、声骸等强业务线索可直接检索；体力、抽卡、角色面板等共用词不足以确定游戏时先问。不要从其他群友最近一句话或玩家长期标签强行绑定游戏。" },
       limit: { type: "number", description: "Maximum result count." },
       framework: { type: "string", enum: ["yunzai","gscore","astrbot"], description: "Optional framework filter; omit unless requested." },
     },
@@ -279,7 +288,9 @@ export class KnowledgeManageTool {
       if (wanted.length !== 1 || wanted[0].id !== BUILTIN_COMMANDS_ID) return "recommend 仅支持已授权的内置指令库，请精确传入该库 ID；多库查询请使用 search。"
       return new CommandRecommendTool().execute({ ...args, includeAudit: false }, context)
     }
-    const results = await knowledgeStore.search(event, args.query || "", { knowledgeBaseIds: selectedIds, limit: args.limit, framework: args.framework, useVector: true, signal: context.agent?.signal || context.signal })
+    const gameScope = resolveCommandGame(args.query, args.gameContext, commandObserver.searchableCommands())
+    if (wanted.length === 1 && wanted[0].id === BUILTIN_COMMANDS_ID && gameScope.needsClarification) return gameScope.clarification
+    const results = await knowledgeStore.search(event, args.query || "", { knowledgeBaseIds: selectedIds, limit: args.limit, framework: args.framework, gameContext: args.gameContext, useVector: true, signal: context.agent?.signal || context.signal })
     return results.length ? buildKnowledgePrompt(results, Number(record(record(record(configStore.get()).knowledge).retrieval).resultTokenBudget) || 800) : "没有找到匹配的已授权知识。"
   }
 }

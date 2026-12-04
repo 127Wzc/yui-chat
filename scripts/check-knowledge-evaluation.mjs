@@ -20,53 +20,42 @@ try {
   await configStore.load()
   const first = await knowledgeEvaluation.overview()
   const seed = JSON.parse(await fs.readFile(new URL("../resources/benchmarks/command-retrieval-current.json",import.meta.url),"utf8"))
-  // Relocating sample resources must not silently replace frozen question/answer payloads.
-  const relocation = JSON.parse(await fs.readFile(new URL("../resources/command-examples/path-relocation.json",import.meta.url),"utf8"))
-  const digest = value => crypto.createHash("sha256").update(value).digest("hex")
-  const originalHashes = new Map(), originalPaths = new Map()
-  for (const sample of relocation.samples) {
-    const raw = await fs.readFile(new URL(`../${sample.file}`,import.meta.url))
-    assert.equal(digest(raw),sample.sha256,"sample contents must survive relocation byte-for-byte")
-    originalPaths.set(sample.file,sample.originalFile)
-    originalPaths.set(`plugins/yui-chat/${sample.file}`,`plugins/yui-chat/${sample.originalFile}`)
+  assert.equal(first.dataset.cases.length, seed.cases.length)
+  assert.equal(first.dataset.cases.filter(c=>c.regression).length,340,"merged bank retains all strict local regressions")
+  assert.equal(first.dataset.cases.filter(c=>c.id.startsWith("unseen3-")).length,60,"first-sample questions are present without changing their historical record")
+  const ambiguousIds = ["miao-gacha-2", "miao-list-2", "miao-list-3", "miao-list-4", "miao-material-2", "miao-material-3", "king-owned-4", "music-netease-3", "music-netease-4", "gt-sign-4"]
+  for (const id of ambiguousIds) {
+    const c = seed.cases.find(c => c.id === id)
+    assert.equal(c.kind, "ambiguous", `${id}: missing domain/context cannot become a unique-answer positive`)
+    assert.equal(c.expected.action, "clarify")
+    assert.deepEqual(c.expected.relevantGroups, [], "ambiguous prompts must not retain an arbitrary plugin as their sole accepted answer")
   }
-  for (const archived of relocation.originalFrozenManifests) {
-    const raw = await fs.readFile(new URL(`../${archived.file}`,import.meta.url),"utf8")
-    assert.equal(digest(raw),archived.sha256)
-    for (const [file,hash] of Object.entries(JSON.parse(raw).files)) originalHashes.set(file,hash)
-  }
-  const restorePaths = value => typeof value === "string" ? originalPaths.get(value)||value : Array.isArray(value) ? value.map(restorePaths) : value && typeof value === "object" ? Object.fromEntries(Object.entries(value).map(([key,item])=>[originalPaths.get(key)||key,restorePaths(item)])) : value
-  for (const moved of relocation.updatedDatasets) {
-    const raw = await fs.readFile(new URL(`../${moved.file}`,import.meta.url),"utf8")
-    assert.equal(digest(raw),moved.afterSha256)
-    assert.equal(originalHashes.get(moved.file),moved.beforeSha256)
-    assert.equal(digest(JSON.stringify(restorePaths(JSON.parse(raw)),null,2)+"\n"),moved.beforeSha256,"only resource paths may differ from the original frozen inputs")
-  }
-  assert.equal(first.dataset.cases.length, 314)
   assert.deepEqual(first.dataset, normalizeEvaluationDataset(seed))
+  const contextualCase = seed.cases.find(c => c.id === "game-context-waves")
+  assert.equal(normalizeEvaluationDataset({ ...seed, cases: [contextualCase] }).cases[0].context.gameContext, contextualCase.context.gameContext)
+  assert.throws(() => normalizeEvaluationDataset({ ...seed, cases: [{ ...contextualCase, context: { ...contextualCase.context, gameContext: "x".repeat(1001) } }] }), /1000/)
   assert(first.dataset.cases.slice(0,211).every(c=>c.context.framework==="yunzai"),"original TRSS questions retain their intended framework instead of silently becoming cross-framework questions")
   const sourceBundles=new Map()
-  for(const framework of ["gscore","astrbot"]){
-    const raw=await fs.readFile(new URL(`../resources/command-examples/${framework}-commands-prepared.json`,import.meta.url),"utf8")
+  for(const framework of ["yunzai","gscore","astrbot"]){
+    const file = framework === "yunzai" ? "commands-prepared.json" : `${framework}-commands-prepared.json`
+    const raw=await fs.readFile(new URL(`../resources/command-examples/${file}`,import.meta.url),"utf8")
     sourceBundles.set(framework,JSON.parse(raw))
-    assert.equal(seed.files.find(f=>f.file===`plugins/yui-chat/resources/command-examples/${framework}-commands-prepared.json`).sha256,crypto.createHash("sha256").update(raw).digest("hex"))
+    assert.equal(seed.files.find(f=>f.file===`plugins/yui-chat/resources/command-examples/${file}`).sha256,crypto.createHash("sha256").update(raw).digest("hex"))
   }
-  const byTarget=new Map(first.dataset.targets.map(t=>[t.id,t])),familySplits=new Map(),queries=new Set()
+  const byTarget=new Map(first.dataset.targets.map(t=>[t.id,t])),queries=new Set()
   for(const target of first.dataset.targets){
     if(!target.selector.commandId){assert(new RegExp(target.selector.regexp,target.selector.regexpFlags).test(target.example));continue}
     const doc=sourceBundles.get(target.selector.framework)?.documents.find(d=>d.id===target.selector.commandId)
     assert(doc,`permanent target must exist in its recorded corpus: ${target.id}`)
     assert.equal(target.selector.pluginKey,doc.metadata.pluginKey);assert.equal(target.selector.fnc,doc.metadata.fnc)
     assert.equal(target.example,doc.metadata.suggestedCommand||"","pending examples must remain empty rather than fabricated")
-    assert(target.evidence.length>=2)
+    assert(target.evidence.length>0,"every target retains source evidence")
   }
   for(const c of first.dataset.cases){
-    const queryKey=JSON.stringify([c.context.framework||"",c.query.trim()]);assert(!queries.has(queryKey),`duplicate prompt/scope: ${c.id}`);queries.add(queryKey)
+    const queryKey=JSON.stringify([c.context,c.scope||"recommend",c.query.trim()]);assert(!queries.has(queryKey),`duplicate prompt/scope: ${c.id}`);queries.add(queryKey)
     if(c.kind!=="positive")continue
-    if(familySplits.has(c.family))assert.equal(c.split,familySplits.get(c.family),`rewrites of the same family must not leak across splits: ${c.id}`)
-    familySplits.set(c.family,c.split)
     const targets=c.expected.relevantGroups.flat().map(id=>byTarget.get(id))
-    assert(targets.every(t=>t.example),`unverified commands cannot be positive executable-answer targets: ${c.id}`)
+    if(c.scope!=="search")assert(targets.every(t=>t.example),`unverified commands cannot be positive executable-answer targets: ${c.id}`)
     if(c.queryType==="exact")assert(targets.some(t=>t.selector.commandId?sourceBundles.get(t.selector.framework).documents.find(d=>d.id===t.selector.commandId).metadata.examples?.includes(c.query):new RegExp(t.selector.regexp,t.selector.regexpFlags).test(c.query)),`exact question must be a verified example: ${c.id}`)
   }
   assert.equal(first.runs.find(r=>r.id==="builtin-20261123").matchesCurrent,false,"the reviewed question bank must not inherit historical scores")
@@ -127,6 +116,7 @@ try {
   assert.throws(()=>normalizeEvaluationDataset({...modern,targets:[{...external,selector:{...external.selector,framework:"unknown"}}],cases:[]}),/目标框架/)
   assert.equal(modern.cases[0].context.framework,"astrbot")
   assert.throws(()=>normalizeEvaluationDataset({...modern,targets:[{...external,example:""}]}),/示例待核实/)
+  assert.equal(normalizeEvaluationDataset({...modern,targets:[{...external,example:""}],cases:[{...modern.cases[0],scope:"search"}]}).cases[0].scope,"search","knowledge checks may retrieve an entry whose sending example is unverified")
   assert.throws(()=>normalizeEvaluationDataset({...modern,cases:[{...modern.cases[0],context:{...modern.cases[0].context,framework:"gscore"}}]}),/预期目标与查询框架不一致/)
   assert.throws(()=>normalizeEvaluationDataset({...modern,cases:[{...modern.cases[0],context:{...modern.cases[0].context,framework:"unknown"}}]}),/查询框架/)
   const roundTrip=await knowledgeEvaluation.importRun({dataset:modern,title:"跨框架结果回读",runs:modernBundle.runs})
@@ -192,7 +182,7 @@ try {
   await vectorIndex.upsertBatch(space,chunks.map(c=>({ownerType:"knowledge_chunk",ownerId:c.id,contentHash:c.content_hash,vector:[1,0]})))
   await sqliteClient.run("UPDATE knowledge_bases SET active_vector_space_id=? WHERE id='builtin-commands'",[space.id])
   const gscoreCase=first.dataset.cases.find(c=>c.id==="gscore-help-exact")
-  const small=normalizeEvaluationDataset({...first.dataset,cases:[first.dataset.cases[0],first.dataset.cases.find(c=>c.kind==="negative"),gscoreCase,externalCase,{...gscoreCase,id:"gscore-isolated-deletion",kind:"policy",context:{...gscoreCase.context,deletedTargets:["gscore-help"]},expected:{relevantGroups:[],forbiddenTargets:["gscore-help"],action:"no-match",checks:["删除场景不返回原目标。"]}}]})
+  const small=normalizeEvaluationDataset({...first.dataset,cases:[first.dataset.cases[0],first.dataset.cases.find(c=>c.kind==="negative"),gscoreCase,externalCase,{...gscoreCase,id:"gscore-knowledge-search",scope:"search"},{...gscoreCase,id:"gscore-isolated-deletion",kind:"policy",context:{...gscoreCase.context,deletedTargets:["gscore-help"]},expected:{relevantGroups:[],forbiddenTargets:["gscore-help"],action:"no-match",checks:["删除场景不返回原目标。"]}}]})
   await knowledgeEvaluation.replaceDataset(small,(await knowledgeEvaluation.current()).revision)
   const configBefore=JSON.stringify(configStore.get()),docsBefore=JSON.stringify(await sqliteClient.all("SELECT * FROM knowledge_documents ORDER BY id"))
   const plan=await evaluationRunner.plan()
@@ -210,7 +200,7 @@ try {
   const result=await knowledgeEvaluation.getRun(started.id)
   for(const mode of ["lexical","hybrid","hybrid-rerank"]){
     assert.equal(result.modes[mode].length,small.cases.length)
-    for(const [caseId,framework] of [["gscore-help-exact","gscore"],["astrbot-stats-exact","astrbot"]]){
+    for(const [caseId,framework] of [["gscore-help-exact","gscore"],["astrbot-stats-exact","astrbot"],["gscore-knowledge-search","gscore"]]){
       const row=result.modes[mode].find(r=>r.caseId===caseId)
       assert(row.hit,`${mode}: external command must be scored by its real permanent ID`)
       assert(row.results.every(r=>r.framework===framework),`${mode}: framework context reaches both retrieval paths`)

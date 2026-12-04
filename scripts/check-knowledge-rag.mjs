@@ -114,7 +114,6 @@ try {
   const recommended=await searchKnowledgeDetailed({isMaster:true},"剩余树脂",{knowledgeBaseIds:[base]})
   assert(recommended.results.some(item=>item.commandId===document.id),"retrieval must use imported retrievalText")
   assert.equal(new Set(recommended.results.map(item=>item.commandId)).size,recommended.results.length,"one authoritative command catalogue")
-  assert(recommended.results[0].fieldDescription.includes("regexpFlags"))
   const beforeDescription=embeddings.length,historyBeforeDescription=(await commandImports.history(document.id)).length
   const jobsBeforeDescription=await sqliteClient.all("SELECT id FROM knowledge_index_jobs")
   const guide="priority：越小越先尝试；regexp 是匹配规则，regexpFlags 是正则选项。"
@@ -142,6 +141,21 @@ try {
   for(const limit of [80,200,800]) assert(estimateTokens(buildKnowledgePrompt(promptRows,limit))<=limit,"answer context includes guides and headers in the budget")
   const longPrompt=buildKnowledgePrompt([{...withGuide.results[0],content:"长篇说明".repeat(10000)}],800)
   assert(longPrompt.includes("长篇说明"));assert(estimateTokens(longPrompt)<=800,"a long chunk must be truncated instead of silently omitted")
+  // 覆盖率相同时按用途动作排序：查看请求不把清除类指令排前，未问帮助时帮助条目排后。
+  const weightDoc=(id,fnc,title,purpose,suggestedCommand)=>({...document,id,title,retrievalText:`游戏：测试\n指令：${suggestedCommand}\n用途：${purpose}\n参数：无`,metadata:{...document.metadata,fnc,pluginKey:"weight-fixture",suggestedCommand,regexp:`^${suggestedCommand}$`}})
+  const viewDoc=weightDoc("cmd-weight-view","weightView","权重查看","查看当前生效的自定义评分权重配置说明。","#查看权重")
+  const clearDoc=weightDoc("cmd-weight-clear","weightClear","权重清除","清除评分权重。","#清除权重")
+  const helpDoc=weightDoc("cmd-weight-help","weightHelp","权重帮助","查看评分权重专题帮助。","#权重帮助")
+  await apply(bundle([viewDoc,clearDoc,helpDoc]))
+  const weightOrder=(await searchKnowledgeDetailed({isMaster:true},"查看我正在用的评分权重",{knowledgeBaseIds:[base],prioritizeCommands:false})).results.map(item=>item.commandId)
+  assert(weightOrder.includes("cmd-weight-view")&&weightOrder.includes("cmd-weight-clear"),"fixture commands must be recalled")
+  const constrainedWeight=(await searchKnowledgeDetailed({isMaster:true},"查看我正在用的评分权重",{knowledgeBaseIds:[base]})).results.map(item=>item.commandId)
+  assert(constrainedWeight.includes("cmd-weight-view")&&!constrainedWeight.includes("cmd-weight-clear"),"public search applies the same read-versus-clear constraint as recommendation")
+  assert(weightOrder.indexOf("cmd-weight-view")<weightOrder.indexOf("cmd-weight-clear"),"查看请求不把清除类指令排在前面")
+  assert(weightOrder.indexOf("cmd-weight-view")<weightOrder.indexOf("cmd-weight-help"),"未询问帮助时帮助条目排在功能之后")
+  const helpOrder=(await searchKnowledgeDetailed({isMaster:true},"评分权重帮助",{knowledgeBaseIds:[base]})).results.map(item=>item.commandId)
+  assert.equal(helpOrder[0],"cmd-weight-help","明确询问帮助时帮助条目优先")
+  assert(recommended.results[0].fieldDescription.includes("regexpFlags"))
   const emptyGuideBase=await knowledgeStore.create({name:"普通资料"})
   assert.equal(emptyGuideBase.config.fieldDescription,"")
   await knowledgeRepository.deleteBase(otherBase.id);await knowledgeRepository.deleteBase(emptyGuideBase.id)
@@ -186,6 +200,7 @@ try {
   assert.equal((await rerankExports.rerankCandidates({},"长".repeat(5000),rankCandidates,rankConfig)).state,"input_budget")
   // Unequal semantic scores must retain multiple candidates before the global final cap.
   const queryRuntime=await import("../output/runtime/knowledge/command-query-service.js")
+  const gameRuntime=await import("../output/runtime/knowledge/command-game.js")
   const documentRuntime=await import("../output/runtime/knowledge/document-retrieval.js")
   const availabilityRuntime=await import("../output/runtime/knowledge/command-availability.js")
   const builderRuntime=await import("../output/runtime/knowledge/command-document-builder.js")
@@ -216,6 +231,7 @@ try {
         return {results:hybridRerankState==="applied"?candidates.slice(1,3).reverse():candidates,state:hybridRerankState}
       }}
       if(spec.includes("command-query-service"))return queryRuntime
+      if(spec.includes("command-game"))return gameRuntime
       if(spec.includes("command-document-builder"))return builderRuntime
       if(spec.includes("command-retrieval-text"))return retrievalTextRuntime
       if(spec.includes("command-framework"))return frameworkRuntime

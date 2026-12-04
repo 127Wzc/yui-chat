@@ -229,6 +229,28 @@ try {
   const commands=await searchKnowledgeDetailed(master,"戳一戳",{knowledgeBaseIds:["builtin-commands"],useVector:false,sendableCommandsOnly:true})
   assert(!commands.results.some(r=>r.commandId==="selection-poke"))
 
+  // Navigation supplements the selected command without occupying its rank or bypassing availability.
+  const commandDoc=(id,title,purpose,example)=>({id,title,retrievalText:`插件标识：SelectionKit\n指令：${example}\n用途：${purpose}\n示例：${example}`,metadata:{pluginKey:"SelectionKit",pluginName:"SelectionKit",fnc:id,event:"message",suggestedCommand:example,description:"",permission:"master"}})
+  await commandImports.apply({schemaVersion:1,sourceId:"selection",documents:[commandDoc("selection-record","记录查询","查看导入记录。","#fixture记录"),commandDoc("selection-help","插件帮助","查看 SelectionKit 功能帮助。","#fixture帮助")]})
+  const withHelp=await searchKnowledgeDetailed(master,"导入记录",{knowledgeBaseIds:["builtin-commands"],useVector:false,limit:1})
+  assert.equal(withHelp.results.length,1)
+  assert.equal(withHelp.results[0].commandId,"selection-record")
+  assert(withHelp.results[0].content.includes("#fixture帮助"))
+  assert.equal(withHelp.results[0].metadata.pluginHelp.permission,"master")
+  const { commandObserver } = await import("../output/runtime/knowledge/command-observer.js")
+  await commandObserver.load()
+  const recommended=JSON.parse(await tool.execute({action:"recommend",knowledgeBaseIds:["builtin-commands"],query:"SelectionKit 导入记录",limit:1},{e:master}))
+  assert.equal(recommended.count,1)
+  assert.equal(recommended.recommendations[0].id,"selection-record")
+  assert.equal(recommended.pluginHelp[0].id,"selection-help")
+  const knowledgePrompt=await tool.execute({action:"search",knowledgeBaseIds:["builtin-commands"],query:"导入记录",limit:1},{e:master})
+  assert(knowledgePrompt.includes("#fixture帮助"),"knowledge_manage search retains navigation within the model prompt budget")
+  await commandImports.setAvailability({sourceId:"selection",kind:"command",ids:["selection-help"],enabled:false})
+  const withoutHelp=await searchKnowledgeDetailed(master,"导入记录",{knowledgeBaseIds:["builtin-commands"],useVector:false,limit:1})
+  assert(!withoutHelp.results[0].content.includes("#fixture帮助"),"disabled help cannot be appended")
+  const stoppedHelp=JSON.parse(await tool.execute({action:"recommend",knowledgeBaseIds:["builtin-commands"],query:"SelectionKit 导入记录",limit:1},{e:master}))
+  assert.deepEqual(stoppedHelp.pluginHelp,[],"cached observer catalogue cannot bypass newly disabled help")
+
   // LIKE supplementation must retain the stronger FTS/BM25 score.
   const bm=await knowledgeStore.create({name:"BM25"})
   await knowledgeStore.ingestText({knowledgeBaseId:bm.id,name:"Z strong",content:"stoken stoken stoken stoken stoken"})

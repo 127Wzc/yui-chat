@@ -2,21 +2,28 @@
 
 ## 管理台题库与评测
 
-在「知识库 → 检索评测」维护题目、框架范围、角色/场景、预期动作、等价目标、排除目标和判定要点，支持 JSON 导入/导出。保存检查版本，防止并发覆盖；这里仅维护评测标注，不执行真实指令。
+日常维护和本地检索回归统一读取[当前题库](../resources/benchmarks/command-retrieval-current.json)，共 **789题、410个目标**。原管理台题目、本地回归及新问法已合并，题目ID、问法、目标与排除要求保留；仅合并完全相同指令身份的目标。知识搜索题保留资料查询入口，推荐题仍要求可靠发送示例。只有这一份活动题库，不再维护单独的框架、开发集或验收集题库。
 
-当前[内置题库](../resources/benchmarks/command-retrieval-current.json)包含 **314 题、94 个目标**，覆盖 TRSS、GSCore、AstrBot 的完整指令、自然问法、相反动作、权限与待核实示例。未保存手工题库时使用内置版本；已保存的 SQLite 题库不被更新覆盖，需显式导入替换。2026-11-23 三策略快照仍是原 211 题，版本不符时标为未评测，不套用旧成绩。
+页面统一显示、筛选和统计当前题库或某次历史评测中的全部题目；旧split字段只用于保持原数据和历史计分兼容，不再要求用户选择。已保存的手工题库不会被程序更新覆盖；需要使用新题库时，在页面显式导入替换，历史成绩保留。题库维护首次只读取题库和记录列表，切换到“评测记录”才读取结果；同一历史记录的并发请求合并，进度轮询在维护题库时不重复下载成绩。题目列表每页40条。
 
-题目可限定框架，原 211 道 TRSS 题保留其范围。外部框架按“框架 + 永久指令 ID”绑定，不把 Python 规则伪装成 JavaScript 正则；同名函数或同文本不代表等价目标。未导入目标计为缺失，缺少可靠示例的条目不能作为可发送正例。功能命中不代替参数与权限核对，未知供应商、模板名及真实提及格式不推断。
+| 页面分类 | 大白话含义 |
+| --- | --- |
+| 应该找到答案 | 有对应指令或资料，检查是否找对入口 |
+| 没有对应功能 | 应说明没找到，不能拿其他功能代替 |
+| 需要先问清楚 | 缺游戏、账号或操作信息，应先追问 |
+| 需要说明条件 | 需要核对权限、输入参数或其他前提 |
 
-三策略任务由管理员显式确认，开始前展示模型、目的地、请求上限与费用提示。每次最多 500 题、同时一个任务；通过一致性 SQLite 副本和独立进程运行，不修改在线检索设置。单策略限时 10 分钟、单查询 30 秒；失败不冒充降级成功，热缓存未命中不追加模型请求。页面支持进度和取消，刷新或关闭不重复启动；取消保留已完成分组，中断不自动续跑，临时副本在结束或启动清理时删除，不进入导出。
+逐题状态区分找到、漏掉、部分需求未覆盖、混入排除指令和未测完。空返回不自动判为已经追问；权限与条件题仍需人工检查说明。标绿只表示这道题的候选满足已标注要求，不代表指令执行成功。命中率和候选准确率仍按既有计分函数计算，不因简化展示改答案或重算历史分数；命中至少一个目标不等于覆盖复合请求的所有需求。
 
-记录按当时的题库、目录和配置身份计分，显示命中率、首条准确率、Precision@5、延迟及误推荐；结果导入检查题目身份，重复导入幂等。修改标注不改写旧成绩；新问法应先冻结、单独保存首轮成绩，参与修复后只作回归。管理台 API 保留鉴权、同源修改校验和并发保护。
+管理台运行前展示题数、模型、目的地、请求上限及费用提示，须管理员显式确认。每次最多1000题、同时一个任务，单策略限时10分钟、单查询30秒；使用独立SQLite副本与进程，不修改正式检索配置。没有完成指定模型分支时保存失败，不以本地降级冒充真实效果。支持取消及进度刷新，中断不自动续跑。所有敏感接口保留鉴权和同源修改检查。
+
+历史成绩始终使用当时的题目、答案与目录快照。2026-11-23的[211题原始成绩](../resources/benchmarks/command-retrieval-baseline.json)，以及[60题首次成绩](../scripts/fixtures/command-unseen-round3.first-run.json)、[当时的题目与标注](../scripts/fixtures/command-unseen-round3.json)、[冻结摘要](../scripts/fixtures/command-unseen-round3.frozen.json)继续保留，只作历史证据；不作为另一份活动题库，也不更新摘要来冒充旧版本。已参与修复的题不再算新盲测。
 
 ## 数据范围与答案依据
 
 下文的旧源码基准按 2026-10-22 本机源码静态核对，冻结为 **46 个功能目标、13 个插件来源、39 份源码摘要、211 条问法**，供旧快照计分和严格宿主来源核对。它是第一批代表性功能集合，不是当前管理台题库总量、全部指令的完整审计或用户日志采样。当前题库的旧目标仍保留这些来源依据；部署环境缺失或发生变化的源码不能宣称已经重新验证。
 
-- [机器可读数据](../scripts/fixtures/command-retrieval-source-benchmark.json)：保存来源、注册与实现行号、完整正则和 flags、声明权限、前置条件、期望答案组、易混淆项及场景。
+- [历史成绩中的原始题目与来源](../resources/benchmarks/command-retrieval-baseline.json)：保存来源、注册与实现行号、完整正则和 flags、声明权限、前置条件、期望答案组、易混淆项及场景。
 - [校验与计分脚本](../scripts/check-command-benchmark.mjs)：校验数据、来源变更、示例正则和计分逻辑；对提供的检索结果离线计分。不会自动发起真实模型请求或执行任何外部插件。
 - 原来的 [8 条模拟问法](../scripts/fixtures/command-retrieval.json) 继续用于确定性回归；这份源码基准独立保存，不用模拟模型的成功率冒充真实质量。
 
@@ -24,7 +31,7 @@
 
 目标使用 `pluginKey + fnc + regexp + regexpFlags` 绑定，不能只凭函数名、推荐文案或旧 sourceRuleKey；例如两种体力入口都叫 `note`，王者两条趋势都叫 `trend`，但功能不同。GT 的两份签到实现属于等价答案组，实际加载其中任意一份即可命中，不要求重复推荐。
 
-## 测试划分
+## 历史基准的测试划分
 
 共 188 条正例、8 条无专用指令的反例、3 条歧义问法和 12 条权限/条件/删除场景。正例中包含 45 条完整指令、133 条自然问法和 10 条错别字问法。完整指令与自然问法必须分开报告，不能用精确命中拉高总体表现。
 
@@ -59,36 +66,22 @@ node scripts/check-command-benchmark.mjs --results cache/command-benchmark-resul
 
 ### 多框架本地词法自检
 
-使用[三份采集示例](../resources/command-examples/README.md)的完整 1890 条目录，运行真实导入、SQLite 全文检索和生产推荐链路；禁用外部网络，不请求嵌入/重排模型或执行插件处理函数。
-
-| 题库 | 规模与检查 | 冻结清单 |
-| --- | --- | --- |
-| [专项题库](../scripts/fixtures/multiframework-command-retrieval.json) | 200 题，功能、相反动作、框架隔离及待核实资料 | 纳入以下两批的输入摘要 |
-| [第一批自然问法](../scripts/fixtures/multiframework-command-natural-holdout.json) | 80 题；48 题排查、32 题首次验收 | [清单](../scripts/fixtures/multiframework-command-natural-holdout.frozen.json) |
-| [第二批自然问法](../scripts/fixtures/multiframework-command-natural-round2.json) | 60 题整批首次验收；48 道正例要求首条命中，12 道边界题要求空返，部分检查具体发送示例 | [清单](../scripts/fixtures/multiframework-command-natural-round2.frozen.json) |
+使用[三份最终源JSON](../resources/command-examples/README.md)的完整1890条目录，运行真实导入、SQLite全文检索和生产推荐链路，不请求外部模型或执行插件指令。日常题目只从统一题库读取：
 
 ```sh
 npm run check:command-retrieval
+node scripts/check-command-source-quality.mjs --min-relevance 0.2
 ```
 
-完整项目检查包含这三批共 340 题。报告区分功能命中、首条命中、错误候选、框架串答、发送示例和空结果；正例/排除目标/框架范围或空返要求不满足时失败。已公开、已参与修复的题不算新盲测，自编样本满分也不能证明没有过拟合或替代真实模型、权限及参数验收。
+第一项从统一题库读取原有340道严格回归；原先的命中、首条、空返回、排除目标、框架及发送示例要求保存在题目的regression字段中，合并不放宽要求。第二项保留针对已知问题的专项检查，分别走知识搜索和指令推荐，共用管理台计分函数。专项之外的多对象召回诊断使用上限20，单独报告，不并入默认前5的成绩。完整项目检查包含这些回归，但不把新题中的已知失败硬改成通过条件。
 
-需要单独运行时使用 `scripts/check-gscore-command-retrieval.mjs`：
+`check-gscore-command-retrieval.mjs` 默认读取统一题库，可用`--split`复核旧划分、`--output`另存报告、`--first-run`防止覆盖已有结果；这些是本地验证参数，不是页面里的第二套题库。历史冻结清单仅用于核对旧报告身份，不要求新的题库去匹配旧摘要。
 
-| 参数 | 用途 |
-| --- | --- |
-| `--fixture <文件>` | 选择题库，仍检索完整目录 |
-| `--split development/evaluation` | 只运行指定分组 |
-| `--frozen-inputs <清单>` | 前后核对题目、答案及语料摘要 |
-| `--output <文件>` | 指定逐题报告 |
-| `--first-run` | 拒绝覆盖已有输出，以排他写入保留首轮成绩 |
-| `--assert-quality` | 保存报告后，对判定失败返回非零状态 |
-
-报告记录检索模块源码摘要，运行中源码或冻结输入变化即失败。`expected.empty` 要求空返，`expected.framework` 独立检查默认跨库结果，`acceptableCommands` 仅允许目标中已收录的示例。资源归档只更新路径；迁移前的原始冻结清单保存在[归档目录](../scripts/fixtures/archive/)，题目答案及样本原文的完整性由[迁移记录](../resources/command-examples/path-relocation.json)和检查脚本共同核对。
+`check-command-source-quality.mjs`支持`--dataset`读取明确指定的历史题目或评测包，`--record`原样保存结果，`--frozen-inputs`在前后核对指定摘要，`--first-run`拒绝覆盖首轮。历史60题的原问法、标注与首次报告保持原样；未来修复另存新报告，不根据结果修改答案。该批题由同一助手在检索前标注，不声称第三方人工盲测。
 
 ### 真实检索链路评测
 
-`scripts/run-command-retrieval-evaluation.mjs` 是显式运行的离线评测入口，不接入插件启动或后台调度。它使用完整导入目录、现有向量索引和生产 `recommendCommandHybrid` 链路，分别运行关键词、混合检索、混合加重排。Embedding 和重排调用真实供应商接口，会发送基准问法与候选指令正文并可能产生费用；执行前确认所配置的服务和数据发送范围。
+当前统一题库的真实评测使用管理台入口。`scripts/run-command-retrieval-evaluation.mjs`保留为原211题历史基准的显式复跑入口，直接从历史成绩读取当时的题目，不另维护题库，也不接入插件启动或后台调度。它使用完整导入目录、现有向量索引和生产 `recommendCommandHybrid` 链路，分别运行关键词、混合检索、混合加重排。Embedding 和重排调用真实供应商接口，会发送基准问法与候选指令正文并可能产生费用；执行前确认所配置的服务和数据发送范围。
 
 ```sh
 npm run build:runtime
@@ -161,8 +154,8 @@ node scripts/summarize-command-retrieval-evaluation.mjs cache/retrieval-evaluati
 
 | 目标 | 实际用途与标准示例 | 注册 / 实现 | 自然问法示例 |
 | --- | --- | --- | --- |
-| `gs-stamina` | 查询原神实时便笺中的树脂等信息。<br>`#原神体力` | [注册](../../genshin/apps/dailyNote.js#L16) / [实现](../../genshin/apps/dailyNote.js#L27) | 原神还剩多少树脂；想看原神体力恢复情况 |
-| `zzz-stamina` | 查询绝区零实时便笺。<br>`#绝区零体力` | [注册](../../genshin/apps/noteZzz.js#L12) / [实现](../../genshin/apps/noteZzz.js#L21) | 绝区零电量还剩多少；绝区零的体力信息在哪看 |
+| `gs-stamina` | 查询原神实时便笺中的树脂等信息。<br>`#原神体力` | 注册（历史路径：`plugins/genshin/apps/dailyNote.js:16`） / 实现（历史路径：`plugins/genshin/apps/dailyNote.js:27`） | 原神还剩多少树脂；想看原神体力恢复情况 |
+| `zzz-stamina` | 查询绝区零实时便笺。<br>`#绝区零体力` | 注册（历史路径：`plugins/genshin/apps/noteZzz.js:12`） / 实现（历史路径：`plugins/genshin/apps/noteZzz.js:21`） | 绝区零电量还剩多少；绝区零的体力信息在哪看 |
 | `gs-ledger` | 查询指定月份的原石札记或星琼月历。<br>`#原石6月` | [注册](../../genshin/apps/ledger.js#L14) / [实现](../../genshin/apps/ledger.js#L55) | 想看六月原石收支明细；原神这个月拿了多少原石 |
 | `gs-ledger-count` | 汇总保存的原石或星琼札记统计。<br>`#原石统计` | [注册](../../genshin/apps/ledger.js#L23) / [实现](../../genshin/apps/ledger.js#L74) | 我要看原石累计统计；星琼统计用哪条指令 |
 | `gs-bind` | 绑定游戏 UID，由 User.bingUid 处理。<br>`#原神绑定900000001` | [注册](../../genshin/apps/user.js#L44) / [实现](../../genshin/apps/user.js#L185) | 怎么绑定原神的UID；把星铁UID绑定到我的账号 |
@@ -188,7 +181,7 @@ node scripts/summarize-command-retrieval-evaluation.mjs cache/retrieval-evaluati
 | `trss-upscale` | 接收或引用图片，用 Real-ESRGAN 修复或放大图片。<br>`#图片修复` | [注册](../../TRSS-Plugin/apps/RealESRGAN.js#L17) / [实现](../../TRSS-Plugin/apps/RealESRGAN.js#L25) | 怎么把模糊图片修复清晰；动漫图片超分辨率用哪个指令 |
 | `music-netease` | 搜索网易云歌曲，再通过编号选择发送歌曲。<br>`#点歌 稻香` | [注册](../../example/网易点歌.js#L17) / [实现](../../example/网易点歌.js#L25) | 想在群里点一首网易云歌曲；搜索稻香然后选择歌曲编号 |
 | `gt-sign` | 通过 GT 服务创建米游社手动签到链接。<br>`#米游社签到` | [注册](../../GT-Manual/apps/GTest.js#L18) / [实现](../../GT-Manual/apps/GTest.js#L115) | 原神米游社手动签到入口；星铁的米游社签到链接怎么获取 |
-| `gt-plugin-sign` | 另一份 GT 安装提供的米游社签到入口。<br>`#米游社签到` | [注册](../../GT-Manual-Plugin/apps/GTest.js#L19) / [实现](../../GT-Manual-Plugin/apps/GTest.js#L105) | 与另一份 GT 签到入口等价 |
+| `gt-plugin-sign` | 另一份 GT 安装提供的米游社签到入口。<br>`#米游社签到` | 注册（历史路径：`plugins/GT-Manual-Plugin/apps/GTest.js:19`） / 实现（历史路径：`plugins/GT-Manual-Plugin/apps/GTest.js:105`） | 与另一份 GT 签到入口等价 |
 | `system-restart` | 重启机器人进程。<br>`#重启` | [注册](../../other/restart.js#L39) / [实现](../../other/restart.js#L131) | 主人想重启整个机器人进程；机器人进程重新启动用什么命令 |
 | `system-stop` | 暂停宿主插件调度并保留开机入口。<br>`#关机` | [注册](../../other/restart.js#L44) / [实现](../../other/restart.js#L137) | 让机器人进入可以再开机的关机状态；暂停整台机器人的指令处理 |
 | `system-exit` | 停止机器人进程。<br>`#停止` | [注册](../../other/restart.js#L49) / [实现](../../other/restart.js#L146) | 停止运行Yunzai进程；我要让机器人进程退出 |

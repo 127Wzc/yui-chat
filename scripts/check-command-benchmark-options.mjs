@@ -8,7 +8,7 @@ import { spawnSync } from "node:child_process"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const directory = await fs.mkdtemp(path.join(os.tmpdir(), "yui-benchmark-host-"))
 try {
-  const dataset = JSON.parse(await fs.readFile(path.join(root, "scripts/fixtures/command-retrieval-source-benchmark.json"), "utf8"))
+  const dataset = JSON.parse(await fs.readFile(path.join(root, "resources/benchmarks/command-retrieval-baseline.json"), "utf8")).dataset
   const changed = path.join(directory, dataset.files[0].file)
   await fs.mkdir(path.dirname(changed), { recursive: true })
   await fs.writeFile(changed, "changed source fixture")

@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const output = path.resolve(process.argv[2] || path.join(root, "cache/retrieval-evaluation-20261123"))
 const manifest = JSON.parse(await fs.readFile(path.join(output, "manifest.json"), "utf8"))
-const dataset = JSON.parse(await fs.readFile(path.join(root, "scripts/fixtures/command-retrieval-source-benchmark.json"), "utf8"))
+const dataset = JSON.parse(await fs.readFile(path.join(root, "resources/benchmarks/command-retrieval-baseline.json"), "utf8")).dataset
 const selector = c => JSON.stringify([c.pluginKey, c.fnc, c.regexp, c.regexpFlags || ""])
 const percentile = (values, p) => {
   const sorted = values.filter(Number.isFinite).sort((a, b) => a - b)

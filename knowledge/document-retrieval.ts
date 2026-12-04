@@ -1,5 +1,5 @@
 import { resolveCommandQueryFramework } from "./command-framework.js"
-import { cleanCommandRetrievalText, commandRetrievalValues } from "./command-retrieval-text.js"
+import { cleanCommandRetrievalText, commandRetrievalValues, isSendableCommand } from "./command-retrieval-text.js"
 import { lexicalTerms } from "./lexical-text.js"
 import { commandLexicalText, commandQueryTerms, commandTermCoverage, commandTermWeights } from "./command-query-text.js"
 import { commandAvailability, commandEnabledSql, readCommandAvailability } from "./command-availability.js"
@@ -15,6 +15,9 @@ import { embeddingIdentity } from "./embedding-identity.js"
 import { rerankKnowledge, type KnowledgeRerankTrace } from "./retrieval-rerank.js"
 import { normalizeSearchQuery, commandPriorityMetadata, commandRuntimeMetadata, orderEquivalentCommandMatches, collapseEquivalentCommandMatches } from "./command-document-builder.js"
 import { DEFAULT_COMMAND_FIELD_DESCRIPTION } from "./field-description.js"
+import { resolveCommandGame, commandMatchesGame, commandGameTerms, commandGameSql, hasGameCatalogue, type CommandGameScope } from "./command-game.js"
+import { selectRelevantCommandCandidates } from "./command-query-service.js"
+import { actionEvidence, requestActionText } from "./command-request.js"
 
 type UnknownRecord = Record<string, any>
 export interface KnowledgeResult {
@@ -22,9 +25,9 @@ export interface KnowledgeResult {
   fieldDescription?: string; retrievalMethod?: string; lexicalRelevance?: number; vectorSimilarity?: number; distance?: number; distanceMetric?: string; rerankScore?: number; exactCommandMatch?: boolean
 }
 export interface KnowledgeSearchOptions {
-  knowledgeBaseIds?: unknown[]; candidateLimit?: unknown; vectorOnly?: boolean; useVector?: boolean; vectorCandidateLimit?: unknown; vectorWeight?: unknown; limit?: unknown; rerank?: boolean; prioritizeCommands?: boolean; signal?: AbortSignal; sendableCommandsOnly?: boolean; framework?: unknown; includeTrace?: boolean
+  knowledgeBaseIds?: unknown[]; candidateLimit?: unknown; vectorOnly?: boolean; useVector?: boolean; vectorCandidateLimit?: unknown; vectorWeight?: unknown; limit?: unknown; rerank?: boolean; prioritizeCommands?: boolean; signal?: AbortSignal; sendableCommandsOnly?: boolean; framework?: unknown; includeTrace?: boolean; gameContext?: unknown
 }
-export type KnowledgeProcessingResult = "returned" | "return_limit" | "recall_limit" | "below_threshold" | "candidate_limit" | "input_budget" | "command_conflict" | "unavailable"
+export type KnowledgeProcessingResult = "returned" | "return_limit" | "recall_limit" | "below_threshold" | "candidate_limit" | "input_budget" | "command_conflict" | "query_mismatch" | "unavailable"
 export interface KnowledgeRetrievalCandidate extends KnowledgeResult {
   recallRank: number; rerankRank?: number; finalRank?: number; keywordRank?: number; vectorRank?: number; processingResult: KnowledgeProcessingResult
 }
@@ -39,7 +42,7 @@ export interface KnowledgeRetrievalTrace {
 }
 export interface KnowledgeSearchResponse { results: KnowledgeResult[]; retrieval: RetrievalDiagnostics; trace?: KnowledgeRetrievalTrace }
 export interface KnowledgePromptResult { knowledgeBaseId?: unknown; knowledgeBaseName?: unknown; fieldDescription?: unknown; title?: unknown; content?: unknown }
-export interface RetrievalDiagnostics { mode: string; configuredMode?: string; relevancePolicy?: string; relevanceFiltered?: number; vectorAvailable: boolean; fallbackReasons: string[]; filtered: number; candidates: number; rerank: string; bases: UnknownRecord[]; threshold: number; commandOrdering?: string }
+export interface RetrievalDiagnostics { mode: string; configuredMode?: string; relevancePolicy?: string; relevanceFiltered?: number; vectorAvailable: boolean; fallbackReasons: string[]; filtered: number; candidates: number; rerank: string; bases: UnknownRecord[]; threshold: number; commandOrdering?: string; gameScope?: CommandGameScope; clarification?: string }
 const queryCache = new Map<string, { vectors: number[][]; expires: number }>()
 const text = (value: unknown): string => String(value ?? "")
 const number = (value: unknown, fallback: number): number => Number.isFinite(Number(value)) ? Number(value) : fallback
@@ -74,13 +77,24 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
   const explicit = options.knowledgeBaseIds?.map(text).filter(Boolean) || []
   const allowed = explicit.length ? await assertKnowledgeAccess(e, explicit) : await authorizedKnowledgeBaseIds(e)
   if (!allowed.length) return empty()
+  const gameScope = resolveCommandGame(queryText, options.gameContext)
+  if (allowed.includes("builtin-commands")) diagnostics.gameScope = gameScope
   const framework=resolveCommandQueryFramework(queryText, options.framework)
+  let clarifyCommands = false
+  if (gameScope.needsClarification && allowed.includes("builtin-commands")) {
+    const catalogue = await sqliteClient.all("SELECT title,json_extract(metadata_json,'$.command.pluginKey') AS pluginKey FROM knowledge_documents WHERE knowledge_base_id='builtin-commands'")
+    clarifyCommands = hasGameCatalogue(catalogue)
+    if (clarifyCommands) {
+      diagnostics.relevancePolicy = "game-clarification"; diagnostics.clarification = gameScope.clarification
+      if (allowed.length === 1) return empty()
+    }
+  }
   // 推荐候选仅保留有具体发送示例的文本入口；待核实证据由指令目录提供。
   const sendableFilter = options.sendableCommandsOnly
     ? `${baseCommandFilter} AND (b.id<>'builtin-commands' OR (COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'notice*' AND COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'request*' AND COALESCE(json_extract(d.metadata_json,'$.command.event'),'message') NOT GLOB 'meta_event*' AND COALESCE(json_extract(d.metadata_json,'$.command.suggestedCommand'),'') <> ''))`
     : baseCommandFilter
   // Framework is from a fixed enum, not arbitrary SQL input; filter before candidate limiting.
-  const commandFilter=framework ? `${sendableFilter} AND (b.id<>'builtin-commands' OR json_extract(d.metadata_json,'$.importSourceId')='${framework}')` : sendableFilter
+  const commandFilter=`${framework ? `${sendableFilter} AND (b.id<>'builtin-commands' OR json_extract(d.metadata_json,'$.importSourceId')='${framework}')` : sendableFilter} AND ${commandGameSql(gameScope)}`
   const candidateLimit = Math.max(1, Math.min(1000, number(options.candidateLimit ?? strategy.ftsCandidateLimit, 30)))
   const vectorLimit = Math.max(0, Math.min(250, number(options.vectorCandidateLimit ?? strategy.vectorCandidateLimit, 30)))
   const resultLimit = Math.max(1, Math.min(30, number(options.limit ?? strategy.resultLimit, defaults.knowledge.retrieval.resultLimit)))
@@ -89,12 +103,15 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
     if (item.knowledgeBaseId !== "builtin-commands") return true
     const command = item.metadata.command || { id: item.commandId, origin: item.metadata.origin, suggestedCommand: item.title, description: item.content }
     item.metadata = { ...item.metadata, command: { ...item.metadata.command, ...commandPriorityMetadata(command), runtimeMetadata: commandRuntimeMetadata(command) } }
-    return true
+    return commandMatchesGame({ ...command, title: item.title }, gameScope)
   }
   const recallLexical = async (baseId: string): Promise<KnowledgeResult[]> => {
+    if (baseId === "builtin-commands" && clarifyCommands) return []
     if (options.vectorOnly) return []
-    const terms = baseId === "builtin-commands" ? commandQueryTerms(normalizeSearchQuery(queryText) || queryText) : knowledgeQueryTerms(queryText)
-    const q = [...new Set(terms.flatMap(lexicalTerms))].map(term => `"${term.replaceAll('"', "")}"`).join(" OR ")
+    const matchQuery = gameScope.source === "query" ? gameScope.searchQuery : queryText
+    const terms = baseId === "builtin-commands" ? commandQueryTerms(normalizeSearchQuery(matchQuery) || matchQuery) : knowledgeQueryTerms(queryText)
+    const recallTerms = baseId === "builtin-commands" ? [...terms, ...commandGameTerms(gameScope)] : terms
+    const q = [...new Set(recallTerms.flatMap(lexicalTerms))].map(term => `"${term.replaceAll('"', "")}"`).join(" OR ")
     let rows: UnknownRecord[] = []
     try {
       if (q) rows = await sqliteClient.all(`SELECT ${projection}, -bm25(knowledge_fts) AS score FROM ${joins} JOIN knowledge_fts ON c.id=knowledge_fts.chunk_id WHERE knowledge_fts MATCH ? AND b.id=? AND ${commandFilter} ORDER BY bm25(knowledge_fts) LIMIT ?`, [q, baseId, candidateLimit * 4])
@@ -114,18 +131,36 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
     const recalled = [...byId.values()].map(toResult)
     const commandText = (item: KnowledgeResult): string => commandLexicalText(`${item.title}\n${commandRetrievalValues(item.content)}`)
     const weights = commandTermWeights(terms, recalled.map(commandText))
+    const hintTerms = gameScope.games.length ? commandQueryTerms(gameScope.searchQuery) : terms
+    const hintWeights = commandTermWeights(hintTerms, recalled.map(commandText))
+    // 同等覆盖度时，把与请求动作相反的指令（“查看”命中“清除/退订”）排到后面。
+    // 只调整同分顺序，不改变相关度判定、阈值和召回集合。
+    const requestedAction = baseId === "builtin-commands" ? actionEvidence(requestActionText(queryText).positive)?.action || "" : ""
+    const asksHelp = /帮助|教程|怎么用|用法|说明|文档|菜单/u.test(queryText)
+    const oppositePurpose = /^(?:取消|清除|删除|刪除|移除|解除|解绑|退订|关闭|停用|禁用|停止|清空|重置)/u
+    const helpPurpose = /帮助|教程/u
+    const oppositeAction = new Map<string, boolean>()
+    const namedGame = new Map(recalled.map(item => [item.id, gameScope.games.length === 1 && resolveCommandGame(item.title).games.includes(gameScope.games[0])]))
+    if (baseId === "builtin-commands") {
+      for (const item of recalled) {
+        const purpose = String(item.content || "").match(/用途[：:]([^\n]+)/u)?.[1] || ""
+        if (requestedAction === "read" && oppositePurpose.test(purpose)) oppositeAction.set(item.id, true)
+        else if (!asksHelp && helpPurpose.test(purpose)) oppositeAction.set(item.id, true)
+      }
+    }
     return recalled.filter(item => {
-      accepted(item)
+      if (!accepted(item)) { diagnostics.filtered++; return false }
       item.exactCommandMatch = baseId === "builtin-commands" && text(item.metadata.command?.suggestedCommand).trim() === queryText
       const haystack = baseId === "builtin-commands" ? commandLexicalText(`${item.title}\n${commandRetrievalValues(item.content)}`) : `${item.title}\n${item.content}`.toLowerCase()
-      item.lexicalRelevance = item.exactCommandMatch ? 1 : baseId === "builtin-commands" ? commandTermCoverage(terms, haystack, weights) : terms.filter(term => haystack.includes(term)).length / Math.max(1, terms.length)
+      item.lexicalRelevance = item.exactCommandMatch ? 1 : baseId === "builtin-commands" ? Math.max(commandTermCoverage(terms, haystack, weights), commandTermCoverage(hintTerms, haystack, hintWeights)) : terms.filter(term => haystack.includes(term)).length / Math.max(1, terms.length)
       if (item.lexicalRelevance < diagnostics.threshold) { diagnostics.filtered++; return false }
       return true
-    }).sort((a, b) => Number(b.exactCommandMatch) - Number(a.exactCommandMatch) || b.lexicalRelevance! - a.lexicalRelevance! || b.score - a.score || a.title.localeCompare(b.title) || a.id.localeCompare(b.id)).slice(0, candidateLimit)
+    }).sort((a, b) => Number(b.exactCommandMatch) - Number(a.exactCommandMatch) || b.lexicalRelevance! - a.lexicalRelevance! || Number(oppositeAction.get(a.id) || false) - Number(oppositeAction.get(b.id) || false) || Number(namedGame.get(b.id)) - Number(namedGame.get(a.id)) || b.score - a.score || a.title.localeCompare(b.title) || a.id.localeCompare(b.id)).slice(0, candidateLimit)
   }
   // 同一请求共享正在生成的查询向量；取消不会传播到其他会话的请求。
   const embeddings = new Map<string, Promise<number[][]>>()
   const recallVector = async (baseId: string): Promise<KnowledgeResult[]> => {
+    if (baseId === "builtin-commands" && clarifyCommands) return []
     if (options.useVector === false || !vectorLimit || (baseId === "builtin-commands" && !options.vectorOnly && root.knowledge?.commandRetrieval?.mode === "lexical")) return []
     const state: UnknownRecord = { id: baseId, state: "not_configured" }
     diagnostics.bases.push(state)
@@ -139,16 +174,17 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
       const space = await vectorIndex.getSpace(base.active_vector_space_id)
       const fingerprint = embeddingIdentity(modelName)
       if (!vectorSpaceMatches(space, { modelName, dimensions, distanceMetric }) || !space?.scopeKey.endsWith(`:fp-${fingerprint}`)) { state.state = "index_incompatible"; return [] }
-      const hasDisabled = baseId === "builtin-commands" && (framework || options.sendableCommandsOnly || await sqliteClient.get("SELECT 1 AS present FROM knowledge_command_disabled LIMIT 1"))
+      const hasDisabled = baseId === "builtin-commands" && (gameScope.games.length || framework || options.sendableCommandsOnly || await sqliteClient.get("SELECT 1 AS present FROM knowledge_command_disabled LIMIT 1"))
       const enabledChunks = hasDisabled ? await sqliteClient.all(`SELECT c.id FROM ${joins} WHERE b.id=? AND ${commandFilter}`, [baseId]) : null
       if (enabledChunks && !enabledChunks.length) { diagnostics.vectorAvailable = true; state.state = "ready"; return [] }
-      const key = `${fingerprint}:${dimensions}:${distanceMetric}:${queryText}`
+      const embeddingQuery = baseId === "builtin-commands" ? gameScope.searchQuery : queryText
+      const key = `${fingerprint}:${dimensions}:${distanceMetric}:${embeddingQuery}`
       let pending = embeddings.get(key)
       if (!pending) {
         pending = (async () => {
           const cached = queryCache.get(key)
           if (cached && cached.expires > Date.now()) return cached.vectors
-          const response = await embeddingRunner.embedTexts({ modelName, texts: [queryText], dimensions, purpose: "embedding_knowledge", signal: options.signal })
+          const response = await embeddingRunner.embedTexts({ modelName, texts: [embeddingQuery], dimensions, purpose: "embedding_knowledge", signal: options.signal })
           if (response.model !== modelName || response.dimensions !== dimensions) throw new Error("embedding 元信息不匹配")
           queryCache.set(key, { vectors: response.vectors, expires: Date.now() + 86400000 })
           while (queryCache.size > 128) queryCache.delete(queryCache.keys().next().value!)
@@ -170,7 +206,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
         const row = byId.get(owner.ownerId)
         if (!row) continue
         const item = toResult(row), similarity = 1 - owner.distance
-        accepted(item)
+        if (!accepted(item)) { diagnostics.filtered++; continue }
         if (similarity < diagnostics.threshold) { diagnostics.filtered++; continue }
         item.vectorSimilarity = similarity; item.distance = owner.distance; item.distanceMetric = distanceMetric
         const key = item.commandId || item.id
@@ -226,6 +262,29 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
   let results: KnowledgeResult[] = [...fused.values()].sort((a, b) => Number(Boolean(b.item.exactCommandMatch)) - Number(Boolean(a.item.exactCommandMatch)) || b.rankScore - a.rankScore || a.item.title.localeCompare(b.item.title) || a.item.commandId.localeCompare(b.item.commandId) || a.item.id.localeCompare(b.item.id)).map(value => ({ ...value.item, score: value.rankScore, retrievalMethod: [...value.methods].join("+") }))
   diagnostics.candidates = results.length
   const recalled = options.includeTrace ? results : []
+  const prioritizeCommands = options.prioritizeCommands !== false && allowed.includes("builtin-commands")
+  const queryMismatches = new Set<string>()
+  // 标题属于文档，不在采集 metadata.command 内；补齐后共用范围、动作和别名判定。
+  const commandFor = (item: KnowledgeResult): UnknownRecord => ({ ...item.metadata.command, id: item.id, title: item.title, retrievalText: item.content, framework: item.metadata.importSourceId || item.metadata.command?.framework, exactCommandMatch: item.exactCommandMatch, vectorSimilarity: item.vectorSimilarity })
+  const constrainCommands = (items: KnowledgeResult[]): KnowledgeResult[] => {
+    if (!prioritizeCommands) return items
+    const commands = items.filter(item => item.knowledgeBaseId === "builtin-commands" && isSendableCommand(commandFor(item)))
+    const selected = selectRelevantCommandCandidates(commands.map(commandFor), gameScope.searchQuery, items.filter(item => item.knowledgeBaseId === "builtin-commands").map(commandFor), diagnostics.threshold)
+    diagnostics.relevancePolicy = selected.policy
+    const matching = new Set(selected.results.map(item => item.id))
+    for (const item of commands) if (!matching.has(item.id)) queryMismatches.add(item.id)
+    const byId = new Map(commands.map(item => [item.id, item]))
+    const selectedRows = collapseEquivalentCommandMatches(orderEquivalentCommandMatches(selected.results)).map(item => byId.get(text(item.id))!)
+    const retained = new Set(selectedRows.map(item => item.id))
+    const commandIds = new Set(commands.map(item => item.id))
+    let index = 0
+    const filtered = items.filter(item => !commandIds.has(item.id) || retained.has(item.id))
+      .map(item => commandIds.has(item.id) ? selectedRows[index++] : item)
+    diagnostics.filtered += items.length - filtered.length
+    return filtered
+  }
+  results = constrainCommands(results)
+  const directResults = results
   let rerankTrace: KnowledgeRerankTrace | undefined
   if (options.rerank !== false) {
     const reranked = await rerankKnowledge(e, queryText, results, strategy, options.signal, options.includeTrace === true)
@@ -234,7 +293,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
     results = reranked.results
     rerankTrace = reranked.trace
   }
-  const prioritizeCommands = options.prioritizeCommands !== false && allowed.includes("builtin-commands")
+  results = constrainCommands(results)
   if (prioritizeCommands) {
     diagnostics.commandOrdering = "relevance-with-command-priority"
   }
@@ -243,8 +302,8 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
   // 两阶段共用同一份启停状态及冲突处理规则，不重复检索或请求模型。
   const finalize = (items: KnowledgeResult[]): KnowledgeResult[] => {
     if (prioritizeCommands) {
-      const commands = orderEquivalentCommandMatches(items.filter(item => item.knowledgeBaseId === "builtin-commands"), item => item.metadata.command)
-      const retained = new Set(collapseEquivalentCommandMatches(commands, item => item.metadata.command).map(item => item.id))
+      const commands = orderEquivalentCommandMatches(items.filter(item => item.knowledgeBaseId === "builtin-commands"), commandFor)
+      const retained = new Set(collapseEquivalentCommandMatches(commands, commandFor).map(item => item.id))
       let index = 0
       items = items.map(item => item.knowledgeBaseId === "builtin-commands" ? commands[index++] : item)
         .filter(item => item.knowledgeBaseId !== "builtin-commands" || retained.has(item.id))
@@ -268,6 +327,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
   const candidates = recalled.map((item, index): KnowledgeRetrievalCandidate => {
     const score = scores.get(item.id)
     const processingResult: KnowledgeProcessingResult = !isAvailable(item) ? "unavailable" : finalRanks.has(item.id) ? "returned"
+      : queryMismatches.has(item.id) ? "query_mismatch"
       : rerankSucceeded && excluded.has(item.id) ? excluded.get(item.id)!
       : rerankSucceeded && score !== undefined && minScore !== null && score < minScore ? "below_threshold"
       : !retained.has(item.id) ? "command_conflict"
@@ -275,7 +335,7 @@ export async function searchKnowledgeDetailed(e: UnknownRecord, query: unknown, 
     return { ...item, ...routeRanks.get(item.id), recallRank: index + 1, rerankRank: scoredRanks.get(item.id), rerankScore: score, finalRank: finalRanks.get(item.id), processingResult }
   })
   return { results: finalResults, retrieval: diagnostics, trace: {
-    query: queryText, candidates, directResultIds: finalize(recalled).slice(0, resultLimit).map(item => item.id), finalResultIds: finalResults.map(item => item.id), rerankSucceeded, rerank: rerankTrace,
+    query: queryText, candidates, directResultIds: finalize(directResults).slice(0, resultLimit).map(item => item.id), finalResultIds: finalResults.map(item => item.id), rerankSucceeded, rerank: rerankTrace,
     config: { minRelevance: diagnostics.threshold, rerankMinScore: minScore, resultLimit, rerankResultLimit: Number(strategy.rerankResultLimit ?? defaults.knowledge.retrieval.rerankResultLimit), weights: allowed.map(baseId => ({ baseId, keyword: number(baseId === "builtin-commands" ? root.knowledge?.commandRetrieval?.lexicalWeight : 1, 1), vector: number(options.vectorWeight ?? (baseId === "builtin-commands" ? root.knowledge?.commandRetrieval?.vectorWeight : 1), baseId === "builtin-commands" ? 0.65 : 1) })) },
   } }
 }

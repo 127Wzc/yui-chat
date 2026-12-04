@@ -8,8 +8,8 @@ import { fileURLToPath } from "node:url"
 // runtime configuration, open databases, execute plugins, or call a model.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const resultDir = path.resolve(process.argv[2] || path.join(root, "output/evaluations/20261123"))
-const fixture = await fs.readFile(path.join(root, "scripts/fixtures/command-retrieval-source-benchmark.json"), "utf8")
-const dataset = JSON.parse(fixture)
+const dataset = JSON.parse(await fs.readFile(path.join(root, "resources/benchmarks/command-retrieval-baseline.json"), "utf8")).dataset
+const fixture = JSON.stringify(dataset, null, 2) + "\n"
 const manifest = JSON.parse(await fs.readFile(path.join(resultDir, "manifest.json"), "utf8"))
 assert.equal(crypto.createHash("sha256").update(fixture).digest("hex"), manifest.datasetSha256, "题库版本与评测结果不同，不能混用")
 const runs = {}

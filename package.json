@@ -38,7 +38,7 @@
     "check:render": "node scripts/check-render.mjs",
     "check:extension-installation": "node scripts/check-extension-installation.mjs",
     "check:web-login": "node scripts/check-web-login.mjs && node scripts/check-chat-stream-protocols.mjs && node scripts/check-web-chat.mjs",
-    "check:knowledge-rag": "node scripts/check-command-regexp-examples.mjs && node scripts/check-command-completeness.mjs && node scripts/check-command-relevance.mjs && node scripts/check-knowledge-integrity.mjs && node scripts/check-knowledge-rag.mjs && node scripts/check-command-hybrid.mjs && node scripts/check-knowledge-selection.mjs && node scripts/check-knowledge-comparison.mjs && node scripts/check-model-protocols.mjs",
+    "check:knowledge-rag": "node scripts/check-command-regexp-examples.mjs && node scripts/check-command-completeness.mjs && node scripts/check-command-relevance.mjs && node scripts/check-command-game.mjs && node scripts/check-command-source-quality.mjs --min-relevance 0.2 && node scripts/check-knowledge-integrity.mjs && node scripts/check-knowledge-rag.mjs && node scripts/check-command-hybrid.mjs && node scripts/check-knowledge-selection.mjs && node scripts/check-knowledge-comparison.mjs && node scripts/check-model-protocols.mjs",
     "check:command-benchmark": "node scripts/check-command-benchmark.mjs && node scripts/check-command-benchmark-options.mjs",
     "check:memory-retrieval": "node scripts/check-memory-retrieval.mjs && node scripts/check-memory-image.mjs",
     "check:artifacts": "node scripts/check-artifacts.mjs",
@@ -48,8 +48,8 @@
     "check:langfuse": "node scripts/check-langfuse.mjs",
     "check:system-settings": "node scripts/check-system-settings.mjs",
     "check:config-effects": "node scripts/check-config-effects.mjs",
-    "check:knowledge-evaluation": "node scripts/check-knowledge-evaluation.mjs",
-    "check:command-retrieval": "node scripts/check-gscore-command-retrieval.mjs --fixture scripts/fixtures/multiframework-command-natural-holdout.json --frozen-inputs scripts/fixtures/multiframework-command-natural-holdout.frozen.json --output output/command-natural-regression.json --assert-quality && node scripts/check-gscore-command-retrieval.mjs --fixture scripts/fixtures/multiframework-command-retrieval.json --frozen-inputs scripts/fixtures/multiframework-command-natural-holdout.frozen.json --output output/command-retrieval-regression.json --assert-quality && node scripts/check-gscore-command-retrieval.mjs --fixture scripts/fixtures/multiframework-command-natural-round2.json --frozen-inputs scripts/fixtures/multiframework-command-natural-round2.frozen.json --output output/command-natural-round2-regression.json --assert-quality"
+    "check:knowledge-evaluation": "node scripts/check-knowledge-evaluation.mjs && node scripts/check-knowledge-evaluation-client.mjs",
+    "check:command-retrieval": "node scripts/check-gscore-command-retrieval.mjs --output output/command-retrieval-regression.json --assert-quality"
   },
   "dependencies": {
     "@lezer/python": "1.1.20",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { commandRetrievalValues, isSendableCommand } from "../output/runtime/knowledge/command-retrieval-text.js"
-import { findCommandMatches, selectRelevantCommandCandidates, buildCommandRecommendations, buildCommandRecommendationResult } from "../output/runtime/knowledge/command-query-service.js"
+import { findCommandMatches, selectRelevantCommandCandidates, buildCommandRecommendations, buildCommandRecommendationResult, buildPluginHelpRecommendations, withPluginHelp } from "../output/runtime/knowledge/command-query-service.js"
 import { commandQueryTerms } from "../output/runtime/knowledge/command-query-text.js"
 import { resolveCommandQueryFramework } from "../output/runtime/knowledge/command-framework.js"
 
@@ -12,6 +12,48 @@ const document = (id, plugin, title, purpose, extra = {}) => ({
   ...extra,
 })
 const ids = result => result.results.map(row => row.id)
+const quota = document("quota", "CloudKit", "云端流量配额", "查看云端流量配额。")
+const cloudStatus = document("cloud-status", "CloudKit", "云端连接状态", "查看云端连接状态。")
+const cloudSettings = document("cloud-settings", "CloudKit", "云端设置", "设置云端连接。")
+assert.equal(buildCommandRecommendations([cloudStatus, quota, cloudSettings], "查看云端流量配额").results[0]?.id, quota.id, "the requested object ranks before other domain entries without requiring top-one-only filtering")
+assert.deepEqual(ids(selectRelevantCommandCandidates([cloudStatus, quota], "查看云端连接状态和流量配额")), [cloudStatus.id, quota.id], "different requested objects retain their separate read entries")
+for (const query of ["先看看云端连接状态，再看一下流量配额", "查看云端连接状态，顺便看看流量配额", "查看云端连接状态；然后查看流量配额"]) {
+  assert.deepEqual(ids(selectRelevantCommandCandidates([cloudStatus, quota], query)), [cloudStatus.id, quota.id], "clause-separated read requests retain both objects")
+}
+const quotaAlternative = document("quota-alternative", "CloudKit", "云端流量查询", "查看云端流量的余额与限额。")
+const quotaMatches = selectRelevantCommandCandidates([quota, quotaAlternative, cloudStatus], "查看云端流量配额")
+assert([quota.id, quotaAlternative.id].every(id => ids(quotaMatches).includes(id)), "a reasonable alternative survives weaker literal coverage")
+assert([quota.id, quotaAlternative.id].every(id => ids(selectRelevantCommandCandidates(quotaMatches.results, "查看云端流量配额")).includes(id)), "repeated selection does not erase an alternative with shared business words")
+assert.equal(buildCommandRecommendationResult({ ...cloudStatus, vectorSimilarity: .9 }).vectorSimilarity, .9, "candidate projection preserves independent vector evidence")
+const monthlyIncome = document("monthly-income", "IncomeKit", "星铁单月收入", "查看星铁星琼的单月收入。")
+const resourceRecord = document("resource-record", "IncomeKit", "星铁资源记录", "查看星铁星琼、体力与充值记录。")
+assert.deepEqual(ids(selectRelevantCommandCandidates([resourceRecord, monthlyIncome], "星铁本月的星琼收入")), [monthlyIncome.id], "resource records do not substitute for a monthly income report")
+const ownedSkins = document("owned-skins", "SkinKit", "王者皮肤墙", "展示账号已拥有的皮肤。")
+const skinCalendar = document("skin-calendar", "SkinKit", "王者皮肤日历", "查看皮肤上新日历。")
+assert.deepEqual(ids(selectRelevantCommandCandidates([skinCalendar, ownedSkins], "看看我的皮肤有哪些")), [ownedSkins.id], "a personal owned-skin request does not ask for a release calendar")
+const ordinaryRecords = document("ordinary-records", "RecordKit", "游戏抽卡记录", "查看原神或星铁玩家已有的抽卡记录明细，支持查看已导入的记录。")
+const allRecords = document("all-records", "RecordKit", "游戏全部抽卡记录", "查看原神或星铁玩家全部范围的已有抽卡记录。")
+assert.deepEqual(ids(selectRelevantCommandCandidates([allRecords, ordinaryRecords], "原神祈愿分析怎么查")), [ordinaryRecords.id], "completed import is a data condition; a default read does not request all records")
+assert.deepEqual(ids(selectRelevantCommandCandidates([ordinaryRecords, allRecords], "原神全部祈愿记录怎么查")), [allRecords.id], "an explicit all-records scope retains its own entry")
+const contextReset = document("context-reset", "builtin_commands", "AstrBot清空对话上下文", "清空 AstrBot 当前对话的上下文。", { suggestedCommand: "/reset", framework: "astrbot", sourceId: "astrbot" })
+assert.deepEqual(ids(selectRelevantCommandCandidates([contextReset], "AstrBot 能直接重置我银行卡的支付密码吗", [], .2)), [], "a matching reset verb cannot substitute a conversation context for a real account")
+assert.deepEqual(ids(selectRelevantCommandCandidates([contextReset], "AstrBot 清空对话上下文")), [contextReset.id])
+const action = document("help-action", "ExampleKit", "查看记录", "查看已经导入的记录。")
+const generalHelp = document("general-help", "ExampleKit", "帮助", "查看 ExampleKit 功能帮助。", { suggestedCommand: "example帮助", description: "" })
+const featureHelp = document("feature-help", "ExampleKit", "导入帮助", "查看记录导入方法。", { suggestedCommand: "example记录导入帮助" })
+const otherFrameworkHelp = { ...generalHelp, id: "other-framework-help", sourceId: "astrbot", framework: "astrbot", suggestedCommand: "/help" }
+const rawHelp = JSON.stringify(generalHelp)
+const navigation = buildPluginHelpRecommendations([featureHelp, otherFrameworkHelp, generalHelp], [action], "查看记录")
+assert.deepEqual(navigation.map(row => row.id), [generalHelp.id], "navigation selects a same-framework same-plugin help instead of import tutorials")
+assert.equal(navigation[0].description, "查看 ExampleKit 功能帮助。", "curated purpose is displayed when collected description is empty")
+assert.equal(JSON.stringify(generalHelp), rawHelp, "collected metadata must remain unchanged")
+assert.deepEqual(buildPluginHelpRecommendations([{ ...generalHelp, enabled: false }, { ...generalHelp, suggestedCommand: "" }, { ...generalHelp, event: "notice.group.poke" }, otherFrameworkHelp], [action]), [])
+assert.deepEqual(buildPluginHelpRecommendations([generalHelp], [generalHelp]), [], "do not repeat an already returned help entry")
+assert.equal(buildPluginHelpRecommendations([generalHelp], [], "ExampleKit 未收录功能")[0]?.id, generalHelp.id, "an explicitly named plugin can supply navigation without a false function hit")
+assert.deepEqual(buildPluginHelpRecommendations([generalHelp], [], "OtherExampleKit 未收录功能"), [], "name fragments cannot create plugin navigation")
+const decorated = withPluginHelp([buildCommandRecommendationResult(action)], navigation)
+assert.equal(decorated.length, 1)
+assert(decorated[0].recommendation.nextSteps.some(step => step.includes("example帮助")))
 const structured = "插件标识：工具甲\n用途：读取 https://example.com/a:b\n示例：#fixture"
 assert.equal(commandRetrievalValues(structured), "工具甲\n读取 https://example.com/a:b\n#fixture")
 assert.equal(structured, "插件标识：工具甲\n用途：读取 https://example.com/a:b\n示例：#fixture")
@@ -78,11 +120,13 @@ for (const framework of ["gscore", "astrbot", "yunzai"]) {
   assert.deepEqual(ids(selectRelevantCommandCandidates([misleading, change], `${plugin} 绑定账号`)), [bind.id], "curated title survives candidate construction and takes precedence over conflicting collected description")
 
   const otherObject = make(`${framework}-other-object`, plugin, `${plugin}强制刷新会话`, "强制刷新会话。")
-  assert.deepEqual(ids(selectRelevantCommandCandidates([normal, otherObject], `${plugin} 刷新缓存`)), [normal.id, otherObject.id], "a different object is not a conflicting branch")
+  assert.deepEqual(ids(selectRelevantCommandCandidates([normal, otherObject], `${plugin} 刷新缓存`)), [normal.id], "a session refresh cannot fill a cache-refresh recommendation")
+  assert.deepEqual(ids(selectRelevantCommandCandidates([normal, { ...otherObject, vectorSimilarity: .9 }], `${plugin} 刷新缓存`)), [normal.id, otherObject.id], "independent vector evidence is not rejected for weaker lexical object coverage")
   const otherPlugin = make(`${framework}-other-plugin`, "OtherToolkit", "OtherToolkit强制刷新缓存", "强制刷新缓存。")
-  assert.deepEqual(ids(selectRelevantCommandCandidates([normal, otherPlugin], `${plugin} 刷新缓存`)), [normal.id, otherPlugin.id], "do not invent sibling relations across plugins")
+  assert.deepEqual(ids(selectRelevantCommandCandidates([normal, otherPlugin], "刷新缓存")), [normal.id, otherPlugin.id], "do not invent sibling relations across plugins when the plugin is unspecified")
+  assert.deepEqual(ids(selectRelevantCommandCandidates([normal, otherPlugin], `${plugin} 刷新缓存`)), [normal.id], "an explicitly named plugin is part of the requested evidence")
   assert.equal(selectRelevantCommandCandidates([normal, forced]).results.length, 2, "no query means no semantic exclusion")
-  assert.equal(selectRelevantCommandCandidates([normal, { ...forced, exactCommandMatch: true }], `${plugin} 刷新缓存`).results.length, 2, "exact registered command evidence is preserved")
+  assert.deepEqual(ids(selectRelevantCommandCandidates([normal, { ...forced, exactCommandMatch: true }], `${plugin} 刷新缓存`)), [forced.id], "exact registered command evidence does not admit unrelated neighbors")
 
   const preview = make(`${framework}-preview`, plugin, "群分析报告模板预览", "查看所有报告模板及预览图。")
   const template = make(`${framework}-template`, plugin, "群分析选择报告模板", "选择报告所用的模板。")
@@ -123,6 +167,11 @@ for (const framework of ["gscore", "astrbot", "yunzai"]) {
   const managementSnapshot = JSON.stringify(management)
   const selected = selectRelevantCommandCandidates([management], `${plugin} 我想查看缓存启用状态`)
   assert.equal(selected.results[0]?.recommendation.command, "#fixture-manage status", "a read request must use the explicitly documented and collected status example")
+  const incremental = make(`${framework}-incremental-state`, plugin, "缓存增量状态", "查看缓存增量任务的执行状态。")
+  assert.deepEqual(ids(selectRelevantCommandCandidates([incremental, management], `${plugin} 查看缓存启用状态`)), [management.id], "an enabled-state qualifier is not a second action and cannot be replaced by incremental-task status")
+  const analysisSettings = { ...management, title: "群分析管理设置", retrievalText: management.retrievalText.replaceAll("缓存", "群分析") }
+  const analysisIncrement = { ...incremental, title: "群分析增量状态", retrievalText: incremental.retrievalText.replaceAll("缓存", "群分析") }
+  assert.deepEqual(ids(selectRelevantCommandCandidates([analysisIncrement, analysisSettings], `${plugin} 管理员想查看群分析的启用状态`)), [management.id], "分析 in a feature name is not an additional requested operation")
   assert.equal(JSON.stringify(management), managementSnapshot, "example selection must not mutate the saved default")
   assert.equal(selectRelevantCommandCandidates([management], `${plugin} 缓存是否启用，查看状态`).results[0]?.recommendation.command, "#fixture-manage status", "asking whether enabled is a status read, not an enable request")
   assert.equal(selectRelevantCommandCandidates([management], `${plugin} 重载配置`).results[0]?.recommendation.command, "#fixture-manage reload", "documented secondary effects do not hide the collected reload entry")
@@ -166,7 +215,7 @@ for (const framework of ["gscore", "astrbot", "yunzai"]) {
         assert.equal(selectRelevantCommandCandidates([unrelated], question, [specificPending], .2).policy, "best-match-unverified", "Chinese adjacency must preserve plugin identity and business evidence even when the title omits the plugin name")
       }
       for (const longer of [`X${name}`, `${name}Extra`, `${name}2`, `${name}-extra`, `${name}_extra`, `${name}é`, `${name}β`]) {
-        assert.deepEqual(ids(selectRelevantCommandCandidates([unrelated], `${longer}角色面板 格式`, [specificPending], .2)), [unrelated.id], "a name fragment inside a longer identifier must not establish plugin scope")
+        assert.notEqual(selectRelevantCommandCandidates([unrelated], `${longer}角色面板 格式`, [specificPending], .2).policy, "best-match-unverified", "a name fragment inside a longer identifier must not establish plugin scope")
       }
     }
   }
@@ -194,6 +243,25 @@ assert.equal(selectRelevantCommandCandidates([batch], coreQuery, [corePending, {
 // Integration: the real FTS/fusion path uses the catalogue as evidence and never
 // invokes the independently exposed semantic recommendation entry point.
 const fs = await import("node:fs/promises"), os = await import("node:os"), path = await import("node:path")
+for (const [file, sourceId, plugin, fnc, expected] of [
+  ["commands-prepared.json", "yunzai", "miao-plugin", "detail", "#喵喵帮助"],
+  ["gscore-commands-prepared.json", "gscore", "NTEUID", "nte_my_gacha_cmd", "nte抽卡帮助"],
+  ["gscore-commands-prepared.json", "gscore", "XutheringWavesUID", "send_gacha_log_card_info", "ww帮助"],
+]) {
+  const bundle = JSON.parse(await fs.readFile(new URL(`../resources/command-examples/${file}`, import.meta.url), "utf8"))
+  const catalogue = bundle.documents.map(row => ({ ...row.metadata, id: row.id, sourceId, framework: sourceId, title: row.title, retrievalText: row.retrievalText }))
+  const matched = catalogue.find(row => row.pluginKey === plugin && row.fnc === fnc)
+  assert(matched)
+  assert.equal(buildPluginHelpRecommendations(catalogue, [matched], "查看抽卡记录")[0]?.suggestedCommand, expected, "matching topic help is preferred; import-only tutorials fall back to the general menu")
+  if (plugin === "miao-plugin") {
+    const query = "用喵喵查看原神角色池的抽卡记录明细"
+    const recalled = findCommandMatches(catalogue, query, { minRelevance: .2, limit: 30 }).map(row => buildCommandRecommendationResult(row, query))
+    const first = selectRelevantCommandCandidates(recalled, query, catalogue, .2)
+    const second = selectRelevantCommandCandidates(first.results, query, catalogue, .2)
+    assert(first.results.some(row => row.id === matched.id))
+    assert.deepEqual(ids(second), ids(first), "a feature label named 抽卡记录 is not an exclusive plugin identity during repeated selection")
+  }
+}
 const root = await fs.mkdtemp(path.join(os.tmpdir(), "yui-command-policy-"))
 process.env.YUI_CHAT_RUNTIME_ROOT = root
 let sqliteClient

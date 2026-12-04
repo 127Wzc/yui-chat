@@ -196,8 +196,10 @@ export class YuiChatCommandHandlers extends hostRuntime.Plugin {
     const renderConfigValue = systemRenderConfig(config)
     if (!query) return sendPluginHelp({}, { e: this.e })
     const recommendation = record(await commandObserver.recommendCommandsHybrid(query, { event: this.e }))
+    if (recommendation.clarification) return this.sendText(text(recommendation.clarification), true)
     const matches = records(recommendation.results)
-    if (!matches.length) return this.sendText("没有找到匹配指令。可以换一种说法，或稍后等知识库完成扫描。", true)
+    const pluginHelp = records(recommendation.pluginHelp)
+    if (!matches.length) return this.sendText(pluginHelp.length ? `没有找到匹配的具体功能。可查看已收录的插件帮助：\n${pluginHelp.map(item => `${text(item.pluginName || item.pluginKey)}：${text(item.suggestedCommand)}（权限：${text(item.permission) || "未知"}）`).join("\n")}` : "没有找到匹配指令。可以换一种说法，或稍后等知识库完成扫描。", true)
     if (renderConfig(renderConfigValue).enabled !== false) {
       try {
         const image = await renderCommandHelp({ query, matches, stats: commandObserver.stats(), config: renderConfigValue })

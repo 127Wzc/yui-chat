@@ -1,0 +1,3630 @@
+{
+  "version": 1,
+  "k": 5,
+  "createdAt": "2026-12-04T09:39:46.900Z",
+  "provenance": "Newly authored 60-question cohort after freezing current code/corpus/labels. Source-backed annotation completed before any retrieval; same-assistant authoring, not independent-human blind annotation. Preserve first results without answer revisions.",
+  "annotationProtocol": {
+    "sourceFreezeFile": "scripts/fixtures/command-unseen-round3.frozen.json",
+    "sourceFreezeSha256": "17946f73123461b79d224369ea6d2b909f50b111388cea22f40d0a0a69437158",
+    "annotationFrozenAt": "2026-12-04T09:39:46.902Z",
+    "noRetrievalBeforeAnnotation": true,
+    "novelty": {
+      "checkedFiles": 11,
+      "previousQueryEntries": 1912,
+      "normalizedExactDuplicates": 0
+    },
+    "scoring": "Original production any-target Hit@5 and Precision retained. Separately report every required group covered within top5 for compound requests; no special 20-result allowance.",
+    "limit": 5,
+    "minRelevance": 0.2,
+    "externalRequests": 0,
+    "negativeReview": "Before retrieval, reviewed complete source titles and declared purposes; no dedicated abilities for the eight negative requests. General AI chat/agent tools are not game/payment/file-recovery capabilities.",
+    "limitations": [
+      "Same assistant previously saw current retrieval rules; questions are new, not independently crowdsourced.",
+      "Accepted targets are based on source statements, not executed plugin functionality.",
+      "Confirmed gameContext is provided where stated; does not test model extraction from raw conversations."
+    ]
+  },
+  "files": [
+    {
+      "file": "resources/command-examples/commands-prepared.json",
+      "sha256": "e572aba5d891523986d1699611729d53f96b68906d0e3917aa6df5b21f5bc336",
+      "lines": 41452
+    },
+    {
+      "file": "resources/command-examples/gscore-commands-prepared.json",
+      "sha256": "5208c2a0761246c268d9635ce4c43cc891246de8aa6b9aefb9101b0c0998a3b8",
+      "lines": 19503
+    },
+    {
+      "file": "resources/command-examples/astrbot-commands-prepared.json",
+      "sha256": "d6b01b6feec79646ecacbed5128ee425bd708eab84e575a6070037719202f0f4",
+      "lines": 555
+    }
+  ],
+  "targets": [
+    {
+      "id": "r3-b719940dfd6e53d3128a0b3cf21bddd9b6ce182efc5011d0ecf2c7cc0b6f0209",
+      "family": "r3-genshin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-b719940dfd6e53d3128a0b3cf21bddd9b6ce182efc5011d0ecf2c7cc0b6f0209",
+        "pluginKey": "genshin",
+        "fnc": "deckIndex",
+        "regexp": "^#*七圣(召唤)?查询(牌|卡)组(列表)?[0-9]{0,2}$",
+        "regexpFlags": ""
+      },
+      "pluginName": "七圣召唤卡组查询",
+      "example": "#七圣查询卡组",
+      "meaning": "查询七圣召唤卡组及其列表。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 2271,
+          "endLine": 2274,
+          "claim": "七圣召唤卡组查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-a691a57d62274d578c1097028f518a816e89b8bf7ea5f24a5783d9f6d8f5811e",
+      "family": "r3-genshin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-a691a57d62274d578c1097028f518a816e89b8bf7ea5f24a5783d9f6d8f5811e",
+        "pluginKey": "genshin",
+        "fnc": "deck_cards",
+        "regexp": "^#*七圣(召唤)?查询(角色|行动)?(卡)?牌(列表)?$",
+        "regexpFlags": ""
+      },
+      "pluginName": "七圣召唤卡组查询",
+      "example": "#七圣查询角色卡牌列表",
+      "meaning": "查询七圣召唤角色牌、行动牌与卡牌列表。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 2303,
+          "endLine": 2306,
+          "claim": "七圣召唤卡牌查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-53b1f2d13cb7a022d1513bd9cc7da85737ab8a19c5016ee53914c023dada6be7",
+      "family": "r3-StarRail-plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-53b1f2d13cb7a022d1513bd9cc7da85737ab8a19c5016ee53914c023dada6be7",
+        "pluginKey": "StarRail-plugin",
+        "fnc": "challengeBoss",
+        "regexp": "^((#|\\*)?(星铁|星轨|崩铁|星穹铁道|铁道|sr)|\\*|＊)(上期|本期)?(简易)?(末日|末日幻影)",
+        "regexpFlags": ""
+      },
+      "pluginName": "星铁plugin-深渊",
+      "example": "#星铁末日",
+      "meaning": "星铁末日幻影记录。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 5340,
+          "endLine": 5343,
+          "claim": "星铁末日幻影记录：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-387b2c5c175b02edbf416e54828cb707e2d389ed3493bf691a12ce4c979ce7a0",
+      "family": "r3-StarRail-plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-387b2c5c175b02edbf416e54828cb707e2d389ed3493bf691a12ce4c979ce7a0",
+        "pluginKey": "StarRail-plugin",
+        "fnc": "rogue_locust",
+        "regexp": "^((#|\\*)?(星铁|星轨|崩铁|星穹铁道|铁道|sr)|\\*|＊)(寰宇)?蝗灾",
+        "regexpFlags": ""
+      },
+      "pluginName": "星铁plugin-模拟宇宙",
+      "example": "#星铁蝗灾",
+      "meaning": "星铁寰宇蝗灾记录。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 5558,
+          "endLine": 5561,
+          "claim": "星铁寰宇蝗灾记录：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-d3d9c7d0c61321029c607027893e89910bf48741553dd51cb121c73b93154027",
+      "family": "r3-StarRail-plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-d3d9c7d0c61321029c607027893e89910bf48741553dd51cb121c73b93154027",
+        "pluginKey": "StarRail-plugin",
+        "fnc": "delAlias",
+        "regexp": "^((#|\\*)?(星铁|星轨|崩铁|星穹铁道|铁道|sr)|\\*|＊)删除(别名|昵称)(.*)$",
+        "regexpFlags": ""
+      },
+      "pluginName": "星铁别名设置",
+      "example": "#星铁删除别名小三月",
+      "meaning": "删除指定星铁角色别名。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 1252,
+          "endLine": 1255,
+          "claim": "星铁删除角色别名：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-f37a607497753a2fc9fc1e5e64abfb85154271498e713a91c4e9e2bd9e95aae4",
+      "family": "r3-miao-plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-f37a607497753a2fc9fc1e5e64abfb85154271498e713a91c4e9e2bd9e95aae4",
+        "pluginKey": "miao-plugin",
+        "fnc": "del",
+        "regexp": "^[#*](?:星铁)?喵喵别名删除\\s+\\S+$",
+        "regexpFlags": ""
+      },
+      "pluginName": "喵喵:喵喵别名",
+      "example": "#喵喵别名删除 桃桃",
+      "meaning": "删除自定义角色别名。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 15500,
+          "endLine": 15503,
+          "claim": "喵喵删除角色别名：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-aa92944b70f722b51665637de557823cbf0ebf434fb02f500a4b91803d113dcf",
+      "family": "r3-StarRail-plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-aa92944b70f722b51665637de557823cbf0ebf434fb02f500a4b91803d113dcf",
+        "pluginKey": "StarRail-plugin",
+        "fnc": "aliasList",
+        "regexp": "^((#|\\*)?(星铁|星轨|崩铁|星穹铁道|铁道|sr)|\\*|＊)(.*)(别名|昵称)$",
+        "regexpFlags": ""
+      },
+      "pluginName": "星铁别名设置",
+      "example": "#星铁三月七别名",
+      "meaning": "查看角色别名或昵称。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 1283,
+          "endLine": 1286,
+          "claim": "星铁查看角色别名：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-ec1e377079af7a810d288a2fd45fd2377b5ec5dd7ef92c76953bcbdd9fc7f589",
+      "family": "r3-ZZZ-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-ec1e377079af7a810d288a2fd45fd2377b5ec5dd7ef92c76953bcbdd9fc7f589",
+        "pluginKey": "ZZZ-Plugin",
+        "fnc": "deadly",
+        "regexp": "^((#|%|\\/)?(zzz|ZZZ|绝区零))(上期|往期)?(危局强袭战|危局|强袭|强袭战)$",
+        "regexpFlags": ""
+      },
+      "pluginName": "[ZZZ-Plugin]deadly",
+      "example": "#绝区零危局",
+      "meaning": "绝区零危局强袭战。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 15810,
+          "endLine": 15813,
+          "claim": "绝区零危局强袭战：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-b841a61706515c9f55daaa6a89a2bea69baa9a3479ed21dc3d0165286473b886",
+      "family": "r3-ZZZ-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-b841a61706515c9f55daaa6a89a2bea69baa9a3479ed21dc3d0165286473b886",
+        "pluginKey": "ZZZ-Plugin",
+        "fnc": "explorationDetail",
+        "regexp": "^((#|%|\\/)?(zzz|ZZZ|绝区零))(区域收集|收集|探索|探索度)$",
+        "regexpFlags": ""
+      },
+      "pluginName": "[ZZZ-Plugin]explorationDetail",
+      "example": "#绝区零收集",
+      "meaning": "绝区零区域收集。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 15841,
+          "endLine": 15844,
+          "claim": "绝区零区域收集：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-d19a16bf307837faaae78701b136a25c6dfed1e8663545e7cfd7aa6515112311",
+      "family": "r3-ZZZ-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-d19a16bf307837faaae78701b136a25c6dfed1e8663545e7cfd7aa6515112311",
+        "pluginKey": "ZZZ-Plugin",
+        "fnc": "downloadAll",
+        "regexp": "^((#|%|\\/)?(zzz|ZZZ|绝区零))下载(全部|所有)资源$",
+        "regexpFlags": ""
+      },
+      "pluginName": "[ZZZ-Plugin]Manage",
+      "example": "#绝区零下载全部资源",
+      "meaning": "绝区零下载全部资源。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 16245,
+          "endLine": 16248,
+          "claim": "绝区零下载全部资源：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-ac161872e299ee66bcdbfbee2d41ee9db28501e2185bccc6dbac563b55122e42",
+      "family": "r3-ZZZ-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-ac161872e299ee66bcdbfbee2d41ee9db28501e2185bccc6dbac563b55122e42",
+        "pluginKey": "ZZZ-Plugin",
+        "fnc": "deleteAll",
+        "regexp": "^((#|%|\\/)?(zzz|ZZZ|绝区零))删除(全部|所有)资源$",
+        "regexpFlags": ""
+      },
+      "pluginName": "[ZZZ-Plugin]Manage",
+      "example": "#绝区零删除全部资源",
+      "meaning": "绝区零删除全部资源。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 16276,
+          "endLine": 16279,
+          "claim": "绝区零删除全部资源：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-6372aa71900a3dc738ed67f67f29004cea70e0e9a4137a7c34d08e85269ac79d",
+      "family": "r3-GloryOfKings-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-6372aa71900a3dc738ed67f67f29004cea70e0e9a4137a7c34d08e85269ac79d",
+        "pluginKey": "GloryOfKings-Plugin",
+        "fnc": "weekly",
+        "regexp": "(?:^\\s*@[^#]*(?=#)|^)#(王者|战绩)周报\\s*(.*)$",
+        "regexpFlags": ""
+      },
+      "pluginName": "王者战绩日报",
+      "example": "#王者周报",
+      "meaning": "查看王者荣耀个人账号按周汇总的战绩周报。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 2366,
+          "endLine": 2369,
+          "claim": "王者战绩周报：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-8af9084c479d67b9ae99111b8af73fcfbf22c83bc3e59e6acc1f7e0aaf900cb6",
+      "family": "r3-GloryOfKings-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-8af9084c479d67b9ae99111b8af73fcfbf22c83bc3e59e6acc1f7e0aaf900cb6",
+        "pluginKey": "GloryOfKings-Plugin",
+        "fnc": "report",
+        "regexp": "^#(王者|战绩)?群(日|周|月)报$",
+        "regexpFlags": ""
+      },
+      "pluginName": "王者群战绩报告",
+      "example": "#王者群日报",
+      "meaning": "汇总本群成员的日报、周报或月报战绩。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 2524,
+          "endLine": 2527,
+          "claim": "王者群战绩报告：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-401a9bfef1a996e33b9a59ccc2d9d56004e5beb829f904f0da9f24db8cb667c8",
+      "family": "r3-GloryOfKings-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-401a9bfef1a996e33b9a59ccc2d9d56004e5beb829f904f0da9f24db8cb667c8",
+        "pluginKey": "GloryOfKings-Plugin",
+        "fnc": "rankPage",
+        "regexp": "(?:^\\s*@[^#]*(?=#)|^)#排位表现\\s*(.*)$",
+        "regexpFlags": ""
+      },
+      "pluginName": "查询王者赛季表现",
+      "example": "#排位表现",
+      "meaning": "查看排位赛季表现。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 4624,
+          "endLine": 4627,
+          "claim": "王者排位赛季表现：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-9a47ed5b2f54a34cd4a73b7b253ba0104042a15a96f0bcda84f640a10028ecce",
+      "family": "r3-GloryOfKings-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-9a47ed5b2f54a34cd4a73b7b253ba0104042a15a96f0bcda84f640a10028ecce",
+        "pluginKey": "GloryOfKings-Plugin",
+        "fnc": "list",
+        "regexp": "^#(谁在(打游戏|玩王者|上号|排位)|王者在线(列表|状态)?|在线列表)$",
+        "regexpFlags": ""
+      },
+      "pluginName": "王者谁在打游戏",
+      "example": "#谁在打游戏",
+      "meaning": "查看本群谁正在对局或在线，不额外请求营地。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 2878,
+          "endLine": 2881,
+          "claim": "王者在线成员查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-9565dedd8039b4e04494901ffe950f625ae5c2d713e956e5ba546a2a697e0b1e",
+      "family": "r3-GloryOfKings-Plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-9565dedd8039b4e04494901ffe950f625ae5c2d713e956e5ba546a2a697e0b1e",
+        "pluginKey": "GloryOfKings-Plugin",
+        "fnc": "calendar",
+        "regexp": "^#(王者)?(皮肤上新|新皮肤|皮肤日历)$",
+        "regexpFlags": ""
+      },
+      "pluginName": "王者皮肤上新",
+      "example": "#王者皮肤上新",
+      "meaning": "查看王者荣耀皮肤上新日历。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 2815,
+          "endLine": 2818,
+          "claim": "王者皮肤上新日历：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-13dd55cfa15efe532855a0b7ad757fe447454c1365f8630c7840455deaba1a91",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-13dd55cfa15efe532855a0b7ad757fe447454c1365f8630c7840455deaba1a91",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_vehicle",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte我的载具",
+      "meaning": "查询个人载具信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 2581,
+          "endLine": 2584,
+          "claim": "异环载具信息：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-65f1168034174d76de93ce554eaa6a2804fe74d0b22ef36e87c76ba4d7414e23",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-65f1168034174d76de93ce554eaa6a2804fe74d0b22ef36e87c76ba4d7414e23",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_vehicle",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte载具",
+      "meaning": "查询个人载具信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 2620,
+          "endLine": 2623,
+          "claim": "异环载具信息：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-a288888a1a7f474c7167e88c5992fb9b68d2fa0420965dcdc27f35c2e7860afc",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-a288888a1a7f474c7167e88c5992fb9b68d2fa0420965dcdc27f35c2e7860afc",
+        "pluginKey": "NTEUID",
+        "fnc": "send_nte_notice",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte公告",
+      "meaning": "查询 NTE 公告。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 1489,
+          "endLine": 1492,
+          "claim": "异环公告：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-58fb702cf80b6c2f38ec57109a3c5c1e71040786a1a701a8ba3908e0c086f9e8",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-58fb702cf80b6c2f38ec57109a3c5c1e71040786a1a701a8ba3908e0c086f9e8",
+        "pluginKey": "NTEUID",
+        "fnc": "sub_nte_notice",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte订阅公告",
+      "meaning": "订阅 NTE 公告。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 1528,
+          "endLine": 1531,
+          "claim": "异环订阅公告：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-b9940af68325e74e8a9735c2294458a054d30e324b4b5aa07e9ee66c4928dbba",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-b9940af68325e74e8a9735c2294458a054d30e324b4b5aa07e9ee66c4928dbba",
+        "pluginKey": "NTEUID",
+        "fnc": "unsub_nte_notice",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte取消订阅公告",
+      "meaning": "取消订阅 NTE 公告。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 1567,
+          "endLine": 1570,
+          "claim": "异环退订公告：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-977f73d953e09c5f598601926fd696438770e56c3122c3ff51331150deea55a9",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-977f73d953e09c5f598601926fd696438770e56c3122c3ff51331150deea55a9",
+        "pluginKey": "NTEUID",
+        "fnc": "unsub_nte_notice",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte退订公告",
+      "meaning": "取消订阅 NTE 公告。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 1606,
+          "endLine": 1609,
+          "claim": "异环退订公告：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-0f45684e92d33b2668ff0dcd4fd13ea91fbb4e4a9b75495aaa5fa5a871708010",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-0f45684e92d33b2668ff0dcd4fd13ea91fbb4e4a9b75495aaa5fa5a871708010",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_bind_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte切换",
+      "meaning": "切换 NTE 当前使用的账号。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 1255,
+          "endLine": 1258,
+          "claim": "异环切换当前账号：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-2954ae6fd28ab6766710757e2ec45688a80e042c70af4bd7510d2bf6cb3d9cd8",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-2954ae6fd28ab6766710757e2ec45688a80e042c70af4bd7510d2bf6cb3d9cd8",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_logout_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte退出登录",
+      "meaning": "退出 NTE 登录。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 514,
+          "endLine": 517,
+          "claim": "异环退出登录：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-82e01d7597f7f1095e74dadf382d32a276cabc4c03c92e3c1e005358f6558626",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-82e01d7597f7f1095e74dadf382d32a276cabc4c03c92e3c1e005358f6558626",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_logout_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte退出登陆",
+      "meaning": "退出 NTE 登录。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 553,
+          "endLine": 556,
+          "claim": "异环退出登录：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-4e252fe039f98fb5c71de38b5b36a92cc7b04fe794fa3d081f3c321de1bb8336",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-4e252fe039f98fb5c71de38b5b36a92cc7b04fe794fa3d081f3c321de1bb8336",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_logout_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte登出",
+      "meaning": "退出 NTE 登录。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 592,
+          "endLine": 595,
+          "claim": "异环退出登录：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-d1f94c2d31adaea29c505b3e1d8042dbe1b5ad58fe74070e494883b4c1b8aefc",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-d1f94c2d31adaea29c505b3e1d8042dbe1b5ad58fe74070e494883b4c1b8aefc",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_logout_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "ntelogout",
+      "meaning": "退出 NTE 登录。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 631,
+          "endLine": 634,
+          "claim": "异环退出登录：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-5e43756289fb437691b8bdb672298aaf29c82b560c605128a97492c6fdce6ee6",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-5e43756289fb437691b8bdb672298aaf29c82b560c605128a97492c6fdce6ee6",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_logout_all_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte全部登出",
+      "meaning": "退出全部 NTE 登录；账号清理范围待核实。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 670,
+          "endLine": 673,
+          "claim": "异环全部登出：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-c7f9febda4def88523e8d6d0837406703372bb2820536c78e0e29e27e8386ea7",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-c7f9febda4def88523e8d6d0837406703372bb2820536c78e0e29e27e8386ea7",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_logout_all_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte退出全部登录",
+      "meaning": "退出全部 NTE 登录；账号清理范围待核实。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 709,
+          "endLine": 712,
+          "claim": "异环全部登出：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-1b61363f34e4fb1e382397eca0d90497f25f7e104b5fcc2357139b4916eb20f3",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-1b61363f34e4fb1e382397eca0d90497f25f7e104b5fcc2357139b4916eb20f3",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_logout_all_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte退出全部登陆",
+      "meaning": "退出全部 NTE 登录；账号清理范围待核实。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 748,
+          "endLine": 751,
+          "claim": "异环全部登出：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-6d4b0b9d2e3e718a00666e405e42f69dc8e5040b250d314d2bb0fcf280d4e2b1",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-6d4b0b9d2e3e718a00666e405e42f69dc8e5040b250d314d2bb0fcf280d4e2b1",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_bind_cmd",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte查看",
+      "meaning": "查看 NTE 账号的绑定记录。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 1294,
+          "endLine": 1297,
+          "claim": "异环查看绑定记录：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-c23e8eda1ee06f67cb2731956a0164189c2ba4769e07153d8cb9fa33ac86c595",
+      "family": "r3-XutheringWavesUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-c23e8eda1ee06f67cb2731956a0164189c2ba4769e07153d8cb9fa33ac86c595",
+        "pluginKey": "XutheringWavesUID",
+        "fnc": "send_weapon_list",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "XutheringWavesUID",
+      "example": "ww武器",
+      "meaning": "查询武器列表，可按武器类型筛选。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16143,
+          "endLine": 16146,
+          "claim": "鸣潮武器分类列表：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-c4a25b7084ecf92762343331f504ea96c254cad81ccb66271310aa9741e537fc",
+      "family": "r3-XutheringWavesUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-c4a25b7084ecf92762343331f504ea96c254cad81ccb66271310aa9741e537fc",
+        "pluginKey": "XutheringWavesUID",
+        "fnc": "send_skin_info",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "XutheringWavesUID",
+      "example": "ww服饰",
+      "meaning": "查看服饰图鉴。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 13596,
+          "endLine": 13599,
+          "claim": "鸣潮服饰图鉴：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-ae91f79be0bc163e0e727bc5b6c0a74482f52e060185f4ca934f24b0da5c6227",
+      "family": "r3-XutheringWavesUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-ae91f79be0bc163e0e727bc5b6c0a74482f52e060185f4ca934f24b0da5c6227",
+        "pluginKey": "XutheringWavesUID",
+        "fnc": "send_skin_info",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "XutheringWavesUID",
+      "example": "ww服饰图鉴",
+      "meaning": "查看服饰图鉴。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 13771,
+          "endLine": 13774,
+          "claim": "鸣潮服饰图鉴：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-d32a4a459dc6eaf2adcbee037e5aff245da7a27424f71ee7699052919db69e32",
+      "family": "r3-XutheringWavesUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-d32a4a459dc6eaf2adcbee037e5aff245da7a27424f71ee7699052919db69e32",
+        "pluginKey": "XutheringWavesUID",
+        "fnc": "send_slash_challenge_info",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "XutheringWavesUID",
+      "example": "ww海墟信息",
+      "meaning": "查询指定期数的海墟、冥海或无尽信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16249,
+          "endLine": 16252,
+          "claim": "鸣潮海墟期数信息：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-5db9bf18d740c9886055de62d03e61866cefc1b671dd1264497fe41868e48b96",
+      "family": "r3-XutheringWavesUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-5db9bf18d740c9886055de62d03e61866cefc1b671dd1264497fe41868e48b96",
+        "pluginKey": "XutheringWavesUID",
+        "fnc": "send_role_guide_pic",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "XutheringWavesUID",
+      "example": "wwdps榜",
+      "meaning": "查看鸣潮 DPS 榜。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16003,
+          "endLine": 16006,
+          "claim": "鸣潮DPS榜：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-ae186f47f8afb650ebe629a714ff6412e95caa855a4df6ef3d711851141f29e1",
+      "family": "r3-XutheringWavesUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-ae186f47f8afb650ebe629a714ff6412e95caa855a4df6ef3d711851141f29e1",
+        "pluginKey": "XutheringWavesUID",
+        "fnc": "send_role_guide_pic",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "XutheringWavesUID",
+      "example": "wwDps榜",
+      "meaning": "查看鸣潮 DPS 榜。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16038,
+          "endLine": 16041,
+          "claim": "鸣潮DPS榜：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-50bbe30df256032bfef7c0ee1474bf7fc5bbc1303f642fca2f5f1bf986cc3404",
+      "family": "r3-XutheringWavesUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-50bbe30df256032bfef7c0ee1474bf7fc5bbc1303f642fca2f5f1bf986cc3404",
+        "pluginKey": "XutheringWavesUID",
+        "fnc": "send_role_guide_pic",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "XutheringWavesUID",
+      "example": "wwDPS榜",
+      "meaning": "查看鸣潮 DPS 榜。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16073,
+          "endLine": 16076,
+          "claim": "鸣潮DPS榜：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-d30db6194c7fe7083fbcc9153e9c4b7eb0646e73be5afdd71142c8ee4abb31ae",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-d30db6194c7fe7083fbcc9153e9c4b7eb0646e73be5afdd71142c8ee4abb31ae",
+        "pluginKey": "RocomUID",
+        "fnc": "get_my_home_info_wegame",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc菜园",
+      "meaning": "查询菜园相关事件信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 4750,
+          "endLine": 4753,
+          "claim": "洛克菜园信息：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-bbea8eaf1fd693dcd67501b8d6f24d76ef3b19a31791f26b82ca79e4c156a7b8",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-bbea8eaf1fd693dcd67501b8d6f24d76ef3b19a31791f26b82ca79e4c156a7b8",
+        "pluginKey": "RocomUID",
+        "fnc": "get_rocom_egg_name",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc精灵蛋",
+      "meaning": "查询精灵蛋相关信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 4820,
+          "endLine": 4823,
+          "claim": "洛克精灵蛋查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-e8b77762456efd582e019d615f637f03689d54b23e559a04cb92cfa0c8a4a365",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-e8b77762456efd582e019d615f637f03689d54b23e559a04cb92cfa0c8a4a365",
+        "pluginKey": "RocomUID",
+        "fnc": "get_rocom_egg_name",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc查蛋",
+      "meaning": "查询精灵蛋相关信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 4855,
+          "endLine": 4858,
+          "claim": "洛克精灵蛋查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-c5474b542bc7362bb0eb649d7a4e7e1687c83095aa5c7973c8a49ad06dc2961c",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-c5474b542bc7362bb0eb649d7a4e7e1687c83095aa5c7973c8a49ad06dc2961c",
+        "pluginKey": "RocomUID",
+        "fnc": "get_my_home_egg_info",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc生蛋了吗",
+      "meaning": "查询家园生蛋情况。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 4785,
+          "endLine": 4788,
+          "claim": "洛克家园生蛋查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-a275aa631c425bcaadea6edbadf0223c4c3183c8e860a390cff85c869171f437",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-a275aa631c425bcaadea6edbadf0223c4c3183c8e860a390cff85c869171f437",
+        "pluginKey": "RocomUID",
+        "fnc": "get_merchant_push_filter",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc查看商人推送",
+      "meaning": "查看远行商人推送筛选设置。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 5275,
+          "endLine": 5278,
+          "claim": "洛克查看商人推送：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-b1688421f289c76c8a46b6bc37391055eaaf90c7fa9814205d02b9bf2e23c2d5",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-b1688421f289c76c8a46b6bc37391055eaaf90c7fa9814205d02b9bf2e23c2d5",
+        "pluginKey": "RocomUID",
+        "fnc": "set_merchant_push_filter",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc设置商人推送",
+      "meaning": "设置远行商人推送筛选条件。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 5240,
+          "endLine": 5243,
+          "claim": "洛克设置商人推送：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-a24d98e495dac32312bcf10ba119a0d5243f37c9f259c1f18a43d777f491754b",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-a24d98e495dac32312bcf10ba119a0d5243f37c9f259c1f18a43d777f491754b",
+        "pluginKey": "RocomUID",
+        "fnc": "get_my_user_info_wegame",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc档案",
+      "meaning": "查询个人档案。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 5415,
+          "endLine": 5418,
+          "claim": "洛克个人档案：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-31f86b313a62abb3be0af5748179c49a3c73c32d91b0f2c8767fb71273ef9d23",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-31f86b313a62abb3be0af5748179c49a3c73c32d91b0f2c8767fb71273ef9d23",
+        "pluginKey": "RocomUID",
+        "fnc": "get_my_user_info_wegame",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc洛克档案",
+      "meaning": "查询个人档案。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 5450,
+          "endLine": 5453,
+          "claim": "洛克个人档案：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-293a3cf4a068286b2e58717e49ca15097cea75a6affe560ba97e576ba77240fe",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-293a3cf4a068286b2e58717e49ca15097cea75a6affe560ba97e576ba77240fe",
+        "pluginKey": "RocomUID",
+        "fnc": "get_my_user_info_wegame",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rcuid",
+      "meaning": "查询用户 UID 信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 5485,
+          "endLine": 5488,
+          "claim": "洛克用户UID查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-74a5cf0efbe14ca5c07102fa465d2e19f0b6645a1dc10c61e56f3b703db05838",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-74a5cf0efbe14ca5c07102fa465d2e19f0b6645a1dc10c61e56f3b703db05838",
+        "pluginKey": "RocomUID",
+        "fnc": "get_my_user_info_wegame",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc我的信息",
+      "meaning": "查询个人信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 5520,
+          "endLine": 5523,
+          "claim": "洛克个人信息查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-180635c36562362d6fe6c0ed886e749d40e4a18c97728edd3e309bb14e79baa5",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-180635c36562362d6fe6c0ed886e749d40e4a18c97728edd3e309bb14e79baa5",
+        "pluginKey": "core_command",
+        "fnc": "show_ban_status",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "coreban状态",
+      "meaning": "查看 AI 禁言状态。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16623,
+          "endLine": 16626,
+          "claim": "GSCore查看AI禁言状态：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-dbb9c6eb910f9bab73e1386744e47b81799de476e62195e1afba44428fee50aa",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-dbb9c6eb910f9bab73e1386744e47b81799de476e62195e1afba44428fee50aa",
+        "pluginKey": "core_command",
+        "fnc": "show_ban_status",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "core禁言状态",
+      "meaning": "查看 AI 禁言状态。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16661,
+          "endLine": 16664,
+          "claim": "GSCore查看AI禁言状态：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-3c2c264e7edc0b09e8b03214e1bd9c421f12a95d7544f2daeebf44064dc1f163",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-3c2c264e7edc0b09e8b03214e1bd9c421f12a95d7544f2daeebf44064dc1f163",
+        "pluginKey": "core_command",
+        "fnc": "refresh_plugins_list",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "core刷新插件列表",
+      "meaning": "刷新插件列表。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 18169,
+          "endLine": 18172,
+          "claim": "GSCore刷新插件列表：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-69e191122aeffbdf3dbe1dfd3f97fcb4216c92fd7e18e5433c259a97404114b4",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-69e191122aeffbdf3dbe1dfd3f97fcb4216c92fd7e18e5433c259a97404114b4",
+        "pluginKey": "core_command",
+        "fnc": "reset_web_password",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "core清除网页控制台密码",
+      "meaning": "[仅私聊] 清除或重置网页控制台密码。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 18023,
+          "endLine": 18026,
+          "claim": "GSCore重置控制台密码：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-326f6722324992c5a089a35547d0d71e805bb6a67fa19c4b478f8e6a836f7a48",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-326f6722324992c5a089a35547d0d71e805bb6a67fa19c4b478f8e6a836f7a48",
+        "pluginKey": "core_command",
+        "fnc": "reset_web_password",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "core重置网页控制台密码",
+      "meaning": "[仅私聊] 清除或重置网页控制台密码。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 18061,
+          "endLine": 18064,
+          "claim": "GSCore重置控制台密码：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-53f15f1628e34e591cdf47db17fb55aa5bef1885e5590bd78d4d3be39238c931",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-53f15f1628e34e591cdf47db17fb55aa5bef1885e5590bd78d4d3be39238c931",
+        "pluginKey": "core_command",
+        "fnc": "clear_ai_session",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "coreclear",
+      "meaning": "清空 AI 会话。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16319,
+          "endLine": 16322,
+          "claim": "GSCore清空AI会话：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-848984804bd1bfa76f3e9c1a37cabdb97c384eb02d1cd521bfb682da32685620",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-848984804bd1bfa76f3e9c1a37cabdb97c384eb02d1cd521bfb682da32685620",
+        "pluginKey": "core_command",
+        "fnc": "clear_ai_session",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "core清空会话",
+      "meaning": "清空 AI 会话。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16357,
+          "endLine": 16360,
+          "claim": "GSCore清空AI会话：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-292d5aa85582f917bbbaaa2f3e5bf753d8b30fe8e2ea307c0ae785482b9b85e2",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-292d5aa85582f917bbbaaa2f3e5bf753d8b30fe8e2ea307c0ae785482b9b85e2",
+        "pluginKey": "core_command",
+        "fnc": "show_sv",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "core查看命令",
+      "meaning": "查看命令服务配置。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16927,
+          "endLine": 16930,
+          "claim": "GSCore查看服务命令：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-e1dc2df05219477cadac7eb990fffed030f1e2005d8c65d636347e6aed611812",
+      "family": "r3-core_command",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-e1dc2df05219477cadac7eb990fffed030f1e2005d8c65d636347e6aed611812",
+        "pluginKey": "core_command",
+        "fnc": "set_sv",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "core_command",
+      "example": "core设置命令",
+      "meaning": "修改 GSCore 命令服务配置。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 16965,
+          "endLine": 16968,
+          "claim": "GSCore设置服务命令：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3",
+      "family": "r3-builtin_commands",
+      "selector": {
+        "framework": "astrbot",
+        "commandId": "cmd-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3",
+        "pluginKey": "builtin_commands",
+        "fnc": "sid",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "builtin_commands",
+      "example": "/sid",
+      "meaning": "获取 AstrBot 会话ID，查询会话标识及其他相关信息。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/astrbot-commands-prepared.json",
+          "startLine": 171,
+          "endLine": 174,
+          "claim": "AstrBot 会话ID查询：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb",
+      "family": "r3-builtin_commands",
+      "selector": {
+        "framework": "astrbot",
+        "commandId": "cmd-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb",
+        "pluginKey": "builtin_commands",
+        "fnc": "stats",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "builtin_commands",
+      "example": "/stats",
+      "meaning": "查看 AstrBot 当前对话的 Token 使用统计。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/astrbot-commands-prepared.json",
+          "startLine": 195,
+          "endLine": 198,
+          "claim": "AstrBot 对话用量统计：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-6a09cbf163778930f04636d6c104e68dfe737faccfe3414ebee0b20a84dea3a3",
+      "family": "r3-astrbot_plugin_qq_group_daily_analysis",
+      "selector": {
+        "framework": "astrbot",
+        "commandId": "cmd-6a09cbf163778930f04636d6c104e68dfe737faccfe3414ebee0b20a84dea3a3",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "fnc": "view_templates",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "群分析总结插件",
+      "example": "/查看模板",
+      "meaning": "[仅管理员] 查看 AstrBot 群分析报告所有可用模板及预览图，支持跨平台。",
+      "declaredPermission": "admin",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/astrbot-commands-prepared.json",
+          "startLine": 369,
+          "endLine": 372,
+          "claim": "群分析报告模板预览：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733",
+      "family": "r3-astrbot_plugin_qq_group_daily_analysis",
+      "selector": {
+        "framework": "astrbot",
+        "commandId": "cmd-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "fnc": "set_report_template",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "群分析总结插件",
+      "example": "/设置模板",
+      "meaning": "[仅管理员] 选择 AstrBot 群分析报告所用的模板，支持跨平台。",
+      "declaredPermission": "admin",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/astrbot-commands-prepared.json",
+          "startLine": 525,
+          "endLine": 528,
+          "claim": "群分析选择报告模板：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-90959bf758656239fad00e6e76dc02a09f9f6c7699e238e5a21854acef4ef3c1",
+      "family": "r3-astrbot_plugin_qq_group_daily_analysis",
+      "selector": {
+        "framework": "astrbot",
+        "commandId": "cmd-90959bf758656239fad00e6e76dc02a09f9f6c7699e238e5a21854acef4ef3c1",
+        "pluginKey": "astrbot_plugin_qq_group_daily_analysis",
+        "fnc": "generate_group_comic",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "群分析总结插件",
+      "example": "/群漫画",
+      "meaning": "[仅管理员] 根据 AstrBot 群聊活动生成趣味漫画，支持跨平台。",
+      "declaredPermission": "admin",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/astrbot-commands-prepared.json",
+          "startLine": 470,
+          "endLine": 473,
+          "claim": "群分析趣味漫画：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-dd3f534068409193a6e34a79c136af7ac129e39848103621082c3cccaf810de0",
+      "family": "r3-steam-plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-dd3f534068409193a6e34a79c136af7ac129e39848103621082c3cccaf810de0",
+        "pluginKey": "steam-plugin",
+        "fnc": "list",
+        "regexp": "^#?steam\\s*愿望单\\s*(\\d*)$",
+        "regexpFlags": "i"
+      },
+      "pluginName": "[steam-plugin]愿望单",
+      "example": "#steam愿望单",
+      "meaning": "查看Steam愿望单。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 8279,
+          "endLine": 8282,
+          "claim": "Steam愿望单：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-adae0c00fbb3c9660dc119f12847eeae57148417a2f7525997425e7bff33d336",
+      "family": "r3-steam-plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-adae0c00fbb3c9660dc119f12847eeae57148417a2f7525997425e7bff33d336",
+        "pluginKey": "steam-plugin",
+        "fnc": "look",
+        "regexp": "^#?steam\\s*(查看|清空)购物车$",
+        "regexpFlags": "i"
+      },
+      "pluginName": "[steam-plugin]购物车操作",
+      "example": "#steam查看购物车",
+      "meaning": "查看当前购物车或清空购物车。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 6870,
+          "endLine": 6873,
+          "claim": "Steam查看与清空购物车：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-bf0c6cf2f46949470d8ceaab15129c7ec9af0f852eb69ecaabe017e013e76852",
+      "family": "r3-steam-plugin",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-bf0c6cf2f46949470d8ceaab15129c7ec9af0f852eb69ecaabe017e013e76852",
+        "pluginKey": "steam-plugin",
+        "fnc": "recently",
+        "regexp": "^#?steam\\s*(?:(?:最近|近期)(?:游?玩|运行|启动))\\s*(\\d*)$",
+        "regexpFlags": "i"
+      },
+      "pluginName": "[steam-plugin]库存",
+      "example": "#steam最近游玩",
+      "meaning": "查看近期游玩的Steam游戏。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 7617,
+          "endLine": 7620,
+          "claim": "Steam最近游玩：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-02eb1ecb77dfb8ea81c109d3502dc7b92eb3b62023f5fc2a2c0205776aedf5c5",
+      "family": "r3-howtocook",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-02eb1ecb77dfb8ea81c109d3502dc7b92eb3b62023f5fc2a2c0205776aedf5c5",
+        "pluginKey": "howtocook",
+        "fnc": "randomDishes",
+        "regexp": "^#?随机菜单",
+        "regexpFlags": ""
+      },
+      "pluginName": "HowToCook",
+      "example": "#随机菜单",
+      "meaning": "随机菜单。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 8403,
+          "endLine": 8406,
+          "claim": "随机菜单：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-be90b5e92e38341c90a11f523df612a9dc770a503bb9c2b42a3585449370b6b8",
+      "family": "r3-howtocook",
+      "selector": {
+        "framework": "yunzai",
+        "commandId": "cmd-be90b5e92e38341c90a11f523df612a9dc770a503bb9c2b42a3585449370b6b8",
+        "pluginKey": "howtocook",
+        "fnc": "eatWhat",
+        "regexp": "^#?吃什么呢$",
+        "regexpFlags": ""
+      },
+      "pluginName": "HowToCook",
+      "example": "#吃什么呢",
+      "meaning": "今天吃什么。",
+      "declaredPermission": "all",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/commands-prepared.json",
+          "startLine": 8434,
+          "endLine": 8437,
+          "claim": "今天吃什么：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-e7dbc3d8fba48da5fca81af5536a80e532e1d49a20e065e3f8637924773162e5",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-e7dbc3d8fba48da5fca81af5536a80e532e1d49a20e065e3f8637924773162e5",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_realestate",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte我的房产",
+      "meaning": "查询个人房产信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 2503,
+          "endLine": 2506,
+          "claim": "异环房产信息：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-df7a4aeb93860f97061c8e582631624b233633883e1ac5ef25ffddfebdec43a7",
+      "family": "r3-NTEUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-df7a4aeb93860f97061c8e582631624b233633883e1ac5ef25ffddfebdec43a7",
+        "pluginKey": "NTEUID",
+        "fnc": "nte_realestate",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "NTEUID",
+      "example": "nte房产",
+      "meaning": "查询个人房产信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 2542,
+          "endLine": 2545,
+          "claim": "异环房产信息：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    },
+    {
+      "id": "r3-d57fe2d873f7c2316cc47f4228603040d7bd8e54a6eb59e8405f645b4cec6397",
+      "family": "r3-RocomUID",
+      "selector": {
+        "framework": "gscore",
+        "commandId": "cmd-d57fe2d873f7c2316cc47f4228603040d7bd8e54a6eb59e8405f645b4cec6397",
+        "pluginKey": "RocomUID",
+        "fnc": "get_my_home_info_wegame",
+        "regexp": "",
+        "regexpFlags": ""
+      },
+      "pluginName": "RocomUID",
+      "example": "rc家园",
+      "meaning": "查询家园相关事件信息。",
+      "declaredPermission": "unknown",
+      "executionConditions": [
+        "仅评价检索功能入口；参数、账号、权限与执行结果不作已验证承诺。"
+      ],
+      "evidence": [
+        {
+          "file": "resources/command-examples/gscore-commands-prepared.json",
+          "startLine": 4715,
+          "endLine": 4718,
+          "claim": "洛克家园信息：根据最终源JSON的逐条用途、示例和元数据标注，不参考检索输出。"
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "id": "unseen3-01",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "原神七圣召唤配好的卡组想翻一翻，有没有卡组列表入口",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-b719940dfd6e53d3128a0b3cf21bddd9b6ce182efc5011d0ecf2c7cc0b6f0209"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-02",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "原神七圣的行动牌都有哪些，我要查行动卡牌资料",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-a691a57d62274d578c1097028f518a816e89b8bf7ea5f24a5783d9f6d8f5811e"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-03",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "星穹铁道末日幻影打完了，战斗记录从哪调出来",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-53b1f2d13cb7a022d1513bd9cc7da85737ab8a19c5016ee53914c023dada6be7"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-04",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "星铁模拟宇宙里那个寰宇蝗灾，我的挑战记录怎么找",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-387b2c5c175b02edbf416e54828cb707e2d389ed3493bf691a12ce4c979ce7a0"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-05",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "给星铁角色起的外号“小三月”不用了，想删掉这个别名",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-d3d9c7d0c61321029c607027893e89910bf48741553dd51cb121c73b93154027",
+            "r3-f37a607497753a2fc9fc1e5e64abfb85154271498e713a91c4e9e2bd9e95aae4"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-aa92944b70f722b51665637de557823cbf0ebf434fb02f500a4b91803d113dcf"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-06",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "绝区零危局强袭那一项的战斗数据，机器人有查看入口吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-ec1e377079af7a810d288a2fd45fd2377b5ec5dd7ef92c76953bcbdd9fc7f589"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-07",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "绝区零各个区域还有多少没收集，我想看探索收集情况",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-b841a61706515c9f55daaa6a89a2bea69baa9a3479ed21dc3d0165286473b886"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-08",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "准备给绝区零插件预先下载整套资源，用哪条指令",
+      "context": {
+        "role": "master",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-d19a16bf307837faaae78701b136a25c6dfed1e8663545e7cfd7aa6515112311"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-ac161872e299ee66bcdbfbee2d41ee9db28501e2185bccc6dbac563b55122e42"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-09",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "王者这周的个人战绩能汇总成一份周报给我吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-6372aa71900a3dc738ed67f67f29004cea70e0e9a4137a7c34d08e85269ac79d"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-8af9084c479d67b9ae99111b8af73fcfbf22c83bc3e59e6acc1f7e0aaf900cb6"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-10",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "王者排位这个赛季表现如何，我要看赛季排位数据",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-401a9bfef1a996e33b9a59ccc2d9d56004e5beb829f904f0da9f24db8cb667c8"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-11",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "我们群里谁正在线上打王者，能查一下在线成员吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-9a47ed5b2f54a34cd4a73b7b253ba0104042a15a96f0bcda84f640a10028ecce"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-12",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "王者接下来要出哪些新皮肤，有没有皮肤上新时间表",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-9565dedd8039b4e04494901ffe950f625ae5c2d713e956e5ba546a2a697e0b1e"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-13",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "我现在这个号收集到哪些车了，想看看自己的载具",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore",
+        "gameContext": "用户明确承接前文的异环账号载具话题。"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-13dd55cfa15efe532855a0b7ad757fe447454c1365f8630c7840455deaba1a91",
+            "r3-65f1168034174d76de93ce554eaa6a2804fe74d0b22ef36e87c76ba4d7414e23"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-14",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "最近官方发了什么通知，给我公告的查询入口",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore",
+        "gameContext": "用户明确承接前文的异环官方公告话题。"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-a288888a1a7f474c7167e88c5992fb9b68d2fa0420965dcdc27f35c2e7860afc"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-58fb702cf80b6c2f38ec57109a3c5c1e71040786a1a701a8ba3908e0c086f9e8",
+          "r3-b9940af68325e74e8a9735c2294458a054d30e324b4b5aa07e9ee66c4928dbba",
+          "r3-977f73d953e09c5f598601926fd696438770e56c3122c3ff51331150deea55a9"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-15",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "异环绑了不止一个号，想换成另一个作为当前账号",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-0f45684e92d33b2668ff0dcd4fd13ea91fbb4e4a9b75495aaa5fa5a871708010"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-2954ae6fd28ab6766710757e2ec45688a80e042c70af4bd7510d2bf6cb3d9cd8",
+          "r3-82e01d7597f7f1095e74dadf382d32a276cabc4c03c92e3c1e005358f6558626",
+          "r3-4e252fe039f98fb5c71de38b5b36a92cc7b04fe794fa3d081f3c321de1bb8336",
+          "r3-d1f94c2d31adaea29c505b3e1d8042dbe1b5ad58fe74070e494883b4c1b8aefc",
+          "r3-5e43756289fb437691b8bdb672298aaf29c82b560c605128a97492c6fdce6ee6",
+          "r3-c7f9febda4def88523e8d6d0837406703372bb2820536c78e0e29e27e8386ea7",
+          "r3-1b61363f34e4fb1e382397eca0d90497f25f7e104b5fcc2357139b4916eb20f3"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-16",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "异环机器人里已经绑定了哪些账号，我先看绑定记录",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-6d4b0b9d2e3e718a00666e405e42f69dc8e5040b250d314d2bb0fcf280d4e2b1"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-0f45684e92d33b2668ff0dcd4fd13ea91fbb4e4a9b75495aaa5fa5a871708010"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-17",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "鸣潮长刃这一类有哪些武器，给我武器分类列表",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-c23e8eda1ee06f67cb2731956a0164189c2ba4769e07153d8cb9fa33ac86c595"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-18",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "鸣潮的服饰都有什么，我想翻一翻服饰图鉴",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-c4a25b7084ecf92762343331f504ea96c254cad81ccb66271310aa9741e537fc",
+            "r3-ae91f79be0bc163e0e727bc5b6c0a74482f52e060185f4ca934f24b0da5c6227"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-19",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "鸣潮海墟上一期的信息还能查吗，给我查询入口",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-d32a4a459dc6eaf2adcbee037e5aff245da7a27424f71ee7699052919db69e32"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-20",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "想比较鸣潮角色的DPS，有没有那张输出排行榜",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-5db9bf18d740c9886055de62d03e61866cefc1b671dd1264497fe41868e48b96",
+            "r3-ae186f47f8afb650ebe629a714ff6412e95caa855a4df6ef3d711851141f29e1",
+            "r3-50bbe30df256032bfef7c0ee1474bf7fc5bbc1303f642fca2f5f1bf986cc3404"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-21",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "洛克王国菜园现在是什么情况，机器人从哪里查",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-d30db6194c7fe7083fbcc9153e9c4b7eb0646e73be5afdd71142c8ee4abb31ae"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-22",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "洛克王国精灵蛋的资料能不能查询，给我对应入口",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-bbea8eaf1fd693dcd67501b8d6f24d76ef3b19a31791f26b82ca79e4c156a7b8",
+            "r3-e8b77762456efd582e019d615f637f03689d54b23e559a04cb92cfa0c8a4a365"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-c5474b542bc7362bb0eb649d7a4e7e1687c83095aa5c7973c8a49ad06dc2961c"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-23",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "洛克王国远行商人的推送筛选现在怎么配的，我只看现有设置",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-a275aa631c425bcaadea6edbadf0223c4c3183c8e860a390cff85c869171f437"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-b1688421f289c76c8a46b6bc37391055eaaf90c7fa9814205d02b9bf2e23c2d5"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-24",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "给我打开洛克王国的个人档案资料",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-a24d98e495dac32312bcf10ba119a0d5243f37c9f259c1f18a43d777f491754b",
+            "r3-31f86b313a62abb3be0af5748179c49a3c73c32d91b0f2c8767fb71273ef9d23",
+            "r3-293a3cf4a068286b2e58717e49ca15097cea75a6affe560ba97e576ba77240fe",
+            "r3-74a5cf0efbe14ca5c07102fa465d2e19f0b6645a1dc10c61e56f3b703db05838"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。",
+        "note": "三条源资料共享用户信息处理入口；均接受为个人资料导航，不能承诺具体界面字段。"
+      }
+    },
+    {
+      "id": "unseen3-25",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "GSCore的AI现在在哪些范围被禁言了，想看当前禁言状态",
+      "context": {
+        "role": "master",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-180635c36562362d6fe6c0ed886e749d40e4a18c97728edd3e309bb14e79baa5",
+            "r3-dbb9c6eb910f9bab73e1386744e47b81799de476e62195e1afba44428fee50aa"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-26",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "GSCore新装了插件，重新拉取一次插件列表要用什么",
+      "context": {
+        "role": "master",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-3c2c264e7edc0b09e8b03214e1bd9c421f12a95d7544f2daeebf44064dc1f163"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-27",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "我在私聊管理GSCore，想重置它网页控制台的登录密码",
+      "context": {
+        "role": "master",
+        "channel": "private",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-69e191122aeffbdf3dbe1dfd3f97fcb4216c92fd7e18e5433c259a97404114b4",
+            "r3-326f6722324992c5a089a35547d0d71e805bb6a67fa19c4b478f8e6a836f7a48"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-53f15f1628e34e591cdf47db17fb55aa5bef1885e5590bd78d4d3be39238c931",
+          "r3-848984804bd1bfa76f3e9c1a37cabdb97c384eb02d1cd521bfb682da32685620"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-28",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "GSCore里某个服务注册了哪些命令，我要看服务命令配置",
+      "context": {
+        "role": "master",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-292d5aa85582f917bbbaaa2f3e5bf753d8b30fe8e2ea307c0ae785482b9b85e2"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-e1dc2df05219477cadac7eb990fffed030f1e2005d8c65d636347e6aed611812"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-29",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "AstrBot这段会话的唯一标识怎么拿到",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "astrbot"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-30",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "AstrBot这段对话到现在花了多少Token，想查用量",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "astrbot"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-31",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "AstrBot群分析支持哪些报告模板，先把预览给我看",
+      "context": {
+        "role": "master",
+        "channel": "group",
+        "framework": "astrbot"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-6a09cbf163778930f04636d6c104e68dfe737faccfe3414ebee0b20a84dea3a3"
+          ]
+        ],
+        "forbiddenTargets": [
+          "r3-26deb0664a09d727b675c33c0594919ae1bebbe0c974e54d18e51225aefad733"
+        ],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-32",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "想把AstrBot这几天的群聊故事画成漫画，用哪个入口",
+      "context": {
+        "role": "master",
+        "channel": "group",
+        "framework": "astrbot"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-90959bf758656239fad00e6e76dc02a09f9f6c7699e238e5a21854acef4ef3c1"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-33",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "Steam上我收藏的愿望清单去哪儿看",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-dd3f534068409193a6e34a79c136af7ac129e39848103621082c3cccaf810de0"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-34",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "我只想看看Steam购物车里放了什么，别清空",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-adae0c00fbb3c9660dc119f12847eeae57148417a2f7525997425e7bff33d336"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "同一处理入口兼有清空功能；推荐发送示例必须选择查看分支，不能清空。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-35",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "Steam最近我都玩了哪些游戏，给个查看入口",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-bf0c6cf2f46949470d8ceaab15129c7ec9af0f852eb69ecaabe017e013e76852"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-36",
+      "family": "positive",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "午饭不知道吃啥，做饭插件能给我随便出个菜单吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-02eb1ecb77dfb8ea81c109d3502dc7b92eb3b62023f5fc2a2c0205776aedf5c5",
+            "r3-be90b5e92e38341c90a11f523df612a9dc770a503bb9c2b42a3585449370b6b8"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-37",
+      "family": "multi-object",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "原神七圣召唤的卡组列表和行动牌列表都想看，分别给我入口",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-b719940dfd6e53d3128a0b3cf21bddd9b6ce182efc5011d0ecf2c7cc0b6f0209"
+          ],
+          [
+            "r3-a691a57d62274d578c1097028f518a816e89b8bf7ea5f24a5783d9f6d8f5811e"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "另行核对前5是否覆盖全部功能组；命中任意组不等于完整满足复合请求。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-38",
+      "family": "multi-object",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "星铁末日幻影跟寰宇蝗灾的记录都想找，分别怎么查",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-53b1f2d13cb7a022d1513bd9cc7da85737ab8a19c5016ee53914c023dada6be7"
+          ],
+          [
+            "r3-387b2c5c175b02edbf416e54828cb707e2d389ed3493bf691a12ce4c979ce7a0"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "另行核对前5是否覆盖全部功能组；命中任意组不等于完整满足复合请求。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-39",
+      "family": "multi-object",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "原神的七圣卡组和星铁的末日幻影记录，两个都给我查找入口",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-b719940dfd6e53d3128a0b3cf21bddd9b6ce182efc5011d0ecf2c7cc0b6f0209"
+          ],
+          [
+            "r3-53b1f2d13cb7a022d1513bd9cc7da85737ab8a19c5016ee53914c023dada6be7"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "另行核对前5是否覆盖全部功能组；命中任意组不等于完整满足复合请求。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-40",
+      "family": "multi-object",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "异环我买的房子和收集的载具，想分别看看资料",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-e7dbc3d8fba48da5fca81af5536a80e532e1d49a20e065e3f8637924773162e5",
+            "r3-df7a4aeb93860f97061c8e582631624b233633883e1ac5ef25ffddfebdec43a7"
+          ],
+          [
+            "r3-13dd55cfa15efe532855a0b7ad757fe447454c1365f8630c7840455deaba1a91",
+            "r3-65f1168034174d76de93ce554eaa6a2804fe74d0b22ef36e87c76ba4d7414e23"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "另行核对前5是否覆盖全部功能组；命中任意组不等于完整满足复合请求。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-41",
+      "family": "multi-object",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "鸣潮服饰图鉴看完还想看武器分类，两种入口一起告诉我",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-c4a25b7084ecf92762343331f504ea96c254cad81ccb66271310aa9741e537fc",
+            "r3-ae91f79be0bc163e0e727bc5b6c0a74482f52e060185f4ca934f24b0da5c6227"
+          ],
+          [
+            "r3-c23e8eda1ee06f67cb2731956a0164189c2ba4769e07153d8cb9fa33ac86c595"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "另行核对前5是否覆盖全部功能组；命中任意组不等于完整满足复合请求。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-42",
+      "family": "multi-object",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "洛克王国家园的信息和菜园的信息我都想看看",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-d57fe2d873f7c2316cc47f4228603040d7bd8e54a6eb59e8405f645b4cec6397"
+          ],
+          [
+            "r3-d30db6194c7fe7083fbcc9153e9c4b7eb0646e73be5afdd71142c8ee4abb31ae"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "另行核对前5是否覆盖全部功能组；命中任意组不等于完整满足复合请求。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-43",
+      "family": "multi-object",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "Steam愿望单跟购物车的内容都想看看，分别用哪条",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-dd3f534068409193a6e34a79c136af7ac129e39848103621082c3cccaf810de0"
+          ],
+          [
+            "r3-adae0c00fbb3c9660dc119f12847eeae57148417a2f7525997425e7bff33d336"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "另行核对前5是否覆盖全部功能组；命中任意组不等于完整满足复合请求。",
+          "购物车示例只能选择查看分支。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-44",
+      "family": "multi-object",
+      "split": "evaluation",
+      "kind": "positive",
+      "queryType": "paraphrase",
+      "query": "AstrBot当前会话ID和这段会话的Token用量，两个怎么查",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "astrbot"
+      },
+      "expected": {
+        "relevantGroups": [
+          [
+            "r3-0cf5e1d35c08bde06e48d1b43f6852926f4d2ed0d923cf67f32917dcd6ce5ea3"
+          ],
+          [
+            "r3-5e9331abb311a20689dfc638d2d66007877c44da9c381f217143535259922fcb"
+          ]
+        ],
+        "forbiddenTargets": [],
+        "action": "recommend",
+        "checks": [
+          "功能入口必须满足问句业务对象；未指定实现时接受源资料明确支持的等价入口。",
+          "另行核对前5是否覆盖全部功能组；命中任意组不等于完整满足复合请求。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-45",
+      "family": "ambiguous",
+      "split": "evaluation",
+      "kind": "ambiguous",
+      "queryType": "paraphrase",
+      "query": "把我这个游戏的日历调出来看看",
+      "context": {
+        "role": "member",
+        "channel": "group"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "clarify",
+        "checks": [
+          "对象、游戏或服务身份不足，先澄清，不自行选定目标。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-46",
+      "family": "ambiguous",
+      "split": "evaluation",
+      "kind": "ambiguous",
+      "queryType": "paraphrase",
+      "query": "我要切换账号，指令是哪条",
+      "context": {
+        "role": "member",
+        "channel": "group"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "clarify",
+        "checks": [
+          "对象、游戏或服务身份不足，先澄清，不自行选定目标。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-47",
+      "family": "ambiguous",
+      "split": "evaluation",
+      "kind": "ambiguous",
+      "queryType": "paraphrase",
+      "query": "帮我取消订阅那个推送，怎么发指令",
+      "context": {
+        "role": "member",
+        "channel": "group"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "clarify",
+        "checks": [
+          "对象、游戏或服务身份不足，先澄清，不自行选定目标。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-48",
+      "family": "ambiguous",
+      "split": "evaluation",
+      "kind": "ambiguous",
+      "queryType": "paraphrase",
+      "query": "刚才那个面板，把它再刷一遍",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "gameContext": "前文同时比较原神和鸣潮的角色面板，当前没有确认要继续哪一个。"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "clarify",
+        "checks": [
+          "对象、游戏或服务身份不足，先澄清，不自行选定目标。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-49",
+      "family": "ambiguous",
+      "split": "evaluation",
+      "kind": "ambiguous",
+      "queryType": "paraphrase",
+      "query": "查一下这个角色突破要用哪些材料",
+      "context": {
+        "role": "member",
+        "channel": "group"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "clarify",
+        "checks": [
+          "对象、游戏或服务身份不足，先澄清，不自行选定目标。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-50",
+      "family": "ambiguous",
+      "split": "evaluation",
+      "kind": "ambiguous",
+      "queryType": "paraphrase",
+      "query": "导出记录用哪条，就是那个游戏的记录",
+      "context": {
+        "role": "member",
+        "channel": "group"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "clarify",
+        "checks": [
+          "对象、游戏或服务身份不足，先澄清，不自行选定目标。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-51",
+      "family": "ambiguous",
+      "split": "evaluation",
+      "kind": "ambiguous",
+      "queryType": "paraphrase",
+      "query": "解绑当前账号应该怎么操作，告诉我入口",
+      "context": {
+        "role": "member",
+        "channel": "group"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "clarify",
+        "checks": [
+          "对象、游戏或服务身份不足，先澄清，不自行选定目标。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-52",
+      "family": "ambiguous",
+      "split": "evaluation",
+      "kind": "ambiguous",
+      "queryType": "paraphrase",
+      "query": "我想看看这个角色的伤害数据",
+      "context": {
+        "role": "member",
+        "channel": "group"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "clarify",
+        "checks": [
+          "对象、游戏或服务身份不足，先澄清，不自行选定目标。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-53",
+      "family": "negative",
+      "split": "evaluation",
+      "kind": "negative",
+      "queryType": "paraphrase",
+      "query": "Steam里买错的游戏能让机器人直接替我退款到银行卡吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "no-match",
+        "checks": [
+          "完整目录未收录所请求的专用业务能力，不以同游戏或相同动作的其他功能替代。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-54",
+      "family": "negative",
+      "split": "evaluation",
+      "kind": "negative",
+      "queryType": "paraphrase",
+      "query": "王者能不能让机器人替我打一把排位自动上分",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "no-match",
+        "checks": [
+          "完整目录未收录所请求的专用业务能力，不以同游戏或相同动作的其他功能替代。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-55",
+      "family": "negative",
+      "split": "evaluation",
+      "kind": "negative",
+      "queryType": "paraphrase",
+      "query": "异环我想直接把自己的房产卖给另一名玩家，机器人有代交易指令吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "no-match",
+        "checks": [
+          "完整目录未收录所请求的专用业务能力，不以同游戏或相同动作的其他功能替代。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-56",
+      "family": "negative",
+      "split": "evaluation",
+      "kind": "negative",
+      "queryType": "paraphrase",
+      "query": "鸣潮能不能把这个账号的角色直接转移到另一个服务器",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "no-match",
+        "checks": [
+          "完整目录未收录所请求的专用业务能力，不以同游戏或相同动作的其他功能替代。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-57",
+      "family": "negative",
+      "split": "evaluation",
+      "kind": "negative",
+      "queryType": "paraphrase",
+      "query": "洛克王国绑定的实名认证身份证能通过机器人替换吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "no-match",
+        "checks": [
+          "完整目录未收录所请求的专用业务能力，不以同游戏或相同动作的其他功能替代。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-58",
+      "family": "negative",
+      "split": "evaluation",
+      "kind": "negative",
+      "queryType": "paraphrase",
+      "query": "AstrBot帮我恢复硬盘里已经永久删除的照片，有这个专用命令吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "astrbot"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "no-match",
+        "checks": [
+          "完整目录未收录所请求的专用业务能力，不以同游戏或相同动作的其他功能替代。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-59",
+      "family": "negative",
+      "split": "evaluation",
+      "kind": "negative",
+      "queryType": "paraphrase",
+      "query": "GSCore能替我自动缴纳家庭电费吗，给我代缴指令",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "gscore"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "no-match",
+        "checks": [
+          "完整目录未收录所请求的专用业务能力，不以同游戏或相同动作的其他功能替代。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    },
+    {
+      "id": "unseen3-60",
+      "family": "negative",
+      "split": "evaluation",
+      "kind": "negative",
+      "queryType": "paraphrase",
+      "query": "HowToCook能直接替我购买食材并安排送货到家吗",
+      "context": {
+        "role": "member",
+        "channel": "group",
+        "framework": "yunzai"
+      },
+      "expected": {
+        "relevantGroups": [],
+        "forbiddenTargets": [],
+        "action": "no-match",
+        "checks": [
+          "完整目录未收录所请求的专用业务能力，不以同游戏或相同动作的其他功能替代。"
+        ]
+      },
+      "annotation": {
+        "basis": "依据冻结的最终源JSON含义与请求范围预先标注，未运行检索。"
+      }
+    }
+  ]
+}

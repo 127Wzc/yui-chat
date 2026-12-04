@@ -15,20 +15,44 @@ const option = (name, fallback) => args.includes(name) ? args[args.indexOf(name)
 const output = path.resolve(root, option("--output", "gscore-retrieval-results.json"))
 const firstRun = args.includes("--first-run")
 if (firstRun) await fs.stat(output).then(() => { throw new Error("First-run report already exists; use a different output for regressions") }, error => { if (error.code !== "ENOENT") throw error })
-const fixtureFile = path.resolve(root, option("--fixture", "scripts/fixtures/gscore-command-retrieval.json"))
+const fixtureFile = path.resolve(root, option("--fixture", "resources/benchmarks/command-retrieval-current.json"))
 const fixtureText = await fs.readFile(fixtureFile, "utf8")
-const fixture = JSON.parse(fixtureText)
+let fixture = JSON.parse(fixtureText)
+if (fixture.targets) {
+  const corpora = ["commands-prepared.json", "gscore-commands-prepared.json", "astrbot-commands-prepared.json"].map(name => ({ file: `resources/command-examples/${name}`, documentIds: "all" }))
+  const documents = []
+  for (const source of corpora) {
+    const bundle = JSON.parse(await fs.readFile(path.join(root, source.file), "utf8"))
+    source.sourceId = bundle.sourceId
+    documents.push(...bundle.documents.map(d => ({ ...d, sourceId: bundle.sourceId })))
+  }
+  const targets = new Map(fixture.targets.map(t => [t.id, t]))
+  const commandId = id => {
+    const target = targets.get(id), selector = target.selector
+    if (selector.commandId) return selector.commandId
+    const doc = documents.find(d => d.sourceId === "yunzai" && d.metadata.pluginKey === selector.pluginKey && d.metadata.fnc === selector.fnc && d.metadata.regexp === selector.regexp && (d.metadata.regexpFlags || "") === (selector.regexpFlags || ""))
+    assert(doc, `Unbound regression target ${id}`)
+    return doc.id
+  }
+  fixture = { version: 1, k: fixture.k, corpora, cases: fixture.cases.filter(c => c.regression).map(c => ({
+    id: c.id, family: c.family, split: c.split, scope: c.scope || "recommend", query: c.query, framework: c.context.framework,
+    expected: { acceptableIds: c.expected.relevantGroups.flat().map(commandId), forbiddenIds: c.expected.forbiddenTargets.map(commandId), requireHit: c.regression.requireHit, requireFirstHit: c.regression.requireFirstHit, empty: c.regression.empty, ...(c.regression.acceptableCommands.length ? { acceptableCommands: c.regression.acceptableCommands } : {}), ...(c.regression.framework ? { framework: c.regression.framework } : {}) },
+  })) }
+}
 const split = option("--split", "all")
 assert(["all", "development", "evaluation"].includes(split), "Unknown split")
 const cases = fixture.cases.filter(row => split === "all" || row.split === split)
 assert(cases.length, "Selected split is empty")
 const digest = value => crypto.createHash("sha256").update(value).digest("hex")
-const retrievalSources = ["command-framework", "command-request", "command-query-text", "command-query-service", "command-retrieval-text", "command-hybrid-retrieval", "document-retrieval"].map(name => `knowledge/${name}.ts`)
+const retrievalSources = ["command-framework", "command-game", "command-request", "command-query-text", "command-query-service", "command-retrieval-text", "command-hybrid-retrieval", "document-retrieval"].map(name => `knowledge/${name}.ts`)
 const retrievalSourceSha256 = Object.fromEntries(await Promise.all(retrievalSources.map(async file => [file, digest(await fs.readFile(path.join(root, file)))])))
 const frozenFile = option("--frozen-inputs", "")
 const frozen = frozenFile ? JSON.parse(await fs.readFile(path.resolve(root, frozenFile), "utf8")) : null
+// 直接使用正式源文件；摘要清单用于固定本轮回归输入，不回退旧快照。
 const assertFrozenInputs = async () => {
-  for (const [file, hash] of Object.entries(frozen?.files || {})) assert.equal(digest(await fs.readFile(path.resolve(root, file))), hash, `Frozen input changed: ${file}`)
+  for (const [file, hash] of Object.entries(frozen?.files || {})) {
+    assert.equal(digest(await fs.readFile(path.resolve(root, file))), hash, `Frozen input changed: ${file}`)
+  }
 }
 await assertFrozenInputs()
 assert.equal(fixture.version, 1)

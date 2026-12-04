@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url"
 
 // 仅校验静态基准和给定检索结果，不加载宿主、导入插件、运行指令或请求模型。
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const fixture = path.join(root, "scripts/fixtures/command-retrieval-source-benchmark.json")
+const fixture = path.join(root, "resources/benchmarks/command-retrieval-baseline.json")
 const digest = text => crypto.createHash("sha256").update(text).digest("hex")
 const selectorKey = value => JSON.stringify([value.pluginKey, value.fnc, value.regexp, value.regexpFlags || ""])
 const unique = rows => new Set(rows).size === rows.length
@@ -209,7 +209,8 @@ for (let i = 0; i < args.length; i++) {
   assert(args[i+1] && !args[i+1].startsWith("--"), `${flag} requires a value`)
   options[flag] = args[++i]
 }
-const raw = await fs.readFile(fixture,"utf8"), data = JSON.parse(raw)
+const data = JSON.parse(await fs.readFile(fixture,"utf8")).dataset
+const raw = JSON.stringify(data,null,2)+"\n"
 validate(data); selfTest()
 const hostRoot = path.resolve(options["--host-root"] || path.join(root,"../.."))
 const sources = {verified:[],missing:[],changed:[]}
