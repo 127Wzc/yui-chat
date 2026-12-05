@@ -138,6 +138,99 @@ try {
   assert.equal(invalidRevision.status,409)
   assert.equal((await fetchApi("/runs/builtin-20261123")).status,200)
 
+  // History and question pagination use the original snapshot, never today's bank.
+  for (const suffix of ["/dataset", "/runs", "/runs/builtin-20261123/summary", "/runs/builtin-20261123/cases"]) {
+    assert.equal((await fetch(origin+"/api/knowledge/evaluation"+suffix)).status,401)
+  }
+  assert.equal((await (await fetchApi("/dataset")).json()).revision, deleted.revision)
+  const sizes = {}, timings = {}
+  for (const [name,suffix] of Object.entries({summary:"/runs?page=1&pageSize=10",details:"/runs/builtin-20261123/cases?page=1&pageSize=20",full:"/runs/builtin-20261123"})) {
+    const start=performance.now(), text=await (await fetchApi(suffix)).text()
+    sizes[name]=Buffer.byteLength(text);timings[name]=Math.round((performance.now()-start)*10)/10
+  }
+  assert(sizes.summary<sizes.full/10 && sizes.details<sizes.full/2,"history and visible questions must be smaller than a full result")
+  const summarized=await knowledgeEvaluation.getRunSummary(imported.id)
+  for (const mode of Object.keys(importedRun.metrics)) {
+    const {meanLatencyMs,...metrics}=summarized.metrics[mode].all
+    assert.deepEqual(metrics,importedRun.metrics[mode].all,"pagination must not change scoring")
+    const times=importedRun.modes[mode].filter(r=>r.status==="ok"&&typeof r.latencyMs==="number").map(r=>r.latencyMs)
+    assert.equal(meanLatencyMs,times.reduce((a,b)=>a+b,0)/times.length)
+  }
+  const rawBefore=String((await sqliteClient.get("SELECT bundle_json FROM knowledge_evaluation_runs WHERE id=?",[imported.id])).bundle_json)
+  await sqliteClient.run("UPDATE knowledge_evaluation_runs SET summary_json='{}' WHERE id=?",[imported.id])
+  await knowledgeEvaluation.getRunSummary(imported.id)
+  assert.equal(String((await sqliteClient.get("SELECT bundle_json FROM knowledge_evaluation_runs WHERE id=?",[imported.id])).bundle_json),rawBefore,"legacy summary backfill preserves the original snapshot byte for byte")
+  const originalGet=sqliteClient.get.bind(sqliteClient)
+  sqliteClient.get=async(sql,...args)=>{assert(!/^SELECT bundle_json/.test(sql),"cached history must not read full result snapshots");return originalGet(sql,...args)}
+  try { await knowledgeEvaluation.listRuns();await knowledgeEvaluation.getRunSummary(imported.id) }
+  finally {sqliteClient.get=originalGet}
+  const paginationIds=[]
+  for(let i=0;i<12;i++) {
+    const {id}=await knowledgeEvaluation.importRun({dataset:modern,title:`分页样例 ${i}`,runs:modernBundle.runs})
+    paginationIds.push(id)
+    await sqliteClient.run("UPDATE knowledge_evaluation_runs SET created_at=? WHERE id=?",[2000000000000,id])
+  }
+  const historyPages=await Promise.all([1,2,3,4].map(page=>knowledgeEvaluation.listRuns({page,pageSize:4})))
+  const historyIds=historyPages.flatMap(p=>p.items.map(r=>r.id))
+  assert.equal(historyIds.length,15);assert.equal(new Set(historyIds).size,15,"equal timestamps paginate consistently without duplicate records")
+  assert.equal(historyIds.filter(id=>id==="builtin-20261123").length,1)
+  assert(historyPages.flatMap(p=>p.items).every(r=>!r.dataset&&!r.modes&&!r.manifest))
+  assert.equal((await knowledgeEvaluation.listRuns({pageSize:99999})).pageSize,50)
+  assert.equal((await knowledgeEvaluation.listRuns({page:99999,pageSize:4})).page,4)
+  for(const id of paginationIds)await sqliteClient.run("DELETE FROM knowledge_evaluation_runs WHERE id=?",[id])
+  const page1=await knowledgeEvaluation.getRunCases(imported.id),page2=await knowledgeEvaluation.getRunCases(imported.id,{page:2})
+  assert.equal(page1.dataset.cases.length,20);assert.equal(page2.dataset.cases[0].id,importedRun.dataset.cases[20].id)
+  assert.equal((await knowledgeEvaluation.getRunCases(imported.id,{pageSize:99999})).dataset.cases.length,50)
+  const pageCaseIds=new Set(page1.dataset.cases.map(c=>c.id))
+  assert(Object.values(page1.modes).flat().every(r=>pageCaseIds.has(r.caseId)&&r.results.length<=page1.dataset.k&&r.results.every(c=>!("regexp" in c))))
+  const expectedTargets=new Set(page1.dataset.cases.flatMap(c=>[...c.expected.relevantGroups.flat(),...c.expected.forbiddenTargets]))
+  assert.deepEqual(new Set(page1.dataset.targets.map(t=>t.id)),expectedTargets)
+  const modeRows=Object.fromEntries(Object.entries(importedRun.modes).map(([mode,rows])=>[mode,new Map(rows.map(r=>[r.caseId,r]))]))
+  const expectedByOutcome={
+    hit:c=>c.kind==="positive"&&modeRows["hybrid-rerank"].get(c.id)?.hit,
+    miss:c=>c.kind==="positive"&&!modeRows["hybrid-rerank"].get(c.id)?.hit,
+    regression:c=>c.kind==="positive"&&modeRows.hybrid.get(c.id)?.hit&&!modeRows["hybrid-rerank"].get(c.id)?.hit,
+    gain:c=>c.kind==="positive"&&!modeRows.hybrid.get(c.id)?.hit&&modeRows["hybrid-rerank"].get(c.id)?.hit,
+    empty:c=>!modeRows["hybrid-rerank"].get(c.id)?.results.length,
+    unexpected:c=>Object.values(modeRows).some(rows=>{const r=rows.get(c.id);return r?.status==="ok"&&(c.kind==="negative"&&r.results.length||r.matchedIds.some(id=>c.expected.forbiddenTargets.includes(id)))})
+  }
+  for(const [outcome,predicate] of Object.entries(expectedByOutcome)) {
+    const filtered=await knowledgeEvaluation.getRunCases(imported.id,{outcome,pageSize:50})
+    assert.equal(filtered.total,importedRun.dataset.cases.filter(predicate).length,`${outcome}: filtering cannot change the original result`)
+    assert(filtered.dataset.cases.every(predicate))
+  }
+  for(const mode of ["lexical","hybrid","hybrid-rerank"]) {
+    const selectedPage=await knowledgeEvaluation.getRunCases(imported.id,{mode,page:2})
+    assert.deepEqual(Object.keys(selectedPage.modes),[mode],"a strategy row loads only that strategy's results")
+    assert.equal(selectedPage.dataset.cases[0].id,importedRun.dataset.cases[20].id)
+    for(const outcome of ["hit","miss","empty","unexpected"]) {
+      const predicate=c=>{const r=modeRows[mode].get(c.id);if(r?.status!=="ok")return false
+        if(outcome==="hit"||outcome==="miss")return c.kind==="positive"&&r.hit===(outcome==="hit")
+        if(outcome==="empty")return !r.results.length
+        return c.kind==="negative"&&r.results.length||r.matchedIds.some(id=>c.expected.forbiddenTargets.includes(id))
+      }
+      const selected=await knowledgeEvaluation.getRunCases(imported.id,{mode,outcome,pageSize:50})
+      assert.equal(selected.total,importedRun.dataset.cases.filter(predicate).length,`${mode}/${outcome}: use the selected strategy's original score`)
+      assert(selected.dataset.cases.every(predicate))
+    }
+  }
+  assert.equal((await fetchApi(`/runs/${imported.id}/cases?mode=unknown`)).status,400)
+  const partial=await knowledgeEvaluation.importRun({dataset:modern,title:"未完成分页样例",runs:{lexical:[{caseId:externalCase.id,status:"error",results:[]}]}})
+  assert.equal((await knowledgeEvaluation.getRunCases(partial.id,{outcome:"unfinished"})).total,1)
+  assert.equal((await knowledgeEvaluation.getRunCases(partial.id,{outcome:"miss"})).total,0,"a failed or absent run is not a completed miss")
+  assert.equal((await knowledgeEvaluation.getRunCases(partial.id,{outcome:"unrun"})).total,0)
+  assert.equal((await knowledgeEvaluation.getRunCases(partial.id,{mode:"hybrid",outcome:"unrun"})).total,1)
+  assert.equal((await knowledgeEvaluation.getRunCases(partial.id,{mode:"lexical",outcome:"unrun"})).total,0)
+  assert.equal((await knowledgeEvaluation.getRunSummary(partial.id)).metrics.lexical.all.meanLatencyMs,null)
+  await sqliteClient.run("DELETE FROM knowledge_evaluation_runs WHERE id=?",[partial.id])
+  const searched=await (await fetchApi(`/runs/${imported.id}/cases?kind=positive&q=${encodeURIComponent(importedRun.dataset.cases[0].id)}`)).json()
+  assert(searched.dataset.cases.every(c=>c.kind==="positive"))
+  assert.equal((await fetchApi("/runs/missing/summary")).status,404)
+  assert.equal((await fetchApi("/runs/missing/cases")).status,404)
+  assert.equal(JSON.stringify(await knowledgeEvaluation.exportRun(imported.id)),rawBefore,"paged reads leave exports unchanged")
+  await fs.mkdir(new URL("../output/",import.meta.url),{recursive:true})
+  await fs.writeFile(new URL("../output/evaluation-pagination-api.json",import.meta.url),JSON.stringify({fixture:"211-question built-in snapshot and isolated imported records",bytes:sizes,elapsedMs:timings,labelsChanged:false,externalModelCalls:0},null,2)+"\n")
+
   // A real HTTP adapter boundary, with no external model calls. The score is not
   // a quality claim: this fixture only verifies isolation, lifecycle and protocols.
   let modelCalls=0, delayed=false
@@ -198,8 +291,12 @@ try {
   const finished=await waitRun(started.id)
   assert.equal(finished.status,"completed",JSON.stringify(finished))
   const result=await knowledgeEvaluation.getRun(started.id)
+  const resultSummary=await knowledgeEvaluation.getRunSummary(started.id)
   for(const mode of ["lexical","hybrid","hybrid-rerank"]){
     assert.equal(result.modes[mode].length,small.cases.length)
+    const {meanLatencyMs,...summaryMetrics}=resultSummary.metrics[mode].all
+    assert.deepEqual(summaryMetrics,result.metrics[mode].all,"worker results and cached summary must be saved together")
+    assert.equal(typeof meanLatencyMs,"number")
     for(const [caseId,framework] of [["gscore-help-exact","gscore"],["astrbot-stats-exact","astrbot"],["gscore-knowledge-search","gscore"]]){
       const row=result.modes[mode].find(r=>r.caseId===caseId)
       assert(row.hit,`${mode}: external command must be scored by its real permanent ID`)
@@ -232,7 +329,7 @@ try {
   await assert.rejects(()=>fs.access(orphan))
   assert.equal((await knowledgeEvaluation.overview()).runs.find(r=>r.id===imported.id).status,"interrupted")
   assert.equal(modelCalls,callsBeforeRecovery,"crash recovery must not restart model calls")
-  console.log("ok knowledge evaluation: baseline scores, revision conflicts, immutable history, imports, auth/origin, isolated real-protocol job, cancellation and cleanup")
+  console.log("ok knowledge evaluation: unchanged scores/exports, cached summaries, history/detail pagination, filters, auth/origin, isolated real-protocol job, cancellation and cleanup")
   if(process.argv.includes("--preview")) {
     delayed=false
     await sqliteClient.run("DELETE FROM knowledge_evaluation_state")

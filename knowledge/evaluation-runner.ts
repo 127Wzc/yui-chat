@@ -6,7 +6,7 @@ import type { ChildProcess } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { configStore, tempDir } from "../config/store.js"
 import { sqliteClient } from "../core/storage/sqlite/client.js"
-import { knowledgeEvaluation, evaluationModes, evaluationSelectorKey, matchesEvaluationSelector } from "./evaluation.js"
+import { knowledgeEvaluation, evaluationModes, evaluationSelectorKey, matchesEvaluationSelector, summarizeEvaluation } from "./evaluation.js"
 import { hostRuntime } from "../core/runtime/host-runtime.js"
 import { errorSummary } from "../core/shared/error-details.js"
 
@@ -58,7 +58,7 @@ export const evaluationRunner = {
       if (hash([state.fingerprint, state.revision, signedModelSignature]) !== plan.signature) fail("题库或模型配置已变化，请重新核对评测范围", 409)
       const bundle: Row = { schemaVersion: 1, title: `手动评测 · ${new Date().toISOString()}`, createdAt: new Date().toISOString(), dataset: state.dataset, manifest: { corpus: {}, bindings: [], plan }, runs: {} }
       await sqliteClient.run("UPDATE knowledge_evaluation_runs SET status='interrupted',error='进程已中断，未自动续跑模型请求' WHERE status IN ('queued','running')")
-      await sqliteClient.run("INSERT INTO knowledge_evaluation_runs(id,title,dataset_fingerprint,bundle_json,status,created_at) VALUES(?,?,?,?,'queued',?)", [id, bundle.title, state.fingerprint, JSON.stringify(bundle), Date.now()])
+      await sqliteClient.run("INSERT INTO knowledge_evaluation_runs(id,title,dataset_fingerprint,bundle_json,status,created_at,summary_json) VALUES(?,?,?,?,'queued',?,?)", [id, bundle.title, state.fingerprint, JSON.stringify(bundle), Date.now(), JSON.stringify(summarizeEvaluation(bundle))])
       const task = { id, cancelled: false } as NonNullable<typeof active>
       active = task
       // The background promise owns its complete lifecycle and failure persistence.
@@ -102,7 +102,7 @@ async function execute(task: NonNullable<typeof active>, bundle: Row, modelSigna
     })
     const inputFile = path.join(directory, "input.json")
     await fs.writeFile(inputFile, JSON.stringify({ dataset: bundle.dataset, manifest: bundle.manifest, modelSignature }), { mode: 0o600 })
-    await sqliteClient.run("UPDATE knowledge_evaluation_runs SET status='running',bundle_json=? WHERE id=?", [JSON.stringify(bundle), task.id])
+    await sqliteClient.run("UPDATE knowledge_evaluation_runs SET status='running',bundle_json=?,summary_json=? WHERE id=?", [JSON.stringify(bundle), JSON.stringify(summarizeEvaluation(bundle)), task.id])
     for (const [index, mode] of evaluationModes.entries()) {
       stage = `执行 ${mode}`
       if (task.cancelled) break
@@ -132,7 +132,7 @@ async function execute(task: NonNullable<typeof active>, bundle: Row, modelSigna
       if (progressError) throw progressError
       task.child = undefined
       try { bundle.runs[mode] = JSON.parse(await fs.readFile(resultFile, "utf8")) } catch (error) { if ((error as Row).code !== "ENOENT") throw error }
-      await sqliteClient.run("UPDATE knowledge_evaluation_runs SET bundle_json=? WHERE id=?", [JSON.stringify(bundle), task.id])
+      await sqliteClient.run("UPDATE knowledge_evaluation_runs SET bundle_json=?,summary_json=? WHERE id=?", [JSON.stringify(bundle), JSON.stringify(summarizeEvaluation(bundle)), task.id])
       if (exitCode && !task.cancelled) throw new Error("requested branch failed")
     }
     await sqliteClient.run("UPDATE knowledge_evaluation_runs SET status=?,error=? WHERE id=?", [task.cancelled ? "cancelled" : "completed", task.cancelled ? "用户取消；已完成的分组结果保留" : "", task.id])

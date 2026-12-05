@@ -468,6 +468,7 @@ export const SectionNav = defineComponent({
 // 分页列表：scoped slot 提供 { item, index }；内置图标分页条与空态。
 export const PagedList = defineComponent({
   name: "PagedList",
+  emits: ["page-change"],
   props: {
     rows: { type: Array, default: () => [] },
     pageSize: { type: Number, default: 8 },
@@ -494,6 +495,7 @@ export const PagedList = defineComponent({
   methods: {
     go(target: unknown) {
       this.page = Math.min(Math.max(1, Number(target) || 1), this.info.pages)
+      this.$emit("page-change", this.info.current)
     },
   },
   template: `

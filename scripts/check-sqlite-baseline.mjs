@@ -47,10 +47,21 @@ try {
   state = new Database(path.join(root, "state.sqlite3"))
   state.pragma("foreign_keys = ON")
   const stateMigrations = runStateMigrations(state)
-  assert.deepEqual(stateMigrations.map(row => row.id), ["001-baseline.sql", "002-tool-call-events.sql", "003-model-call-snapshots.sql", "004-conversation-state.sql", "005-log-session.sql", "006-extension-installations.sql", "007-cosine-retrieval.sql", "008-command-import.sql", "009-command-availability.sql", "010-memory-portraits.sql", "011-memory-maintenance.sql", "012-memory-maintenance-single-pass.sql", "013-memory-token-limits.sql", "014-memory-maintenance-review.sql", "015-memory-incremental-updates.sql", "016-langfuse.sql", "017-knowledge-evaluation.sql", "018-knowledge-vector-integrity.sql"], "state database must apply the baseline, combined tool/runtime, model snapshot, and conversation state migrations")
+  assert.deepEqual(stateMigrations.map(row => row.id), ["001-baseline.sql", "002-tool-call-events.sql", "003-model-call-snapshots.sql", "004-conversation-state.sql", "005-log-session.sql", "006-extension-installations.sql", "007-cosine-retrieval.sql", "008-command-import.sql", "009-command-availability.sql", "010-memory-portraits.sql", "011-memory-maintenance.sql", "012-memory-maintenance-single-pass.sql", "013-memory-token-limits.sql", "014-memory-maintenance-review.sql", "015-memory-incremental-updates.sql", "016-langfuse.sql", "017-knowledge-evaluation.sql", "018-knowledge-vector-integrity.sql", "019-knowledge-evaluation-summary.sql"], "state database must apply all published migrations")
   for (const table of STATE_TABLES) assert(tableNames(state).includes(table), `missing state table: ${table}`)
   for (const table of REMOVED_STATE_TABLES) assert(!tableNames(state).includes(table), `removed state table must not return: ${table}`)
   assert.equal(state.pragma("quick_check", { simple: true }), "ok", "baseline state database must pass quick_check")
+
+  // Reproduce an upgrade with existing history, rather than only a fresh schema.
+  state.exec("DROP INDEX knowledge_evaluation_runs_created; ALTER TABLE knowledge_evaluation_runs DROP COLUMN summary_json")
+  state.prepare("DELETE FROM schema_migrations WHERE id='019-knowledge-evaluation-summary.sql'").run()
+  state.prepare("INSERT INTO knowledge_evaluation_runs(id,title,dataset_fingerprint,bundle_json,created_at) VALUES('retained','history','fingerprint',?,1)").run('{ "dataset": {}, "runs": {} }')
+  const historyBefore = state.prepare("SELECT * FROM knowledge_evaluation_runs WHERE id='retained'").get()
+  runStateMigrations(state)
+  const { summary_json, ...historyAfter } = state.prepare("SELECT * FROM knowledge_evaluation_runs WHERE id='retained'").get()
+  assert.equal(summary_json, "{}")
+  assert.deepEqual(historyAfter, historyBefore, "summary migration must preserve all existing history fields")
+  assert(state.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='knowledge_evaluation_runs_created'").get())
 
   assert.deepEqual(columnNames(state, "conversations"), ["conversation_key", "history_json", "last_seen_at", "expires_at", "state_json"])
   assert(!columnNames(state, "knowledge_documents").includes("source_id"), "knowledge documents should use source_type/source_key instead of a source table")

@@ -11,6 +11,20 @@ export function registerKnowledgeEvaluationRoutes(app: RouteApp): void {
     overview.runs = overview.runs.map((run: Record<string, any>) => ({ ...run, status: ["queued", "running"].includes(run.status) && evaluationRunner.activeId() !== run.id ? "interrupted" : run.status }))
     res.json({ ok: true, ...overview })
   }))
+  app.get(`${base}/dataset`, auth, handleRoute(async (_req, res) => { res.json({ ok: true, ...await knowledgeEvaluation.current() }) }))
+  app.get(`${base}/runs`, auth, handleRoute(async (req, res) => {
+    const result = await knowledgeEvaluation.listRuns(req.query)
+    const actualStatus = (run: Record<string, any>) => ({ ...run, status: ["queued", "running"].includes(run.status) && evaluationRunner.activeId() !== run.id ? "interrupted" : run.status })
+    result.items = result.items.map(actualStatus)
+    if (result.active && evaluationRunner.activeId() !== result.active.id) result.active = null
+    res.json({ ok: true, ...result })
+  }))
+  app.get(`${base}/runs/:id/summary`, auth, handleRoute(async (req, res) => {
+    const run = await knowledgeEvaluation.getRunSummary(req.params.id, req.query.binding === "original" ? "original" : "audited")
+    if (["queued", "running"].includes(run.status) && evaluationRunner.activeId() !== run.id) run.status = "interrupted"
+    res.json({ ok: true, ...run })
+  }))
+  app.get(`${base}/runs/:id/cases`, auth, handleRoute(async (req, res) => { res.json({ ok: true, ...await knowledgeEvaluation.getRunCases(req.params.id, req.query) }) }))
   app.get(`${base}/plan`, auth, handleRoute(async (_req, res) => { res.json({ ok: true, plan: await evaluationRunner.plan() }) }, { errorStatus: 400 }))
   app.post(`${base}/start`, auth, handleRoute(async (req, res) => { res.json({ ok: true, ...await evaluationRunner.start(req.body) }) }, { errorStatus: 400 }))
   app.post(`${base}/runs/:id/cancel`, auth, handleRoute(async (req, res) => { res.json({ ok: true, ...evaluationRunner.cancel(req.params.id) }) }, { errorStatus: 400 }))

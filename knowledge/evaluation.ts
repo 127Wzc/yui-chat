@@ -151,8 +151,81 @@ export function scoreEvaluation(bundle: Row, binding = "audited"): Row {
   return { modes, metrics }
 }
 
+/** Derived display data only; original questions, answers and result snapshots stay unchanged. */
+export function summarizeEvaluation(bundle: Row, binding = "audited"): Row {
+  const { metrics } = scoreEvaluation(bundle, binding)
+  for (const mode of evaluationModes) if (metrics[mode]) {
+    const times = (bundle.runs[mode] || []).filter((r: Row) => r.status === "ok" && typeof r.latencyMs === "number" && Number.isFinite(r.latencyMs)).map((r: Row) => r.latencyMs)
+    metrics[mode].all.meanLatencyMs = times.length ? times.reduce((sum: number, n: number) => sum + n, 0) / times.length : null
+    metrics[mode] = { all: metrics[mode].all }
+  }
+  return { fingerprint: fingerprint(bundle.dataset), caseCount: bundle.dataset.cases.length, k: bundle.dataset.k, metrics }
+}
+let builtinSummary: Promise<Row> | null = null
+const summaryOfBuiltin = (): Promise<Row> => builtinSummary ||= baseline().then(bundle => summarizeEvaluation(bundle))
+const pageNumber = (value: unknown, fallback: number, max: number): number => Math.max(1, Math.min(max, Math.trunc(Number(value)) || fallback))
+function runMetadata(row: Row): Row {
+  return { id: row.id, title: row.title, createdAt: row.created_at, status: row.status, progress: JSON.parse(String(row.progress_json || "{}")), error: row.error || "", builtin: Boolean(row.builtin) }
+}
+async function storedSummary(row: Row): Promise<Row> {
+  const cached = JSON.parse(String(row.summary_json || "{}"))
+  if (typeof cached.caseCount === "number") return cached
+  const record = await sqliteClient.get("SELECT bundle_json FROM knowledge_evaluation_runs WHERE id=?", [row.id])
+  if (!record) fail("评测记录不存在", 404)
+  const summary = summarizeEvaluation(JSON.parse(String(record.bundle_json)))
+  // Completed historical snapshots are immutable. A concurrent worker's new
+  // summary takes precedence over this lazy upgrade of an older record.
+  await sqliteClient.run("UPDATE knowledge_evaluation_runs SET summary_json=? WHERE id=? AND summary_json='{}'", [JSON.stringify(summary), row.id])
+  return summary
+}
+
 export const knowledgeEvaluation = {
   current,
+  async listRuns(input: Row = {}): Promise<Row> {
+    const seed = await baseline(), summary = await summaryOfBuiltin()
+    const total = Number((await sqliteClient.get("SELECT count(*) n FROM knowledge_evaluation_runs"))?.n || 0) + 1
+    const pageSize = pageNumber(input.pageSize, 10, 50), page = Math.min(pageNumber(input.page, 1, 1000000), Math.max(1, Math.ceil(total / pageSize)))
+    const rows = await sqliteClient.all(`SELECT id,title,created_at,status,progress_json,error,summary_json,builtin FROM (
+      SELECT id,title,created_at,status,progress_json,error,summary_json,0 AS builtin FROM knowledge_evaluation_runs
+      UNION ALL SELECT ?,?,?,'completed','{}','',?,1
+    ) ORDER BY created_at DESC,id DESC LIMIT ? OFFSET ?`, [baselineId, seed.title, Date.parse(seed.createdAt), JSON.stringify(summary), pageSize, (page - 1) * pageSize])
+    const items = await Promise.all(rows.map(async row => ({ ...runMetadata(row), ...await storedOrBuiltin(row) })))
+    const active = await sqliteClient.get("SELECT id,title,created_at,status,progress_json,error FROM knowledge_evaluation_runs WHERE status IN ('queued','running') ORDER BY created_at DESC,id DESC LIMIT 1")
+    return { items, total, page, pageSize, active: active ? runMetadata(active) : null }
+  },
+  async getRunSummary(runId: string, binding = "audited"): Promise<Row> {
+    if (runId === baselineId) { const bundle = await baseline(); return { id: runId, title: bundle.title, createdAt: bundle.createdAt, status: "completed", builtin: true, ...(binding === "audited" ? await summaryOfBuiltin() : summarizeEvaluation(bundle, binding)) } }
+    const row = await sqliteClient.get("SELECT id,title,created_at,status,progress_json,error,summary_json FROM knowledge_evaluation_runs WHERE id=?", [runId])
+    if (!row) fail("评测记录不存在", 404)
+    const summary = binding === "audited" ? await storedSummary(row) : summarizeEvaluation(await this.exportRun(runId), binding)
+    return { ...runMetadata(row), ...summary }
+  },
+  async getRunCases(runId: string, input: Row = {}): Promise<Row> {
+    const run = await this.getRun(runId, input.binding === "original" ? "original" : "audited")
+    const selectedModes = input.mode ? [choice(input.mode, [...evaluationModes], "检索方式")] : [...evaluationModes]
+    const targets = new Map(run.dataset.targets.map((t: Row) => [t.id, t]))
+    const rows = Object.fromEntries(evaluationModes.map(mode => [mode, new Map((run.modes[mode] || []).map((r: Row) => [r.caseId, r]))])) as Record<string, Map<string, Row>>
+    const query = String(input.q || "").trim().toLowerCase().slice(0, 4000)
+    const filtered = run.dataset.cases.filter((c: Row) => {
+      if (input.kind && input.kind !== c.kind) return false
+      const expected = c.expected.relevantGroups.flat().map((id: string) => targets.get(id) as Row).filter(Boolean)
+      if (query && ![c.id, c.query, c.family, ...expected.map((t: Row) => `${t.example} ${t.meaning} ${t.pluginName}`)].join(" ").toLowerCase().includes(query)) return false
+      const a = rows.hybrid.get(c.id), b = rows["hybrid-rerank"].get(c.id), selected = rows[input.mode || "hybrid-rerank"].get(c.id)
+      if (input.outcome === "regression") return c.kind === "positive" && a?.status === "ok" && b?.status === "ok" && a.hit && !b.hit
+      if (input.outcome === "gain") return c.kind === "positive" && a?.status === "ok" && b?.status === "ok" && !a.hit && b.hit
+      if (input.outcome === "hit" || input.outcome === "miss") return c.kind === "positive" && selected?.status === "ok" && selected.hit === (input.outcome === "hit")
+      if (input.outcome === "empty") return selected?.status === "ok" && !selected.results.length
+      if (input.outcome === "unrun") return selectedModes.every(mode => !rows[mode].has(c.id))
+      if (input.outcome === "unfinished") return selectedModes.some(mode => rows[mode].get(c.id)?.status !== "ok")
+      if (input.outcome === "unexpected") return selectedModes.some(mode => { const r = rows[mode].get(c.id); return r?.status === "ok" && (c.kind === "negative" && r.results.length || r.matchedIds.some((id: string) => c.expected.forbiddenTargets.includes(id))) })
+      return true
+    })
+    const pageSize = pageNumber(input.pageSize, 20, 50), total = filtered.length
+    const page = Math.min(pageNumber(input.page, 1, 1000000), Math.max(1, Math.ceil(total / pageSize)))
+    const cases = filtered.slice((page - 1) * pageSize, page * pageSize), ids = new Set(cases.map((c: Row) => c.id))
+    const targetIds = new Set(cases.flatMap((c: Row) => [...c.expected.relevantGroups.flat(), ...c.expected.forbiddenTargets]))
+    return { id: runId, page, pageSize, total, totalAll: run.dataset.cases.length, dataset: { k: run.dataset.k, cases, targets: run.dataset.targets.filter((t: Row) => targetIds.has(t.id)) }, modes: Object.fromEntries(selectedModes.map(mode => [mode, (run.modes[mode] || []).filter((r: Row) => ids.has(r.caseId)).map((r: Row) => ({ ...r, results: r.results.slice(0, run.dataset.k).map((item: Row) => ({ id: item.id, framework: item.framework, pluginKey: item.pluginKey, fnc: item.fnc, suggestedCommand: item.suggestedCommand, rerankScore: item.rerankScore, vectorSimilarity: item.vectorSimilarity })) }))])) }
+  },
   async overview(): Promise<Row> {
     const state = await current(), seed = await baseline()
     const rows = await sqliteClient.all("SELECT id,title,dataset_fingerprint,created_at,status,progress_json,error FROM knowledge_evaluation_runs ORDER BY created_at DESC LIMIT 100")
@@ -173,7 +246,7 @@ export const knowledgeEvaluation = {
   },
   async importRun(value: unknown): Promise<Row> {
     const bundle = normalizeBundle(value), key = `run-${fingerprint(bundle).slice(0, 32)}`
-    await sqliteClient.run("INSERT OR IGNORE INTO knowledge_evaluation_runs(id,title,dataset_fingerprint,bundle_json,created_at) VALUES(?,?,?,?,?)", [key, bundle.title, fingerprint(bundle.dataset), JSON.stringify(bundle), Date.now()])
+    await sqliteClient.run("INSERT OR IGNORE INTO knowledge_evaluation_runs(id,title,dataset_fingerprint,bundle_json,created_at,summary_json) VALUES(?,?,?,?,?,?)", [key, bundle.title, fingerprint(bundle.dataset), JSON.stringify(bundle), Date.now(), JSON.stringify(summarizeEvaluation(bundle))])
     return { id: key }
   },
   async exportRun(runId: string): Promise<Row> {
@@ -195,4 +268,8 @@ export const knowledgeEvaluation = {
       return [{ selector: binding, example: command.suggestedCommand || "", meaning: command.description || row.title, pluginName: command.pluginName || command.pluginKey, declaredPermission: command.permission || "unknown", executionConditions: [], evidence: [] }]
     })
   },
+}
+
+async function storedOrBuiltin(row: Row): Promise<Row> {
+  return row.builtin ? summaryOfBuiltin() : storedSummary(row)
 }

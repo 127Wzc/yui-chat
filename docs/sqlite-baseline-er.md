@@ -12,6 +12,8 @@
 
 `018-knowledge-vector-integrity.sql` 增加 `knowledge_index_checks` 和 `knowledge_vector_checks`。前者保存各库最近一次完整性校验结果及巡检起始时间，用于跨重启延续日程和复用校验结果；`last_scan_at` 为检查快照时间，`inspection_json.reconciledAt` 为待办登记完成时间，只读检查不推进补齐日程。后者按文档保存内容与模型版本摘要、缺失块数、一次自动补偿额度及冷却时间。文档删除时通过外键清理该记录，失败待办丢失或宿主重启时仍保留补偿额度。
 
+`019-knowledge-evaluation-summary.sql`为`knowledge_evaluation_runs`增加`summary_json`和时间／ID排序索引，用于历史摘要分页。摘要随结果保存，旧记录首次读取时补存；不修改原始`bundle_json`或请求模型。内置成绩摘要仅在内存缓存。
+
 实线是数据库外键；虚线是同库内的投影或以业务键关联的关系（不以外键强制）。`memory_fts`、`knowledge_fts` 和每个 `vec_<space>` 均是可重建索引。
 
 ```mermaid
