@@ -422,11 +422,11 @@ export async function checkGroupContext(image) {
         const result = {id:`correction-${turn}`,text:"",stopReason:"tool_calls",usage:{input:1,output:1,total:2,source:"reported"}}
         if (turn===1) return {...result,toolCalls:[{id:"wrong-topic",name:"knowledge_manage",arguments:{action:"search",query:"Steam 特惠"}}]}
         if (turn===2) {
-          assert.equal(request.toolChoice,"required")
+          assert.equal(request.toolChoice,undefined)
           assert(request.tools.some(tool=>tool.name==="knowledge_manage"))
           return {...result,toolCalls:[{id:"correct-topic",name:"knowledge_manage",arguments:{action:"search",query:"瑞幸 小黄油拿铁"}}]}
         }
-        assert.equal(request.toolChoice?.name,"message_send", "only one correction opportunity is allowed")
+        assert.equal(request.toolChoice,undefined)
         return {...result,toolCalls:[{id:"deliver-corrected",name:"message_send",arguments:{parts:[{type:"text",text:"这是瑞幸的小黄油拿铁。"}]}}]}
       }
       const correctionConfig = structuredClone(next)

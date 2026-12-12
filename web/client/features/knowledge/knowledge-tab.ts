@@ -357,10 +357,10 @@ export const KnowledgeTab = {
         : null
     })
     const basePaneItems = computed(() => [
-      { value: "documents", label: "内容", description: "查看和修正原文", icon: "file", badge: selectedBase.value?.stats?.documents || 0 },
-      { value: "retrieval", label: "召回测试", description: "验证能否检索到", icon: "search" },
-      { value: "grants", label: "授权", description: "按角色、用户和群控制", icon: "key", badge: grants.value.length },
-      { value: "index", label: "索引", description: "检查异常和重建", icon: "activity", badge: indexJobs.value.length },
+      { value: "documents", label: "内容", icon: "file", badge: selectedBase.value?.stats?.documents || 0 },
+      { value: "retrieval", label: "召回测试", icon: "search" },
+      { value: "grants", label: "授权", icon: "key", badge: grants.value.length },
+      { value: "index", label: "索引", icon: "activity", badge: indexJobs.value.length },
     ])
 
     function baseHealth(base: KnowledgeBase = { id: "" }) {
@@ -882,10 +882,10 @@ export const KnowledgeTab = {
         <Field label="用途与适用场景" type="textarea" rows="3" v-model="draft.baseDescription" placeholder="说明收录范围，以及什么问题应该查询这个库" tip="工具目录提供简要用途，帮助模型选库；选中知识库后可查看完整说明。" />
         <Field label="字段说明" type="textarea" rows="4" v-model="draft.baseFieldDescription" placeholder="可选，说明正文中专用字段的含义" tip="最多 2000 字符。按知识库提供一次，供重排和回答参考；不写入分块，修改无需重建向量。" />
         <Field label="自动召回触发词" hint="逗号或换行" v-model="draft.baseTriggerWords" placeholder="例如：售后, 保修, 退换货" />
-        <div class="hint-banner ok"><Icon name="info" :size="14" /><span>新库默认只允许主人访问；可在“授权”页签中逐步开放给角色、用户或群。</span></div>
+        <HintBanner tone="ok" icon="info">新库默认只允许主人访问；可在“授权”页签中逐步开放给角色、用户或群。</HintBanner>
         <template #actions>
-          <button class="btn outline" type="button" @click="closeBaseEditor"><Icon name="x" :size="14" />取消</button>
-          <button class="btn primary" type="button" @click="saveBase"><Icon name="save" :size="14" />{{ draft.baseId ? '保存设置' : '创建知识库' }}</button>
+          <UiButton variant="outline" icon="x" @click="closeBaseEditor">取消</UiButton>
+          <UiButton variant="primary" icon="save" @click="saveBase">{{ draft.baseId ? '保存设置' : '创建知识库' }}</UiButton>
         </template>
       </SideDrawer>
 
@@ -899,10 +899,10 @@ export const KnowledgeTab = {
       >
         <Field label="内容标题" v-model="draft.sourceName" placeholder="给维护者看的清晰标题" />
         <Field label="原始内容" type="textarea" rows="18" v-model="draft.sourceContent" placeholder="粘贴文本或 Markdown；这里展示并保存完整原文" />
-        <div class="hint-banner" :class="draft.sourceContent.trim() ? 'ok' : 'warn'"><Icon :name="draft.sourceContent.trim() ? 'check' : 'alert'" :size="14" /><span>{{ draft.sourceContent.trim() ? '保存后可立即全文检索。' : '内容不能为空。' }}</span></div>
+        <HintBanner :tone="draft.sourceContent.trim() ? 'ok' : 'warn'" :icon="draft.sourceContent.trim() ? 'check' : 'alert'">{{ draft.sourceContent.trim() ? '保存后可立即全文检索。' : '内容不能为空。' }}</HintBanner>
         <template #actions>
-          <button class="btn outline" type="button" @click="closeDocumentEditor"><Icon name="x" :size="14" />取消</button>
-          <button class="btn primary" type="button" @click="ingestSource"><Icon name="save" :size="14" />{{ draft.documentId ? '保存并重新分块' : '添加并建立索引' }}</button>
+          <UiButton variant="outline" icon="x" @click="closeDocumentEditor">取消</UiButton>
+          <UiButton variant="primary" icon="save" @click="ingestSource">{{ draft.documentId ? '保存并重新分块' : '添加并建立索引' }}</UiButton>
         </template>
       </SideDrawer>
 
@@ -924,10 +924,10 @@ export const KnowledgeTab = {
           <Field label="限定群号" v-model="draft.grantGroupId" placeholder="留空表示不限定群" />
           <Field label="规则效果" type="select" :options="[{ value: 'allow', label: '允许访问' }, { value: 'deny', label: '拒绝访问（优先）' }]" v-model="draft.grantAccess" />
         </div>
-        <div class="hint-banner warn"><Icon name="alert" :size="14" /><span>只要同一用户命中一条拒绝规则，该知识库就不会对其开放。</span></div>
+        <HintBanner tone="warn" icon="alert">只要同一用户命中一条拒绝规则，该知识库就不会对其开放。</HintBanner>
         <template #actions>
-          <button class="btn outline" type="button" @click="closeGrantEditor"><Icon name="x" :size="14" />取消</button>
-          <button class="btn primary" type="button" @click="saveGrant"><Icon name="save" :size="14" />保存规则</button>
+          <UiButton variant="outline" icon="x" @click="closeGrantEditor">取消</UiButton>
+          <UiButton variant="primary" icon="save" @click="saveGrant">保存规则</UiButton>
         </template>
       </SideDrawer>
 

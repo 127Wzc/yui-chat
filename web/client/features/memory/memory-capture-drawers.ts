@@ -11,7 +11,7 @@ export const CaptureSettingField = {
     options: { type: Array, default: () => [] },
     rows: { type: Number, default: 8 },
   },
-  template: `<div class="capture-setting-field"><Field :label="label" :type="type" :options="options" :rows="rows" :model-value="view.captureDraft[fieldName]" @update:model-value="value => view.updateCaptureField(fieldName, value)" :description="view.captureFieldHint(fieldName)" /><div class="capture-setting-meta"><span class="capture-setting-source" :title="'系统默认：' + view.captureDefaultLabel(fieldName)">{{ view.captureFieldSource(fieldName) }}<span v-if="!view.captureDraft.useDefault[fieldName]"> · 默认 {{ view.captureDefaultLabel(fieldName) }}</span></span><button v-if="!view.captureDraft.useDefault[fieldName]" class="btn small ghost capture-reset" type="button" :aria-label="'将' + label + '恢复为系统默认'" @click="view.resetCaptureField(fieldName)"><Icon name="refresh" :size="12" />恢复默认</button></div></div>`,
+  template: `<div class="capture-setting-field"><Field :label="label" :type="type" :options="options" :rows="rows" :model-value="view.captureDraft[fieldName]" @update:model-value="value => view.updateCaptureField(fieldName, value)" :description="view.captureFieldHint(fieldName)" /><div class="capture-setting-meta"><span class="capture-setting-source" :title="'系统默认：' + view.captureDefaultLabel(fieldName)">{{ view.captureFieldSource(fieldName) }}<span v-if="!view.captureDraft.useDefault[fieldName]"> · 默认 {{ view.captureDefaultLabel(fieldName) }}</span></span><UiButton v-if="!view.captureDraft.useDefault[fieldName]" variant="ghost" small class="capture-reset" icon="refresh" :icon-size="12" :aria-label="'将' + label + '恢复为系统默认'" @click="view.resetCaptureField(fieldName)">恢复默认</UiButton></div></div>`,
 }
 
 // 记忆页的配置、重提炼和编辑抽屉；数据与动作由 MemoryTab 统一持有。
@@ -34,7 +34,7 @@ export const MemoryCaptureDrawers = {
       <div class="capture-settings-form">
         <section class="capture-global-defaults-entry">
           <p>未修改的字段会跟随系统更新。</p>
-          <button class="btn small ghost" type="button" @click="view.openSystemSettings('memory-capture')">全局默认设置<Icon name="chevron-right" :size="14" /></button>
+          <UiButton variant="ghost" small @click="view.openSystemSettings('memory-capture')">全局默认设置<Icon name="chevron-right" :size="14" /></UiButton>
         </section>
         <section class="capture-config-section">
           <Field label="群消息采集" type="switch" v-model="view.captureDraft.enabled" description="保存本群原始消息，供后台记忆提炼与画像使用。" />
@@ -65,7 +65,7 @@ export const MemoryCaptureDrawers = {
           </details>
         </section>
       </div>
-      <template #actions><span v-if="view.captureDraftDirty && view.captureDraftPolicy" class="muted tiny">有未保存的修改</span><button class="btn outline" type="button" @click="view.closeCaptureSettings"><Icon name="x" :size="14" />取消</button><button class="btn primary" type="button" :disabled="view.captureBusy" @click="view.saveCapturePolicy"><Icon name="save" :size="14" />{{ view.captureBusy ? '保存中…' : '保存配置' }}</button></template>
+      <template #actions><span v-if="view.captureDraftDirty && view.captureDraftPolicy" class="muted tiny">有未保存的修改</span><UiButton variant="outline" icon="x" @click="view.closeCaptureSettings">取消</UiButton><UiButton variant="primary" icon="save" :disabled="view.captureBusy" @click="view.saveCapturePolicy">{{ view.captureBusy ? '保存中…' : '保存配置' }}</UiButton></template>
     </SideDrawer>
 
     <SideDrawer
@@ -79,8 +79,8 @@ export const MemoryCaptureDrawers = {
     >
       <section class="reextract-dialog-body">
         <div class="form-grid two">
-          <label class="field"><span class="field-label">起始时间</span><input class="input" type="datetime-local" v-model="view.reextractStart" @change="view.previewReextraction()" /></label>
-          <label class="field"><span class="field-label">结束时间</span><input class="input" type="datetime-local" v-model="view.reextractEnd" @change="view.previewReextraction()" /></label>
+          <Field label="起始时间" type="datetime-local" v-model="view.reextractStart" @change="view.previewReextraction()" />
+          <Field label="结束时间" type="datetime-local" v-model="view.reextractEnd" @change="view.previewReextraction()" />
         </div>
         <div v-if="view.reextractPlan" class="reextract-plan-summary">
           <span><b>{{ view.reextractPlan.dayCount }}</b> 个自然日</span>
@@ -93,7 +93,7 @@ export const MemoryCaptureDrawers = {
         </div>
         <p class="capture-action-note">已有事实会按稳定事实键合并、强化或修改，不会简单重复新增；原始消息不会被删除。</p>
       </section>
-      <template #actions><button class="btn outline" type="button" @click="view.showReextractDialog = false">取消</button><button class="btn primary" type="button" :disabled="view.reextractBusy || !view.reextractPlan?.selectedMessageCount" @click="view.confirmReextraction"><Icon name="sparkles" :size="14" />{{ view.reextractBusy ? '创建中…' : '创建重提炼任务' }}</button></template>
+      <template #actions><UiButton variant="outline" @click="view.showReextractDialog = false">取消</UiButton><UiButton variant="primary" icon="sparkles" :disabled="view.reextractBusy || !view.reextractPlan?.selectedMessageCount" @click="view.confirmReextraction">{{ view.reextractBusy ? '创建中…' : '创建重提炼任务' }}</UiButton></template>
     </SideDrawer>
 
     <SideDrawer
@@ -130,12 +130,12 @@ export const MemoryCaptureDrawers = {
           </article>
         </div>
         <p v-else-if="!view.memoryDetailLoading && !view.memoryDetailError" class="memory-source-empty"><Icon name="message" :size="20" /><span>暂无关联消息</span><small>手动添加、画像编辑和平台资料同步通常没有聊天原文证据。</small></p>
-        <div v-if="view.memoryDetailError" class="memory-source-error" role="alert"><span>{{ view.memoryDetailError }}</span><button class="btn small outline" type="button" @click="view.loadMemoryDetail(view.memorySources.items.length ? view.memorySources.page + 1 : 1)">重试加载</button></div>
-        <button v-else-if="view.memorySources.items.length < view.memorySources.total" class="btn small outline memory-source-more" type="button" :disabled="view.memoryDetailLoading" @click="view.loadMemoryDetail(view.memorySources.page + 1)">加载更多来源（已显示 {{ view.memorySources.items.length }} / {{ view.memorySources.total }}）</button>
+        <div v-if="view.memoryDetailError" class="memory-source-error" role="alert"><span>{{ view.memoryDetailError }}</span><UiButton variant="outline" small @click="view.loadMemoryDetail(view.memorySources.items.length ? view.memorySources.page + 1 : 1)">重试加载</UiButton></div>
+        <UiButton v-else-if="view.memorySources.items.length < view.memorySources.total" variant="outline" small class="memory-source-more" :disabled="view.memoryDetailLoading" @click="view.loadMemoryDetail(view.memorySources.page + 1)">加载更多来源（已显示 {{ view.memorySources.items.length }} / {{ view.memorySources.total }}）</UiButton>
       </section>
       <template #actions>
-        <button class="btn outline" type="button" @click="view.closeMemoryEditor"><Icon name="x" :size="14" />取消</button>
-        <button v-if="view.memoryDetail?.lifecycle?.validity === 'pending'" class="btn outline" type="button" :disabled="view.busy || view.memoryDetailLoading || Boolean(view.memoryDetailError)" @click="view.resolveMemory('keep')">保留原状态</button><button v-if="view.memoryDetail?.lifecycle?.validity === 'pending'" class="btn primary" type="button" :disabled="view.busy || view.memoryDetailLoading || Boolean(view.memoryDetailError) || view.memoryDetail.conflictsTruncated" @click="view.resolveMemory('accept')">采纳为当前事实</button><button v-else class="btn primary" type="button" :disabled="view.busy || view.memoryDetailLoading || Boolean(view.memoryDetailError)" @click="view.saveMemory()"><Icon name="save" :size="14" />保存记忆</button>
+        <UiButton variant="outline" icon="x" @click="view.closeMemoryEditor">取消</UiButton>
+        <UiButton v-if="view.memoryDetail?.lifecycle?.validity === 'pending'" variant="outline" :disabled="view.busy || view.memoryDetailLoading || Boolean(view.memoryDetailError)" @click="view.resolveMemory('keep')">保留原状态</UiButton><UiButton v-if="view.memoryDetail?.lifecycle?.validity === 'pending'" variant="primary" :disabled="view.busy || view.memoryDetailLoading || Boolean(view.memoryDetailError) || view.memoryDetail.conflictsTruncated" @click="view.resolveMemory('accept')">采纳为当前事实</UiButton><UiButton v-else variant="primary" icon="save" :disabled="view.busy || view.memoryDetailLoading || Boolean(view.memoryDetailError)" @click="view.saveMemory()">保存记忆</UiButton>
       </template>
     </SideDrawer>
 
@@ -158,8 +158,8 @@ export const MemoryCaptureDrawers = {
       </div>
       <Field label="备注" type="textarea" :rows="4" v-model="view.draft.profileNotes" />
       <template #actions>
-        <button class="btn outline" type="button" @click="view.closeProfileEditor"><Icon name="x" :size="14" />取消</button>
-        <button class="btn primary" type="button" :disabled="view.busy" @click="view.saveProfile"><Icon name="save" :size="14" />保存画像</button>
+        <UiButton variant="outline" icon="x" @click="view.closeProfileEditor">取消</UiButton>
+        <UiButton variant="primary" icon="save" :disabled="view.busy" @click="view.saveProfile">保存画像</UiButton>
       </template>
     </SideDrawer>
   `,

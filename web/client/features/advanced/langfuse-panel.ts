@@ -65,7 +65,7 @@ export const LangfusePanel = {
       </header>
 
       <div v-if="section === 'connection'" class="langfuse-section-stack">
-        <div class="settings-toggle-item"><div><strong>启用远端上报</strong><small>同一会话持续关联，结束对话后创建新的 Trace。</small></div><Switch tip="启用远端上报" :model-value="draft.enabled" @update:model-value="draft.enabled = $event" /></div>
+        <Field type="switch" label="启用远端上报" description="同一会话持续关联，结束对话后创建新的 Trace。" v-model="draft.enabled" />
         <Field v-model="draft.baseUrl" label="服务地址" type="url" placeholder="https://jp.cloud.langfuse.com" description="默认日本 JP；也可填写其他地区或私有部署的服务根地址，支持端口和代理路径。" />
         <div class="langfuse-form-grid">
           <Field v-model="draft.publicKey" label="Public Key" type="password" placeholder="pk-lf-…" :description="config.publicKey ? '已配置，留空保留' : '在该服务的 Langfuse 项目设置中创建项目密钥。'" />
@@ -85,7 +85,7 @@ export const LangfusePanel = {
           <Field v-model="draft.monthlyUnitLimit" label="每月 Units 上限" type="number" description="0–50000；达到后暂停新增记录，按 UTC 自然月重新计算。" />
           <p class="muted small">默认预留 45,000 Units，给后续评分与其他用量留出空间。实际消耗以 Cloud Usage 为准。</p>
         </div>
-        <div class="settings-toggle-item"><div><strong>上传输入与输出正文</strong><small>用于排查回答与质量评测；上传前脱敏并限长，图片、Base64 和向量不上传。</small></div><Switch tip="上传输入与输出正文" :model-value="draft.captureContent" @update:model-value="draft.captureContent = $event" /></div>
+        <Field type="switch" label="上传输入与输出正文" description="用于排查回答与质量评测；上传前脱敏并限长，图片、Base64 和向量不上传。" v-model="draft.captureContent" />
       </div>
 
       <div v-else class="langfuse-section-stack">
@@ -103,7 +103,7 @@ export const LangfusePanel = {
         </Collapse>
       </div>
 
-      <footer v-if="section !== 'status'" class="langfuse-save-bar"><span class="muted small">{{ dirty ? '有未保存的更改' : '设置已同步' }}</span><button class="btn primary" type="button" :disabled="!dirty || saving" @click="save"><Icon name="save" :size="14" />{{ saving ? '保存中…' : '保存设置' }}</button></footer>
+      <SaveBar v-if="section !== 'status'" label="保存设置" :dirty="dirty" :saving="saving" :disabled="!dirty" @save="save" />
     </section>
   `,
 }

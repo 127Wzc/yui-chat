@@ -154,6 +154,7 @@ export async function executeToolRound(options: {
     })
     let result: UnknownRecord
     let executionRecord: UnknownRecord
+    let observedMetadata: UnknownRecord = {}
     const name = callName(call)
     const decision = text(guard.decision)
     toolContext.onProgress?.({ type: "tool-start", id: text(call.id), round, name, arguments: callArguments(call), decision })
@@ -176,6 +177,7 @@ export async function executeToolRound(options: {
             const backgroundModelCallId = text(record(record(toolContext.observability).trace).currentModelCallId || record(toolContext.observability).modelCallId)
             const execution = {
               ...executionContext,
+              recordMetadata(metadata: UnknownRecord) { observedMetadata = { ...observedMetadata, ...record(metadata) } },
               runtime,
               operationId: operationId(guard),
               toolName: name,
@@ -348,6 +350,7 @@ export async function executeToolRound(options: {
         retryAllowed: executionRecord.retryAllowed !== false,
         resultFingerprint: text(executionRecord.resultFingerprint),
         ...record(executionRecord.metadata),
+        ...observedMetadata,
       },
     })
     const historyResultText = toolHistoryText(rawResultText)

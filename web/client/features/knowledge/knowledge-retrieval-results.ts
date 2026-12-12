@@ -55,7 +55,7 @@ export const KnowledgeRetrievalResults = defineComponent({
       { value: "overview", label: "总览对比", count: candidates.value.length },
       { value: "direct", label: "直接召回", count: directRows.value.length },
       { value: "reranked", label: "重排结果", count: succeeded.value ? rerankedRows.value.length : "—" },
-    ])
+    ].map(item => ({ ...item, tabId: "knowledge-recall-" + item.value, controls: "knowledge-recall-panel" })))
     watch(() => props.trace, () => {
       view.value = "overview"
       sortKey.value = succeeded.value ? "rerankScore" : "score"
@@ -127,24 +127,28 @@ export const KnowledgeRetrievalResults = defineComponent({
         <p v-if="diagnostics?.fallbackReasons?.length" class="muted tiny">降级原因：{{ diagnostics.fallbackReasons.join('；') }}</p>
       </div>
       <div class="knowledge-retrieval-viewbar">
-        <div class="segmented" role="tablist" aria-label="召回结果查看方式"><button v-for="tab in tabItems" :key="tab.value" type="button" role="tab" :id="'knowledge-recall-' + tab.value" :aria-selected="view === tab.value" aria-controls="knowledge-recall-panel" :class="{active: view === tab.value}" @click="view = tab.value">{{ tab.label }} <span class="badge">{{ tab.count }}</span></button></div>
-        <label v-if="view !== 'overview'" class="knowledge-retrieval-fulltext"><input v-model="fullText" type="checkbox" />显示完整正文</label>
+        <TabBar class="segmented" label="召回结果查看方式" :items="tabItems" v-model="view" v-slot="{ item }">
+          {{ item.label }} <span class="badge">{{ item.count }}</span>
+        </TabBar>
+        <Checkbox v-if="view !== 'overview'" class="knowledge-retrieval-fulltext" v-model="fullText" label="显示完整正文" />
       </div>
       <div id="knowledge-recall-panel" role="tabpanel" :aria-labelledby="'knowledge-recall-' + view">
-        <div v-if="view === 'overview' && candidates.length" class="knowledge-retrieval-table-wrap">
+        <div v-if="view === 'overview' && candidates.length" class="table-scroll">
           <table class="knowledge-retrieval-table">
             <thead><tr><th v-for="column in columns" :key="column.key" :aria-sort="sortKey === column.key ? (sortDirection === 'asc' ? 'ascending' : 'descending') : 'none'"><button class="knowledge-retrieval-sort" type="button" :class="{active: sortKey === column.key}" :data-tip="column.tip" :aria-label="column.label + '，点击按' + (sortKey === column.key && sortDirection === 'asc' ? '降序' : '升序') + '排列'" @click="sortColumn(column.key)">{{ column.label }}<span aria-hidden="true">{{ sortKey === column.key ? (sortDirection === 'asc' ? '↑' : '↓') : '↕' }}</span></button></th></tr></thead>
-            <tbody><template v-for="item in visibleRows" :key="item.id">
-              <tr :class="{'is-expanded': expanded.includes(item.id)}">
-                <td class="knowledge-retrieval-title"><button type="button" :aria-expanded="expanded.includes(item.id)" @click="toggleExpanded(item.id)"><Icon :name="expanded.includes(item.id) ? 'chevron-down' : 'chevron-right'" :size="12" />{{ item.title }}</button><p class="muted tiny">{{ sourceLabel(item) }}</p></td>
-                <td>{{ percentage(item.lexicalRelevance) }}</td><td>{{ rank(item.recallRank) }}</td><td>{{ formatNumber(item.vectorSimilarity) }}</td><td>{{ formatNumber(item.score) }}</td><td>{{ rerankRank(item) }}<small class="knowledge-retrieval-rank-change">{{ rankChange(item) }}</small></td><td>{{ score(item) }}</td>
-                <td><span class="badge" :class="item.processingResult === 'returned' ? 'on' : ''" :data-tip="item.finalRank ? '实际返回第 ' + item.finalRank + ' 条；同指令冲突仍遵循宿主顺序。' : undefined">{{ processingLabel(item) }}</span></td>
-              </tr>
-              <tr v-if="expanded.includes(item.id)" class="knowledge-retrieval-detail"><td colspan="8"><div><strong>完整正文 · {{ item.title }}</strong><p class="knowledge-retrieval-body">{{ item.content }}</p><p class="muted tiny">来源 {{ item.retrievalMethod || '未知' }} · 关键词路排名 {{ rank(item.keywordRank) }} · 向量路排名 {{ rank(item.vectorRank) }}<span v-if="item.finalRank"> · 实际返回 {{ rank(item.finalRank) }}</span></p><p v-if="item.fieldDescription" class="muted tiny">字段说明：{{ item.fieldDescription }}</p><p v-if="item.commandId" class="muted tiny">优先级 {{ item.metadata?.command?.priorityLabel || (item.metadata?.command?.priority ?? '未知') }} · 权限 {{ item.metadata?.command?.permission || '未知' }} · 处理函数 {{ item.metadata?.command?.fnc || '未知' }}</p><p v-if="item.commandId" class="muted tiny knowledge-retrieval-body">{{ item.metadata?.origin?.file || item.metadata?.command?.registrationKey || '未定位' }} · {{ item.metadata?.command?.regexp }}</p></div></td></tr>
-            </template></tbody>
+            <tbody>
+              <template v-for="item in visibleRows" :key="item.id">
+                <tr :class="{'is-expanded': expanded.includes(item.id)}">
+                  <td class="knowledge-retrieval-title"><button type="button" :aria-expanded="expanded.includes(item.id)" @click="toggleExpanded(item.id)"><Icon :name="expanded.includes(item.id) ? 'chevron-down' : 'chevron-right'" :size="12" />{{ item.title }}</button><p class="muted tiny">{{ sourceLabel(item) }}</p></td>
+                  <td>{{ percentage(item.lexicalRelevance) }}</td><td>{{ rank(item.recallRank) }}</td><td>{{ formatNumber(item.vectorSimilarity) }}</td><td>{{ formatNumber(item.score) }}</td><td>{{ rerankRank(item) }}<small class="knowledge-retrieval-rank-change">{{ rankChange(item) }}</small></td><td>{{ score(item) }}</td>
+                  <td><span class="badge" :class="item.processingResult === 'returned' ? 'on' : ''" :data-tip="item.finalRank ? '实际返回第 ' + item.finalRank + ' 条；同指令冲突仍遵循宿主顺序。' : undefined">{{ processingLabel(item) }}</span></td>
+                </tr>
+                <tr v-if="expanded.includes(item.id)" class="knowledge-retrieval-detail"><td colspan="8"><div><strong>完整正文 · {{ item.title }}</strong><p class="knowledge-retrieval-body">{{ item.content }}</p><p class="muted tiny">来源 {{ item.retrievalMethod || '未知' }} · 关键词路排名 {{ rank(item.keywordRank) }} · 向量路排名 {{ rank(item.vectorRank) }}<span v-if="item.finalRank"> · 实际返回 {{ rank(item.finalRank) }}</span></p><p v-if="item.fieldDescription" class="muted tiny">字段说明：{{ item.fieldDescription }}</p><p v-if="item.commandId" class="muted tiny">优先级 {{ item.metadata?.command?.priorityLabel || (item.metadata?.command?.priority ?? '未知') }} · 权限 {{ item.metadata?.command?.permission || '未知' }} · 处理函数 {{ item.metadata?.command?.fnc || '未知' }}</p><p v-if="item.commandId" class="muted tiny knowledge-retrieval-body">{{ item.metadata?.origin?.file || item.metadata?.command?.registrationKey || '未定位' }} · {{ item.metadata?.command?.regexp }}</p></div></td></tr>
+              </template>
+            </tbody>
           </table>
         </div>
-        <div v-else-if="visibleRows.length" class="knowledge-result-list">
+        <div v-else-if="visibleRows.length" class="list">
           <article v-for="(item, index) in visibleRows" :key="item.id" class="knowledge-result-card">
             <div class="item-head"><button class="knowledge-retrieval-card-title" type="button" :aria-expanded="fullText || expanded.includes(item.id)" @click="toggleExpanded(item.id)">{{ index + 1 }}. {{ item.title }}</button><span class="badge accent">{{ sourceLabel(item) }}</span></div>
             <p class="knowledge-retrieval-body" :class="{'is-preview': !fullText && !expanded.includes(item.id)}">{{ item.content }}</p>
@@ -152,10 +156,10 @@ export const KnowledgeRetrievalResults = defineComponent({
             <p class="muted tiny">关键词覆盖率 {{ percentage(item.lexicalRelevance) }} · 召回 {{ rank(item.recallRank) }} · 向量相似度 {{ formatNumber(item.vectorSimilarity) }} · 融合分 {{ formatNumber(item.score) }} · 重排 {{ rerankRank(item) }} · 重排分 {{ score(item) }}</p>
           </article>
         </div>
-        <div v-else class="provider-empty-state"><Icon name="search" :size="24" /><strong>{{ view === 'reranked' && !succeeded ? '本次没有重排结果' : '没有符合条件的内容' }}</strong><p>{{ view === 'reranked' && !succeeded ? rerankState + '，可切换直接召回查看结果。' : '请检查原文、索引或相关性阈值。' }}</p></div>
+        <EmptyState v-else icon="search" :title="view === 'reranked' && !succeeded ? '本次没有重排结果' : '没有符合条件的内容'" :description="view === 'reranked' && !succeeded ? rerankState + '，可切换直接召回查看结果。' : '请检查原文、索引或相关性阈值。'" />
       </div>
       <p class="muted tiny knowledge-retrieval-footer"><span v-if="view === 'overview'">全部 {{ candidates.length }} 条候选 · 当前按{{ currentSort }} · 未评分项始终置后。点击标题展开完整正文。</span>融合分与重排分尺度不同，不直接比较数值大小。</p>
     </div>
-    <div v-else class="provider-empty-state"><Icon name="search" :size="24" /><strong>还没有测试结果</strong><p>测试后可查看全部候选，以及召回与重排的排名和分数。</p></div>
+    <EmptyState v-else icon="search" title="还没有测试结果" description="测试后可查看全部候选，以及召回与重排的排名和分数。" />
   `,
 })

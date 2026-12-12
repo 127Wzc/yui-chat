@@ -1749,14 +1749,11 @@ export const MemoryTab = {
     <MemoryCaptureDrawers :view="memoryView" />
 
     <div class="memory-page">
-      <header class="ui-page-header">
-        <h2>记忆管理</h2>
-        <div class="row">
-          <button class="btn small outline" type="button" @click="openSystemSettings('memory-capture')"><Icon name="sliders" :size="14" />全局设置</button>
-          <button class="btn primary small" type="button" @click="openCaptureSettings(selectedPolicy)"><Icon name="settings" :size="14" />采集设置</button>
-        </div>
-      </header>
-      <SectionNav :model-value="activeWorkspace" @update:model-value="switchWorkspace" variant="tabs" label="记忆工作区" :items="[{ value: 'manage', label: '记忆', icon: 'database' }, { value: 'maintenance', label: '整理任务', icon: 'list' }, { value: 'extract', label: '提炼', icon: 'sparkles' }, { value: 'portrait-settings', label: '画像设置', icon: 'sliders' }]" />
+      <PageHeader title="记忆管理">
+        <UiButton variant="outline" small icon="sliders" @click="openSystemSettings('memory-capture')">全局设置</UiButton>
+        <UiButton variant="primary" small icon="gear" @click="openCaptureSettings(selectedPolicy)">采集设置</UiButton>
+      </PageHeader>
+      <TabBar class="section-nav" :model-value="activeWorkspace" @update:model-value="switchWorkspace" label="记忆工作区" :items="[{ value: 'manage', label: '记忆', icon: 'database' }, { value: 'maintenance', label: '整理任务', icon: 'list' }, { value: 'extract', label: '提炼', icon: 'sparkles' }, { value: 'portrait-settings', label: '画像设置', icon: 'sliders' }]" />
       <Panel flush class="memory-hub-workspace">
       <MemoryManageWorkspace :view="memoryView" />
       <MemoryExtractionWorkspace :view="memoryView" />

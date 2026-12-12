@@ -28,8 +28,8 @@ export const FiltersTab = {
     const enabledCount = computed(() => filters.value.filter(item => item.enabled === true).length)
     const implementationCount = computed(() => records(record(store.filters).implementations || record(store.filters).tools).filter(item => ["builtin", "custom"].includes(String(item.source))).length)
     const viewItems = computed(() => [
-      { value: "rules", label: "规则链", description: "按阶段与优先级安排处理顺序", icon: "filter", badge: enabledCount.value },
-      { value: "implementations", label: "代码实现", description: "维护内置与 Custom Filter 代码", icon: "cpu", badge: implementationCount.value },
+      { value: "rules", label: "规则链", icon: "filter", badge: enabledCount.value },
+      { value: "implementations", label: "代码实现", icon: "cpu", badge: implementationCount.value },
     ])
 
     function openImplementations(intent: UnknownRecord = {}): void {
@@ -41,9 +41,7 @@ export const FiltersTab = {
   },
   template: `
     <div class="stack">
-      <nav class="capability-mode-tabs" role="tablist" aria-label="代码过滤器分区">
-        <button v-for="item in viewItems" :key="item.value" type="button" role="tab" :aria-selected="activeView === item.value" :class="{ active: activeView === item.value }" @click="activeView = item.value"><Icon :name="item.icon" :size="15" /><span>{{ item.label }}</span><b>{{ item.badge }}</b></button>
-      </nav>
+      <TabBar class="capability-mode-tabs" label="代码过滤器分区" :items="viewItems" v-model="activeView" />
       <div class="section-stage capability-workspace">
         <div v-show="activeView === 'rules'" class="section-stage capability-source-stage"><MessageFiltersPanel @open-implementations="openImplementations" /></div>
         <div v-show="activeView === 'implementations'" class="section-stage capability-source-stage"><CustomFiltersPanel :create-intent="createIntent" /></div>

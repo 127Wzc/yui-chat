@@ -603,8 +603,8 @@ export const ExtensionPanel = {
   template: `
     <Panel title="扩展能力" icon="cpu">
       <template #actions>
-        <button class="btn primary small" type="button" @click="openCreate()"><Icon name="plus" :size="14" />新增扩展</button>
-        <button class="btn small outline" type="button" @click="openCreate('remote')"><Icon name="download" :size="14" />导入 Skill</button>
+        <UiButton variant="primary" small icon="plus" @click="openCreate()">新增扩展</UiButton>
+        <UiButton variant="outline" small icon="download" @click="openCreate('remote')">导入 Skill</UiButton>
       </template>
       <ExtensionCreateDrawer
         :open="showCreateDrawer" :create-mode="createMode" :create-mode-meta="createModeMeta"

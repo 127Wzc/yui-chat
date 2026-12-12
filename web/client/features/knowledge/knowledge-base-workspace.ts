@@ -73,10 +73,12 @@ export const KnowledgeBaseWorkspace = {
   ],
   template: `
     <div class="section-stage knowledge-stage">
-      <header class="ui-page-header">
-        <h2>知识库</h2>
-        <div class="row"><button class="btn small outline" type="button" @click="$emit('open-evaluation')"><Icon name="search" :size="14" />检索评测</button><button class="btn small outline" type="button" aria-haspopup="dialog" :aria-expanded="globalSettingsOpen" @click="$emit('open-global-settings')"><Icon name="sliders" :size="14" />全局配置</button><button class="btn small outline" type="button" @click="$emit('refresh-bases')"><Icon name="refresh" :size="14" />刷新</button><button class="btn primary small" type="button" @click="$emit('create-base')"><Icon name="plus" :size="14" />新建知识库</button></div>
-      </header>
+      <PageHeader title="知识库">
+        <UiButton variant="outline" small icon="search" @click="$emit('open-evaluation')">检索评测</UiButton>
+        <UiButton variant="outline" small icon="sliders" aria-haspopup="dialog" :aria-expanded="globalSettingsOpen" @click="$emit('open-global-settings')">全局配置</UiButton>
+        <UiButton variant="outline" small icon="refresh" @click="$emit('refresh-bases')">刷新</UiButton>
+        <UiButton variant="primary" small icon="plus" @click="$emit('create-base')">新建知识库</UiButton>
+      </PageHeader>
       <Dialog :open="globalSettingsOpen" title="知识库全局配置" description="所有知识库、帮助指令、AI 工具和自动召回共用。保存立即生效，无需重建索引。" size="lg" @close="$emit('close-global-settings')">
         <div class="form-grid dense knowledge-global-settings-fields">
           <Field label="每次召回上限" type="number" hint="1–20 条 · 默认 5" v-model="draft.retrievalResultLimit" :disabled="globalSettingsBusy" description="控制最终返回总数；调用方可请求更少，相关性不足时不凑满。" />
@@ -89,7 +91,7 @@ export const KnowledgeBaseWorkspace = {
           <Field label="重排返回上限" type="number" hint="1–20 条 · 默认 5" v-model="draft.retrievalRerankResultLimit" :disabled="globalSettingsBusy" description="仅重排成功时生效；最终数量取此值、召回上限和调用方请求数中的最小值。关闭或失败时沿用召回上限。" />
           <Field label="重排最低分（可选）" type="number" hint="默认 0.3" v-model="draft.retrievalRerankMinScore" :disabled="globalSettingsBusy" description="越高越相关；对话模型范围为 0–1，专用模型可能返回负分或大于 1 的原始分，请按模型调整。留空仅排序，与相关性阈值独立。" />
         </div>
-        <template #footer><button class="btn outline" type="button" :disabled="globalSettingsBusy" @click="$emit('close-global-settings')">取消</button><button class="btn primary" type="button" :disabled="globalSettingsBusy || !globalSettingsDirty" @click="$emit('save-global-settings')"><Icon name="save" :size="14" />{{ globalSettingsBusy ? '保存中…' : '保存全局配置' }}</button></template>
+        <template #footer><UiButton variant="outline" :disabled="globalSettingsBusy" @click="$emit('close-global-settings')">取消</UiButton><UiButton variant="primary" icon="save" :disabled="globalSettingsBusy || !globalSettingsDirty" @click="$emit('save-global-settings')">{{ globalSettingsBusy ? '保存中…' : '保存全局配置' }}</UiButton></template>
       </Dialog>
       <Panel flush>
         <div class="knowledge-console">
@@ -107,7 +109,7 @@ export const KnowledgeBaseWorkspace = {
                 </button>
               </div>
             </div>
-            <div v-else class="provider-empty-state"><Icon name="database" :size="24" /><strong>没有匹配的知识库</strong><p>清空搜索或新建一个知识库。</p></div>
+            <EmptyState v-else icon="database" title="没有匹配的知识库" description="清空搜索或新建一个知识库。" />
           </aside>
 
           <section v-if="selectedBase" class="knowledge-main">
@@ -115,8 +117,8 @@ export const KnowledgeBaseWorkspace = {
               <div class="knowledge-hero-head">
                 <div><div class="knowledge-hero-title">{{ selectedBase.name }}</div><p class="muted small">{{ selectedBase.description || '暂无描述；可补充收录范围和维护说明。' }}</p></div>
                 <div class="row-actions">
-                  <button v-if="selectedBase.id === 'builtin-commands'" class="btn small outline" type="button" @click="$emit('open-command-maintenance', selectedBase)"><Icon name="sliders" :size="14" />维护指令</button>
-                  <button v-if="!selectedBase.protected" class="btn small outline" type="button" @click="$emit('open-base-editor', selectedBase)"><Icon name="pencil" :size="14" />设置</button>
+                  <UiButton v-if="selectedBase.id === 'builtin-commands'" variant="outline" small icon="sliders" @click="$emit('open-command-maintenance', selectedBase)">维护指令</UiButton>
+                  <UiButton v-if="!selectedBase.protected" variant="outline" small icon="pencil" @click="$emit('open-base-editor', selectedBase)">设置</UiButton>
                   <IconButton v-if="!selectedBase.protected" icon="trash" tone="danger" tip="删除知识库" @click="$emit('delete-base', selectedBase)" />
                 </div>
               </div>
@@ -133,12 +135,12 @@ export const KnowledgeBaseWorkspace = {
               </div>
             </div>
 
-            <SectionNav class="knowledge-pane-switch" :model-value="activeBasePane" :items="basePaneItems" variant="tabs" label="当前知识库操作" @update:model-value="$emit('set-base-pane', $event)" />
+            <TabBar class="section-nav knowledge-pane-switch" :model-value="activeBasePane" :items="basePaneItems" label="当前知识库操作" @update:model-value="$emit('set-base-pane', $event)" />
 
             <section v-if="activeBasePane === 'documents'" class="knowledge-pane">
-              <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="file" :size="13" />内容列表</div><p class="muted tiny">指令下方显示插件、来源和方法；可按资料完整度排序，点击卡片编辑说明。</p></div><button v-if="!selectedBase.protected" class="btn primary small" type="button" @click="$emit('open-document-editor')"><Icon name="plus" :size="14" />添加内容</button></div>
+              <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="file" :size="13" />内容列表</div><p class="muted tiny">指令下方显示插件、来源和方法；可按资料完整度排序，点击卡片编辑说明。</p></div><UiButton v-if="!selectedBase.protected" variant="primary" small icon="plus" @click="$emit('open-document-editor')">添加内容</UiButton></div>
               <div v-if="selectedBase.id === 'builtin-commands'" class="command-content-summary"><span>已收录 {{ selectedBase.stats?.documents || 0 }} 条指令</span><span class="badge on">可检索 {{ selectedBase.stats?.searchableDocuments || 0 }}</span><span class="muted tiny">外部整理后导入；每个 ID 含当前最多保留 3 个版本。</span></div>
-              <div class="list-filter knowledge-content-filter"><label class="filter-search"><Icon name="search" :size="14" /><input :value="documentQuery" type="text" placeholder="搜索标题或原文" @input="$emit('update-document-query', $event.target.value)" @keydown.enter="$emit('load-base-details')" /></label><Field v-if="selectedBase.id === 'builtin-commands'" class="knowledge-content-sort" type="select" aria-label="内容排序" :model-value="documentSort" :options="[{value:'updated',label:'最近更新'}, {value:'quality-asc',label:'完整度：低分优先'}, {value:'quality-desc',label:'完整度：高分优先'}]" @update:model-value="$emit('update-document-sort', $event)" /><button class="btn small outline" type="button" @click="$emit('load-base-details')"><Icon name="search" :size="14" />筛选</button></div>
+              <div class="list-filter knowledge-content-filter"><SearchInput :model-value="documentQuery" placeholder="搜索标题或原文" @update:model-value="$emit('update-document-query', $event)" @keydown.enter="$emit('load-base-details')" /><Field v-if="selectedBase.id === 'builtin-commands'" class="knowledge-content-sort" type="select" aria-label="内容排序" :model-value="documentSort" :options="[{value:'updated',label:'最近更新'}, {value:'quality-asc',label:'完整度：低分优先'}, {value:'quality-desc',label:'完整度：高分优先'}]" @update:model-value="$emit('update-document-sort', $event)" /><UiButton variant="outline" small icon="search" @click="$emit('load-base-details')">筛选</UiButton></div>
               <PagedList v-if="documents.length" :key="selectedBase.id + ':' + documentSort" :rows="documents" :page-size="8" label="内容" v-slot="{ item }">
                 <article class="knowledge-document-card" :class="{ 'is-editable': canEditBuiltinCommand(item), 'is-muted': item.searchable === false }" :tabindex="canEditBuiltinCommand(item) ? 0 : undefined" :role="canEditBuiltinCommand(item) ? 'button' : undefined" @click="$emit('open-builtin-command', item)" @keydown.enter.prevent="$emit('open-builtin-command', item)" @keydown.space.prevent="$emit('open-builtin-command', item)">
                   <div class="item-head"><div><div class="knowledge-document-title-row"><div class="item-title">{{ item.title }}</div><div v-if="selectedBase.id === 'builtin-commands' && documentOrigin(item)" class="knowledge-command-origin-inline"><span><b>插件</b><strong>{{ documentOrigin(item).plugin }}</strong></span><span><b>{{ documentOrigin(item).fileLabel }}</b><code :title="documentOrigin(item).file">{{ documentOrigin(item).file }}</code></span><span><b>方法</b><code>{{ documentOrigin(item).method }}</code></span></div></div><p v-if="selectedBase.id !== 'builtin-commands'" class="muted tiny">{{ item.source_type }} · {{ item.chunks }} 个分块 · {{ item.characters }} 字符</p></div><div v-if="selectedBase.id === 'builtin-commands'" class="row-actions"><span v-if="item.qualityScore != null" class="badge" :class="item.qualityScore >= 90 ? 'on' : item.qualityScore < 60 ? 'risk-high' : 'risk-medium'" :data-tip="'用于确定整理或排除的优先级，不代表召回准确率或执行成功。' + ((item.qualityIssues || []).join('；') || '未发现扣分项')">资料完整度 {{ item.qualityScore }}%</span><IconButton v-if="item.canDelete" icon="trash" tone="danger" tip="删除手动或动态知识条目" @keydown.stop @click.stop="$emit('delete-builtin-command', { id: item.metadata?.commandId, suggestedCommand: item.title })" /></div><div v-else-if="!selectedBase.protected" class="row-actions"><IconButton icon="pencil" tone="accent" tip="编辑完整原文" @click="$emit('open-document-editor', item)" /><IconButton icon="trash" tone="danger" tip="删除内容" @click="$emit('delete-document', item)" /></div></div>
@@ -150,53 +152,55 @@ export const KnowledgeBaseWorkspace = {
                   </details>
                 </article>
               </PagedList>
-              <div v-else class="provider-empty-state"><Icon name="file" :size="24" /><strong>{{ documentQuery ? '没有匹配内容' : '这个知识库还没有内容' }}</strong><p>{{ selectedBase.protected ? '内置内容由机器人指令扫描维护。' : '添加第一篇内容后即可使用全文检索。' }}</p><button v-if="!selectedBase.protected && !documentQuery" class="btn primary small" type="button" @click="$emit('open-document-editor')">添加内容</button></div>
+              <EmptyState v-else icon="file" :title="documentQuery ? '没有匹配内容' : '这个知识库还没有内容'" :description="selectedBase.protected ? '内置内容由机器人指令扫描维护。' : '添加第一篇内容后即可使用全文检索。'"><UiButton v-if="!selectedBase.protected && !documentQuery" variant="primary" small @click="$emit('open-document-editor')">添加内容</UiButton></EmptyState>
             </section>
 
             <section v-else-if="activeBasePane === 'retrieval'" class="knowledge-pane">
               <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="search" :size="13" />召回测试</div><p class="muted tiny">像真实用户一样提问，确认命中的来源、原文和排序。每次最多 {{ globalResultLimit }} 条；重排成功时还受重排返回上限限制，均在全局配置中管理。</p></div></div>
               <p v-if="selectedBase.id === 'builtin-commands'" class="muted tiny">统一推荐方式：{{ selectedBase.retrievalMode === 'lexical' ? '关键词推荐' : '混合推荐（默认）' }}；与帮助指令及 AI 工具共用。</p>
-              <div class="knowledge-search-box"><Field label="测试问题" v-model="draft.retrievalQuery" placeholder="例如：怎么查体力？" @enter="$emit('test-retrieval')" /><button class="btn primary" type="button" :disabled="baseBusy" @click="$emit('test-retrieval')"><Icon name="play" :size="14" />{{ baseBusy ? '检索中…' : '开始测试' }}</button></div>
+              <div class="knowledge-search-box"><Field label="测试问题" v-model="draft.retrievalQuery" placeholder="例如：怎么查体力？" @enter="$emit('test-retrieval')" /><UiButton variant="primary" icon="play" :disabled="baseBusy" @click="$emit('test-retrieval')">{{ baseBusy ? '检索中…' : '开始测试' }}</UiButton></div>
               <KnowledgeRetrievalResults :trace="retrievalTrace" :diagnostics="retrievalDiagnostics" />
             </section>
 
             <section v-else-if="activeBasePane === 'grants'" class="knowledge-pane">
-              <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="key" :size="13" />访问授权</div><p class="muted tiny">群限定规则只在对应群生效；拒绝规则始终优先。</p></div><button class="btn primary small" type="button" @click="$emit('open-grant-editor')"><Icon name="plus" :size="14" />添加规则</button></div>
-              <div v-if="grants.length" class="knowledge-grant-list">
+              <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="key" :size="13" />访问授权</div><p class="muted tiny">群限定规则只在对应群生效；拒绝规则始终优先。</p></div><UiButton variant="primary" small icon="plus" @click="$emit('open-grant-editor')">添加规则</UiButton></div>
+              <div v-if="grants.length" class="list">
                 <div v-for="item in grants" :key="item.id" class="knowledge-grant-row"><div><div class="item-title">{{ item.principal_type }} · {{ item.principal_id }}</div><p class="muted tiny">{{ item.group_id ? '仅群 ' + item.group_id : '所有会话范围' }}</p></div><div class="row"><span v-if="item.principal_type === 'role' && item.principal_id === 'master'" class="badge accent">固定</span><span class="badge" :class="item.access === 'deny' ? 'risk-high' : 'on'">{{ item.access === 'deny' ? '拒绝' : '允许' }}</span><IconButton v-if="!(item.principal_type === 'role' && item.principal_id === 'master')" icon="trash" tone="danger" tip="删除规则" @click="$emit('delete-grant', item)" /></div></div>
               </div>
-              <div v-else class="provider-empty-state"><Icon name="key" :size="24" /><strong>没有授权规则</strong><p>没有任何规则时，聊天用户无法检索这个知识库。</p></div>
+              <EmptyState v-else icon="key" title="没有授权规则" description="没有任何规则时，聊天用户无法检索这个知识库。" />
             </section>
 
             <section v-else class="knowledge-pane">
-              <div class="knowledge-pane-head"><div><div class="section-title">索引完整性</div><p class="muted tiny">日常导入只更新变化的分块；检查不会调用模型，补齐只生成缺失或内容变化的向量。</p></div><div class="row"><button class="btn outline small" :disabled="baseBusy" @click="$emit('check-index')">检查索引</button><button class="btn outline small" :disabled="baseBusy || activeIndexJob" @click="$emit('reconcile-index')">巡检并补齐待办</button><button class="btn outline small" :disabled="baseBusy || activeIndexJob" @click="$emit('repair-index')">补齐缺失</button></div></div>
-              <div v-if="indexInspection" class="hint-banner" :class="indexInspection.state === 'ready' ? 'ok' : 'warn'"><Icon name="info" :size="14" /><span>最近检查：共 {{ indexInspection.total }} 块，兼容且已建立 {{ indexInspection.indexed }} 块，需补齐 {{ indexInspection.missing }} 块。{{ ({ready: '索引完整。', missing: '可补齐缺失分块。', incompatible: '模型配置已变化，需生成当前模型的向量。', not_configured: '尚未配置向量模型。', unavailable: '向量数据库不可用。', changed: '检查期间内容或配置变化，请重新检查。'})[indexInspection.state] }}</span></div>
-              <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="activity" :size="13" />索引任务</div><p class="muted tiny">按最近执行时间排序，每页 10 条；已结束记录保留 7 天，超期任务自动取消。</p></div><button class="btn primary small" type="button" :disabled="baseBusy || activeIndexJob" @click="$emit('rebuild-base')"><Icon name="refresh" :size="14" />{{ activeIndexJob ? '构建中…' : '重建当前库' }}</button></div>
-              <div v-if="!selectedBase.config?.embeddingModel" class="hint-banner ok"><Icon name="info" :size="14" /><span>当前使用 FTS5 全文检索，不需要 embedding 模型和向量任务。</span></div>
-              <div v-else-if="!selectedBase.active_vector_space_id" class="hint-banner warn"><Icon name="info" :size="14" /><span>Cosine 向量索引尚未就绪，请重建当前库；期间仍可使用全文检索。</span></div>
-              <div v-if="indexJobs.length" class="knowledge-job-list">
+              <div class="knowledge-pane-head"><div><div class="section-title">索引完整性</div><p class="muted tiny">日常导入只更新变化的分块；检查不会调用模型，补齐只生成缺失或内容变化的向量。</p></div><div class="row"><UiButton variant="outline" small :disabled="baseBusy" @click="$emit('check-index')">检查索引</UiButton><UiButton variant="outline" small :disabled="baseBusy || activeIndexJob" @click="$emit('reconcile-index')">巡检并补齐待办</UiButton><UiButton variant="outline" small :disabled="baseBusy || activeIndexJob" @click="$emit('repair-index')">补齐缺失</UiButton></div></div>
+              <HintBanner v-if="indexInspection" :tone="indexInspection.state === 'ready' ? 'ok' : 'warn'" icon="info">最近检查：共 {{ indexInspection.total }} 块，兼容且已建立 {{ indexInspection.indexed }} 块，需补齐 {{ indexInspection.missing }} 块。{{ ({ready: '索引完整。', missing: '可补齐缺失分块。', incompatible: '模型配置已变化，需生成当前模型的向量。', not_configured: '尚未配置向量模型。', unavailable: '向量数据库不可用。', changed: '检查期间内容或配置变化，请重新检查。'})[indexInspection.state] }}</HintBanner>
+              <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="activity" :size="13" />索引任务</div><p class="muted tiny">按最近执行时间排序，每页 10 条；已结束记录保留 7 天，超期任务自动取消。</p></div><UiButton variant="primary" small icon="refresh" :disabled="baseBusy || activeIndexJob" @click="$emit('rebuild-base')">{{ activeIndexJob ? '构建中…' : '重建当前库' }}</UiButton></div>
+              <HintBanner v-if="!selectedBase.config?.embeddingModel" tone="ok" icon="info">当前使用 FTS5 全文检索，不需要 embedding 模型和向量任务。</HintBanner>
+              <HintBanner v-else-if="!selectedBase.active_vector_space_id" tone="warn" icon="info">Cosine 向量索引尚未就绪，请重建当前库；期间仍可使用全文检索。</HintBanner>
+              <div v-if="indexJobs.length" class="list">
                 <div v-for="item in indexJobs" :key="item.id" class="knowledge-job-row">
                   <div class="knowledge-job-main">
                     <div class="item-title">{{ jobLabel(item.status) }}</div>
                     <p class="muted tiny">{{ jobProgressLabel(item) }} · 尝试 {{ item.attempts }} / {{ item.max_attempts }} · {{ shortId(item.id) }}</p>
-                    <div v-if="item.progress || ['queued', 'running', 'completed'].includes(item.status)" class="knowledge-job-progress-track"><span :class="{ done: jobProgressTone(item) === 'done', bad: jobProgressTone(item) === 'bad' }" :style="{ width: jobProgress(item) + '%' }"></span></div>
+                    <ProgressBar v-if="item.progress || ['queued', 'running', 'completed'].includes(item.status)" class="knowledge-job-progress-track"
+                      label="索引任务进度" :value="jobProgress(item)" :tone="jobProgressTone(item)" />
                     <div v-if="item.progress" class="knowledge-job-progress-meta"><span>{{ jobProgress(item) }}%</span><span v-if="item.progress.total">{{ item.progress.processed || 0 }} / {{ item.progress.total }} 个分块</span></div>
                     <p v-if="item.error" class="knowledge-job-error">{{ item.error }}</p>
                   </div>
                   <div class="row">
-                    <button v-if="['failed', 'paused_budget', 'paused_no_model'].includes(item.status)" class="btn small outline" type="button" @click="$emit('retry-job', item)"><Icon name="restore" :size="14" />重试</button>
-                    <button v-if="['queued', 'running', 'retrying', 'paused_budget', 'paused_no_model'].includes(item.status)" class="btn small outline" type="button" @click="$emit('cancel-job', item)"><Icon name="x" :size="14" />取消</button>
+                    <UiButton v-if="['failed', 'paused_budget', 'paused_no_model'].includes(item.status)" variant="outline" small icon="restore" @click="$emit('retry-job', item)">重试</UiButton>
+                    <UiButton v-if="['queued', 'running', 'retrying', 'paused_budget', 'paused_no_model'].includes(item.status)" variant="outline" small icon="x" @click="$emit('cancel-job', item)">取消</UiButton>
                     <span v-else-if="item.status === 'canceling'" class="muted tiny">正在停止当前批次…</span>
                     <IconButton v-if="['completed', 'failed', 'canceled', 'superseded'].includes(item.status)" icon="trash" tone="danger" tip="删除任务记录" @click="$emit('delete-job', item)" />
                   </div>
                 </div>
               </div>
-              <div v-if="indexJobPagination.total > 10" class="memory-pagebar"><span>第 {{ indexJobPagination.page }} / {{ Math.ceil(indexJobPagination.total / 10) }} 页 · 共 {{ indexJobPagination.total }} 条</span><div><button class="icon-btn sm" type="button" :disabled="indexJobPagination.page <= 1" @click="$emit('change-job-page', indexJobPagination.page - 1)"><Icon name="chevron-left" :size="15" /></button><button class="icon-btn sm" type="button" :disabled="indexJobPagination.page >= Math.ceil(indexJobPagination.total / 10)" @click="$emit('change-job-page', indexJobPagination.page + 1)"><Icon name="chevron-right" :size="15" /></button></div></div>
-              <div v-else-if="!indexJobs.length && selectedBase.config?.embeddingModel" class="provider-empty-state"><Icon name="activity" :size="24" /><strong>暂无重建任务记录</strong><p>增量更新不生成重建记录，已结束记录保留 7 天；可先检查完整性，再按需补齐或重建。</p></div>
+              <PaginationBar v-if="indexJobPagination.total > 10" label="索引任务" :page="indexJobPagination.page" :page-size="10"
+                :total="indexJobPagination.total" @page-change="$emit('change-job-page', $event)" />
+              <EmptyState v-else-if="!indexJobs.length && selectedBase.config?.embeddingModel" icon="activity" title="暂无重建任务记录" description="增量更新不生成重建记录，已结束记录保留 7 天；可先检查完整性，再按需补齐或重建。" />
             </section>
           </section>
 
-          <section v-else class="provider-empty-state knowledge-main-empty"><Icon name="database" :size="28" /><strong>选择一个知识库</strong><p>右侧会集中展示内容、召回、授权和索引状态。</p></section>
+          <EmptyState v-else icon="database" title="选择一个知识库" description="右侧会集中展示内容、召回、授权和索引状态。" class="knowledge-main-empty" />
         </div>
       </Panel>
     </div>

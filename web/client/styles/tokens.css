@@ -65,7 +65,11 @@
   --shadow: 0 1px 3px rgb(0 0 0 / .1), 0 1px 2px rgb(0 0 0 / .06);
   --shadow-pop: 0 18px 60px rgb(0 0 0 / .16), 0 2px 8px rgb(0 0 0 / .06);
 
-  /* ---- 圆角与布局（双主题不变） ---- */
+  /* ---- 字体、尺寸与动效（双主题不变） ---- */
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  --control-height: 32px;
+  --control-height-sm: 30px;
+  --radius-pill: 999px;
   --radius-sm: 7px;
   --radius: 10px;
   --radius-lg: 14px;

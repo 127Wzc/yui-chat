@@ -49,6 +49,7 @@ function numberValue(value: unknown, fallback = 0): number {
  * 向量不可用或配置不完整时返回纯关键词结果，不把 embedding 故障传播到聊天入口。
  */
 export async function recommendCommandHybrid(observer: CommandObserverLike, query: unknown, opts: HybridOptions = {}): Promise<UnknownRecord> {
+  opts.signal?.throwIfAborted()
   const event = record(opts.event)
   if (opts.event) await assertKnowledgeAccess(event, [BUILTIN_COMMANDS_ID])
   const limit = resolveKnowledgeResultLimit(opts.limit)

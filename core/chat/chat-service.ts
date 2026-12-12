@@ -154,9 +154,6 @@ export class ChatService {
             mediaDirectOutputDetected: Boolean(result.mediaDirectOutputDetected),
             mediaDeliveryRequired: Boolean(result.mediaDeliveryRequired),
             mediaCandidateSeen: Boolean(result.mediaCandidateSeen),
-            searchDeliveryRequired: Boolean(result.searchDeliveryRequired),
-            searchDeliveryAttempted: Boolean(result.searchDeliveryAttempted),
-            searchDeliveryStatus: result.searchDeliveryStatus || "not-needed",
             execution: execution.phase ? {
               turnCount: execution.turnCount,
               toolCallCount: execution.toolCallCount,

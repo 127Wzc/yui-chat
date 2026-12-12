@@ -147,15 +147,28 @@ export const ArtifactPanel = {
   },
   template: `
     <Panel title="中间产物" icon="file">
-      <template #actions><button class="btn small ghost" type="button" :disabled="loading" @click="refresh()"><Icon name="refresh" :size="13" />刷新</button><button class="btn small ghost" type="button" :disabled="!totalAll || loading" @click="clear">清空全部</button></template>
+      <template #actions><UiButton variant="ghost" small icon="refresh" :icon-size="13" :disabled="loading" @click="refresh()">刷新</UiButton><UiButton variant="ghost" small :disabled="!totalAll || loading" @click="clear">清空全部</UiButton></template>
       <p class="muted small">参考资料按用户、群和渠道隔离，默认生成 30 天后失效；结束对话、重启或缓存淘汰时也会清理。</p>
-      <div class="logs-artifact-filters"><SearchInput v-model="query" placeholder="搜索标题、引用或会话" @keyup.enter="applyFilters" /><Field v-model="filters.kind" label="类型" type="select" :options="kindOptions" /><Field v-model="filters.source" label="来源" type="select" :options="sourcesOptions" /><div class="logs-filter-actions"><button class="btn small ghost" type="button" :aria-expanded="moreFilters" @click="moreFilters = !moreFilters">更多条件</button><button class="btn small ghost" type="button" @click="resetFilters">重置</button><button class="btn small outline" type="button" :disabled="loading" @click="applyFilters">查询</button></div></div>
+      <div class="logs-artifact-filters"><SearchInput v-model="query" placeholder="搜索标题、引用或会话" @keyup.enter="applyFilters" /><Field v-model="filters.kind" label="类型" type="select" :options="kindOptions" /><Field v-model="filters.source" label="来源" type="select" :options="sourcesOptions" /><div class="logs-filter-actions"><UiButton variant="ghost" small :aria-expanded="moreFilters" @click="moreFilters = !moreFilters">更多条件</UiButton><UiButton variant="ghost" small @click="resetFilters">重置</UiButton><UiButton variant="outline" small :disabled="loading" @click="applyFilters">查询</UiButton></div></div>
       <div v-if="moreFilters" class="logs-extra-filters"><Field v-model="filters.from" label="开始日期" type="date" /><Field v-model="filters.to" label="结束日期" type="date" /><Field v-model="filters.userId" label="用户" placeholder="精确用户 ID" @enter="applyFilters" /><Field v-model="filters.groupId" label="群" placeholder="精确群 ID" @enter="applyFilters" /></div>
       <p v-if="error" class="text-danger" role="alert">{{ error }}</p>
-      <div class="table-wrap"><table class="data-table"><thead><tr><th>资料</th><th>来源</th><th>用户 / 群</th><th>创建时间</th><th>操作</th></tr></thead><tbody>
-        <tr v-for="item in items" :key="item.id"><td><div class="cell-title">{{ item.title }}</div><span class="muted tiny" :title="item.id">{{ item.id.slice(0, 12) }}…</span></td><td>{{ item.source }}<small v-if="item.useCount" class="table-subvalue">已使用 {{ item.useCount }} 次</small></td><td class="muted tiny">{{ item.userId || '-' }}<span v-if="item.groupId"> / {{ item.groupId }}</span></td><td class="muted tiny">{{ time(item.createdAt) }}</td><td><button class="btn small outline" type="button" @click="show(item)">查看</button> <button class="btn small ghost" type="button" @click="copy(item)">复制引用</button> <button class="btn small ghost" type="button" @click="remove(item)">删除</button></td></tr>
-      </tbody></table><div v-if="!items.length" class="logs-empty compact">{{ loading ? '正在加载…' : '没有匹配的参考资料' }}</div></div>
-      <div class="pager"><span class="pager-info">共 {{ total }} 份 · 第 {{ page }} / {{ Math.max(1, Math.ceil(total / pageSize)) }} 页</span><div class="pager-controls"><select v-model.number="pageSize" aria-label="资料每页条数" :disabled="loading" @change="applyFilters"><option :value="20">20 条 / 页</option><option :value="50">50 条 / 页</option><option :value="100">100 条 / 页</option></select><button class="icon-btn sm" type="button" aria-label="上一页资料" :disabled="loading || page <= 1" @click="refresh(page - 1)"><Icon name="chevron-left" :size="15" /></button><button class="icon-btn sm" type="button" aria-label="下一页资料" :disabled="loading || page * pageSize >= total" @click="refresh(page + 1)"><Icon name="chevron-right" :size="15" /></button></div></div>
+      <DataTable row-key="id" :rows="items">
+        <template #head><th>资料</th><th>来源</th><th>用户 / 群</th><th>创建时间</th><th>操作</th></template>
+        <template #default="{ item }">
+          <tr>
+            <td><div class="cell-title">{{ item.title }}</div><span class="muted tiny" :title="item.id">{{ item.id.slice(0, 12) }}…</span></td>
+            <td>{{ item.source }}<small v-if="item.useCount" class="table-subvalue">已使用 {{ item.useCount }} 次</small></td>
+            <td class="muted tiny">{{ item.userId || '-' }}<span v-if="item.groupId"> / {{ item.groupId }}</span></td>
+            <td class="muted tiny">{{ time(item.createdAt) }}</td>
+            <td><UiButton variant="outline" small @click="show(item)">查看</UiButton> <UiButton variant="ghost" small @click="copy(item)">复制引用</UiButton> <UiButton variant="ghost" small @click="remove(item)">删除</UiButton></td>
+          </tr>
+        </template>
+        <template #empty><EmptyState compact :description="loading ? '正在加载…' : '没有匹配的参考资料'" /></template>
+      </DataTable>
+      <PaginationBar label="资料" :page="page" :page-size="pageSize" :sizes="[20, 50, 100]" :total="total"
+        :loading="loading" @page-change="refresh" @size-change="pageSize = $event; applyFilters()">
+        共 {{ total }} 份
+      </PaginationBar>
     </Panel>
     <SideDrawer :open="!!selected" title="参考资料详情" subtitle="查看内容、来源和使用记录" icon="file" width="720px" @close="selected = null">
       <div v-if="selected" class="artifact-detail">
@@ -171,11 +184,11 @@ export const ArtifactPanel = {
         </dl>
 
         <section v-if="selected.kind === 'memory'" class="artifact-detail-section">
-          <div class="artifact-section-heading"><div><h3><Icon name="database" :size="16" />当前有效记忆 <span v-if="!memoryLoading && !memoryError" class="badge">{{ memoryRecords.length }}</span></h3><p>{{ memoryScope }}</p></div><button class="btn small outline" type="button" :disabled="memoryLoading" @click="loadMemory(selected)"><Icon name="refresh" :size="13" />刷新</button></div>
+          <div class="artifact-section-heading"><div><h3><Icon name="database" :size="16" />当前有效记忆 <span v-if="!memoryLoading && !memoryError" class="badge">{{ memoryRecords.length }}</span></h3><p>{{ memoryScope }}</p></div><UiButton variant="outline" small icon="refresh" :icon-size="13" :disabled="memoryLoading" @click="loadMemory(selected)">刷新</UiButton></div>
           <p class="artifact-note"><Icon name="info" :size="15" /><span>这里展示当前记忆；使用引用时会重新读取并检查权限，内容可能与之前画图时不同。</span></p>
-          <div v-if="memoryLoading" class="drawer-loading" role="status"><span class="spinner"></span>正在读取记忆…</div>
-          <div v-else-if="memoryError" class="slice-error-banner" role="alert"><Icon name="alert" :size="16" /><p>{{ memoryError }}</p><button class="btn small outline" type="button" @click="loadMemory(selected)">重试</button></div>
-          <PagedList v-else :key="selected.id" :rows="memoryRecords" :page-size="10" label="记忆" list-class="artifact-memory-list" empty="当前范围内没有有效记忆。">
+          <LoadingState v-if="memoryLoading" text="正在读取记忆…" />
+          <ErrorBanner v-else-if="memoryError" :message="memoryError"><UiButton variant="outline" small @click="loadMemory(selected)">重试</UiButton></ErrorBanner>
+          <PagedList v-else :key="selected.id" :rows="memoryRecords" :page-size="10" label="记忆" empty="当前范围内没有有效记忆。">
             <template #default="{ item }"><article class="artifact-memory-card"><header><span class="badge">{{ item.type === 'episode' ? '提炼经历' : '个人事实' }}</span><span class="muted tiny">{{ item.userId }} · {{ memoryLocation(item) }}</span></header><p>{{ item.text }}</p></article></template>
           </PagedList>
         </section>
@@ -187,12 +200,12 @@ export const ArtifactPanel = {
         </section>
 
         <section class="artifact-detail-section">
-          <div class="artifact-section-heading"><div><h3><Icon name="activity" :size="16" />来源与使用</h3><p>查看资料的生成和后续使用链路</p></div><button v-if="selected.runId" class="btn small outline" type="button" @click="openRun(selected.runId)">来源链路</button></div>
-          <div v-if="selected.uses?.length" class="artifact-usage-list"><div v-for="(use, index) in selected.uses" :key="index" class="artifact-usage-row"><div><b>{{ use.tool || '工具调用' }}</b><span>{{ time(use.at) }}</span></div><button v-if="use.runId" class="btn small ghost" type="button" @click="openRun(use.runId)">查看链路</button></div></div>
-          <p v-else class="muted small">暂时没有使用记录。</p>
+          <div class="artifact-section-heading"><div><h3><Icon name="activity" :size="16" />来源与使用</h3><p>查看资料的生成和后续使用链路</p></div><UiButton v-if="selected.runId" variant="outline" small @click="openRun(selected.runId)">来源链路</UiButton></div>
+          <div v-if="selected.uses?.length" class="list"><div v-for="(use, index) in selected.uses" :key="index" class="artifact-usage-row"><div><b>{{ use.tool || '工具调用' }}</b><span>{{ time(use.at) }}</span></div><UiButton v-if="use.runId" variant="ghost" small @click="openRun(use.runId)">查看链路</UiButton></div></div>
+          <EmptyHint v-else text="暂时没有使用记录。" />
         </section>
       </div>
-      <template #actions><button v-if="selected" class="btn outline" type="button" @click="copy(selected)"><Icon name="copy" :size="14" />复制引用</button><button v-if="selected" class="btn outline" type="button" @click="remove(selected)"><Icon name="trash" :size="14" />删除</button></template>
+      <template #actions><UiButton v-if="selected" variant="outline" icon="copy" @click="copy(selected)">复制引用</UiButton><UiButton v-if="selected" variant="outline" icon="trash" @click="remove(selected)">删除</UiButton></template>
     </SideDrawer>
   `,
 }

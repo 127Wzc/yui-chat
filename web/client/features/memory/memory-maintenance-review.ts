@@ -131,7 +131,7 @@ export const MemoryMaintenanceReview={
   },
   template:`
     <SideDrawer :open="open" :title="name || (job.userId ? '成员记忆' : '群公共记忆')" :subtitle="stamp(job.createdAt) + ' · ' + (job.useHistory ? '参考本群历史' : '仅整理已有记忆')" icon="sparkles" width="1180px" @close="close">
-      <header class="maintenance-review-heading"><span class="badge maintenance-status" :class="state.tone">{{ state.label }}</span><span class="muted small">逐组对比，确认后提交</span><button class="btn small ghost" type="button" :disabled="busy" @click="refresh">刷新</button></header>
+      <header class="maintenance-review-heading"><span class="badge maintenance-status" :class="state.tone">{{ state.label }}</span><span class="muted small">逐组对比，确认后提交</span><UiButton variant="ghost" small :disabled="busy" @click="refresh">刷新</UiButton></header>
       <div class="maintenance-review-summary" aria-label="本次提交概览">
         <div><strong>{{ canReview ? selected.length : job.receipt.applied || 0 }}</strong><span>{{ canReview ? '已选变更组' : '已提交变更组' }}</span></div>
         <div><strong>{{ canReview ? effect.archived : job.receipt.archived || 0 }}</strong><span>原件归档</span></div>
@@ -160,7 +160,7 @@ export const MemoryMaintenanceReview={
           <p v-if="active.blocked" class="maintenance-issue-message">{{ active.issue }}</p>
           <div class="maintenance-diff-columns">
             <section class="maintenance-diff-side before"><header><strong>处理前</strong><span>{{ active.before.length }} 条原记忆</span></header>
-              <article v-for="old in active.before" :key="old.id" class="maintenance-diff-record"><div class="maintenance-record-meta"><span>{{ scope(old.scope) }}</span><span>置信度 {{ Math.round(old.confidence * 100) }}%</span></div><p>{{ old.text }}</p><small v-if="old.expiresAt">有效期至 {{ stamp(old.expiresAt) }}</small><small v-else-if="old.lastConfirmedAt">最近确认 {{ stamp(old.lastConfirmedAt) }}</small><span v-if="!active.blocked && !['review','reinforce'].includes(active.kind)" class="maintenance-record-fate">{{ fate(active) }}</span><button v-if="active.blocked" class="btn small ghost" type="button" :disabled="busy" @click="openMemory(old)">单独查看 / 编辑这条记忆</button></article>
+              <article v-for="old in active.before" :key="old.id" class="maintenance-diff-record"><div class="maintenance-record-meta"><span>{{ scope(old.scope) }}</span><span>置信度 {{ Math.round(old.confidence * 100) }}%</span></div><p>{{ old.text }}</p><small v-if="old.expiresAt">有效期至 {{ stamp(old.expiresAt) }}</small><small v-else-if="old.lastConfirmedAt">最近确认 {{ stamp(old.lastConfirmedAt) }}</small><span v-if="!active.blocked && !['review','reinforce'].includes(active.kind)" class="maintenance-record-fate">{{ fate(active) }}</span><UiButton v-if="active.blocked" variant="ghost" small :disabled="busy" @click="openMemory(old)">单独查看 / 编辑这条记忆</UiButton></article>
               <p v-if="!active.before.length" class="maintenance-diff-empty">{{ active.blocked ? '没有能准确关联的原记忆。请到记忆页人工核对，不会猜测对应关系。' : '本组没有原记忆，将依据参考原文新增。' }}</p>
             </section>
             <section class="maintenance-diff-side after" :class="{'is-isolated':active.blocked}"><header><strong>{{ active.blocked ? '未采用的建议' : committed(active) ? '提交结果' : '处理后' }}</strong><span>{{ active.blocked ? '仅供人工参考' : active.kind === 'archive' ? '不再参与召回' : active.kind === 'review' ? '保持原样' : (drafts[active.id]?.length || 0) + ' 条结果' }}</span></header>
@@ -174,13 +174,13 @@ export const MemoryMaintenanceReview={
               </template>
             </section>
           </div>
-          <div class="maintenance-diff-actions"><button v-if="canReview && !active.blocked && active.kind !== 'review'" class="btn small outline" type="button" :disabled="busy" @click="toggleChoice(active)">{{ selected.includes(active.id) ? '本组保留原样' : '加入本次提交' }}</button><span v-if="!active.blocked && active.kind !== 'review'" class="small">{{ effectLabel(active) }}</span><button v-if="canReview && active.outputs.length && !active.blocked" class="btn small outline" type="button" :disabled="busy" @click="toggleEdit(active)">{{ editing[active.id] ? '完成编辑' : '编辑处理结果' }}</button><button v-if="active.blocked && !active.resolution && !job.reviewedAt && ['ready','applied','undone'].includes(job.status)" class="btn small outline" type="button" :disabled="busy" @click="keepIssue(active)">这项保留原样</button><button v-if="active.blocked || active.kind === 'review'" class="btn small ghost" type="button" :disabled="busy" @click="openMemory()">前往对应记忆页</button></div>
+          <div class="maintenance-diff-actions"><UiButton v-if="canReview && !active.blocked && active.kind !== 'review'" variant="outline" small :disabled="busy" @click="toggleChoice(active)">{{ selected.includes(active.id) ? '本组保留原样' : '加入本次提交' }}</UiButton><span v-if="!active.blocked && active.kind !== 'review'" class="small">{{ effectLabel(active) }}</span><UiButton v-if="canReview && active.outputs.length && !active.blocked" variant="outline" small :disabled="busy" @click="toggleEdit(active)">{{ editing[active.id] ? '完成编辑' : '编辑处理结果' }}</UiButton><UiButton v-if="active.blocked && !active.resolution && !job.reviewedAt && ['ready','applied','undone'].includes(job.status)" variant="outline" small :disabled="busy" @click="keepIssue(active)">这项保留原样</UiButton><UiButton v-if="active.blocked || active.kind === 'review'" variant="ghost" small :disabled="busy" @click="openMemory()">前往对应记忆页</UiButton></div>
           <p v-if="active.blocked && canReview && proposals.length" class="muted small maintenance-manual-hint">可先提交正常变更，再单独处理异常。直接编辑原记忆后，尚未提交的预览需要重新分析。</p>
           <section v-if="active.reason" class="maintenance-reason"><h4>为什么这样整理</h4><p>{{ active.reason }}</p></section>
           <section class="maintenance-readable-evidence"><h4>依据与来源</h4><p class="muted small">{{ job.useHistory ? '查看原记忆、已有来源与本次参考发言。' : '本次分析只使用已有记忆。下方原文由你按需展开，仅供人工核对，不发送给模型。' }}</p>
             <details v-for="old in active.before" :key="old.id" class="maintenance-source-group" @toggle="$event.target.open && loadEvidence(old.id)"><summary><span>{{ old.text }}</span><small>{{ old.evidenceCount || 0 }} 条已有来源</small></summary>
               <p v-if="evidence[old.id]?.loading" class="muted small" role="status">正在读取已保存的来源…</p><article v-for="(item,index) in evidence[old.id]?.items || []" :key="index" class="maintenance-source-message"><header><strong>{{ item.senderName || '原文作者' }}</strong><span>{{ item.groupId === job.groupId ? '本群' : '来源群' }}</span><time>{{ stamp(item.sentAt) }}</time></header><p>{{ item.available ? item.text : '原文已清理或不可用，仅保留来源记录。' }}</p></article>
-              <p v-if="evidence[old.id]?.loaded && !evidence[old.id].total" class="muted small">没有关联聊天原文。人工维护或平台资料通常没有原文证据。</p><p v-if="evidence[old.id]?.error" class="error-text" role="alert">{{ evidence[old.id].error }}<button class="btn small ghost" type="button" @click="loadEvidence(old.id,evidence[old.id].page + 1)">重试读取</button></p><button v-if="evidence[old.id]?.loaded && evidence[old.id].items.length < evidence[old.id].total" class="btn small outline" type="button" :disabled="evidence[old.id].loading" @click="loadEvidence(old.id,evidence[old.id].page + 1)">加载更多来源（{{ evidence[old.id].items.length }} / {{ evidence[old.id].total }}）</button>
+              <p v-if="evidence[old.id]?.loaded && !evidence[old.id].total" class="muted small">没有关联聊天原文。人工维护或平台资料通常没有原文证据。</p><p v-if="evidence[old.id]?.error" class="error-text" role="alert">{{ evidence[old.id].error }}<UiButton variant="ghost" small @click="loadEvidence(old.id,evidence[old.id].page + 1)">重试读取</UiButton></p><UiButton v-if="evidence[old.id]?.loaded && evidence[old.id].items.length < evidence[old.id].total" variant="outline" small :disabled="evidence[old.id].loading" @click="loadEvidence(old.id,evidence[old.id].page + 1)">加载更多来源（{{ evidence[old.id].items.length }} / {{ evidence[old.id].total }}）</UiButton>
             </details>
             <details v-for="m in active.historyEvidence" :key="m.id" class="maintenance-source-group" @toggle="$event.target.open && loadSource(m.id)"><summary>本次参考发言 · {{ stamp(m.sentAt) }}</summary><article v-if="sourceTexts[m.id]" class="maintenance-source-message"><header><strong>{{ sourceTexts[m.id].authorName || '发言者' }}</strong></header><p>{{ sourceTexts[m.id].available ? sourceTexts[m.id].text : '原文已不可用' }}</p></article></details>
             <p v-if="!active.before.length && !active.historyEvidence.length" class="muted small">没有可核对的记忆或原文；请保留原样并人工处理。</p>
@@ -189,12 +189,12 @@ export const MemoryMaintenanceReview={
       </div>
       <template #actions>
         <span v-if="canReview && proposals.length" class="maintenance-submit-summary">已选 {{ selected.length }} 组 · 归档 {{ effect.archived }} 条 · 新增 {{ effect.created }} 条</span>
-        <button v-if="working" class="btn outline" type="button" :disabled="busy" @click="action('cancel')">取消分析</button>
-        <button v-if="canReview && entries.length" class="btn ghost" type="button" :disabled="busy" @click="dismiss">保留原样，结束审阅</button>
-        <button v-if="['failed','cancelled','stale'].includes(job.status)" class="btn outline" type="button" :disabled="busy" @click="action('retry')">重新分析</button>
-        <button v-if="job.status === 'applied' && job.undoUntil > Date.now()" class="btn outline" type="button" :disabled="busy" @click="undo">撤销本次提交</button>
-        <button class="btn outline" type="button" :disabled="busy" @click="close">关闭</button>
-        <button v-if="canReview && proposals.length" class="btn primary" type="button" :disabled="busy || !selected.length" @click="apply">提交已选的 {{ selected.length }} 组变更</button>
+        <UiButton v-if="working" variant="outline" :disabled="busy" @click="action('cancel')">取消分析</UiButton>
+        <UiButton v-if="canReview && entries.length" variant="ghost" :disabled="busy" @click="dismiss">保留原样，结束审阅</UiButton>
+        <UiButton v-if="['failed','cancelled','stale'].includes(job.status)" variant="outline" :disabled="busy" @click="action('retry')">重新分析</UiButton>
+        <UiButton v-if="job.status === 'applied' && job.undoUntil > Date.now()" variant="outline" :disabled="busy" @click="undo">撤销本次提交</UiButton>
+        <UiButton variant="outline" :disabled="busy" @click="close">关闭</UiButton>
+        <UiButton v-if="canReview && proposals.length" variant="primary" :disabled="busy || !selected.length" @click="apply">提交已选的 {{ selected.length }} 组变更</UiButton>
       </template>
     </SideDrawer>
 `,

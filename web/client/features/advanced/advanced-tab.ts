@@ -696,16 +696,11 @@ export const AdvancedTab = {
     <div class="settings-workspace system-settings-workspace">
       <aside class="settings-rail" aria-label="系统设置导航">
         <div class="settings-rail-kicker">系统设置</div>
-        <template v-for="item in systemSectionItems" :key="item.value">
-          <button class="settings-rail-group" :class="{ active: activeSection === item.value }" type="button" :aria-current="activeSection === item.value ? 'page' : undefined" @click="selectSection(item.value)">
-            <span class="settings-rail-icon"><Icon :name="item.icon" :size="16" /></span>
-            <span class="settings-rail-copy"><strong>{{ item.label }}</strong><small>{{ item.description }}</small></span>
-            <span v-if="item.value !== 'langfuse' || sectionDirty(item.value)" class="settings-rail-badge" :class="sectionDirty(item.value) ? 'warn' : item.tone">{{ sectionDirty(item.value) ? '未保存' : item.badge }}</span>
-          </button>
-          <nav v-if="activeSection === item.value && (item.value !== 'developer' || store.developerMode)" class="settings-rail-subnav" :aria-label="item.label + '分区'">
-            <button v-for="child in subsections[item.value]" :key="child.value" class="settings-rail-subitem" :class="{ active: activeSubsection === child.value }" type="button" :aria-current="activeSubsection === child.value ? 'page' : undefined" @click="selectSection(item.value, child.value)"><Icon :name="child.icon" :size="14" /><span>{{ child.label }}</span></button>
-          </nav>
-        </template>
+        <RailGroup v-for="item in systemSectionItems" :key="item.value" :label="item.label" :description="item.description" :icon="item.icon"
+          :active="activeSection === item.value" :selected="activeSubsection" @select="selectSection(item.value, $event)"
+          :items="activeSection === item.value && (item.value !== 'developer' || store.developerMode) ? subsections[item.value] : []">
+          <span v-if="item.value !== 'langfuse' || sectionDirty(item.value)" class="settings-rail-badge" :class="sectionDirty(item.value) ? 'warn' : item.tone">{{ sectionDirty(item.value) ? '未保存' : item.badge }}</span>
+        </RailGroup>
       </aside>
       <div class="settings-content system-settings-content">
         <header v-if="activeSection !== 'langfuse'" class="settings-content-head">
@@ -731,7 +726,7 @@ export const AdvancedTab = {
           <div class="diagnostic-action-card" :class="item.level">
             <span class="diagnostic-action-icon"><Icon :name="item.level === 'error' ? 'alert' : 'info'" :size="16" /></span>
             <div class="diagnostic-action-copy"><b>{{ item.message }}</b><p>{{ item.advice }}</p><span>{{ item.area }}</span></div>
-            <button v-if="item.action" class="btn small" :class="item.patch ? 'primary' : 'outline'" type="button" @click="applyDiagnosticAction(item)">{{ item.action }}<Icon name="chevron-right" :size="13" /></button>
+            <UiButton v-if="item.action" small :class="item.patch ? 'primary' : 'outline'" @click="applyDiagnosticAction(item)">{{ item.action }}<Icon name="chevron-right" :size="13" /></UiButton>
           </div>
         </PagedList>
       </Panel>
@@ -742,16 +737,15 @@ export const AdvancedTab = {
             <Field label="服务器地址" type="text" v-model="draft.webPublicBaseUrl" placeholder="https://bot.example.com 或 https://bot.example.com/admin" description="留空时自动使用 Yunzai 已知地址，并保留 localhost 后备地址" />
             <div class="web-address-preview"><span>管理台入口预览</span><code>{{ webAddressPreview }}</code></div>
             <p class="muted small">主人通过 #yui面板 获取一次性快捷链接；这里设置链接使用的服务器地址。</p>
-            <footer class="system-settings-save-bar"><span>{{ isDirty('web-address') ? '有未保存的更改' : '设置已同步' }}</span><button class="btn primary" type="button" @click="saveWebAddress"><Icon name="save" :size="14" />保存访问地址</button></footer>
+            <SaveBar :dirty="isDirty('web-address')" label="保存访问地址" @save="saveWebAddress" />
           </div>
           <div v-show="activeSubsection === 'credentials'" class="settings-stack">
             <p class="muted small">长期令牌用于管理台首次登录与脚本请求头；一次性快捷登录仍由主人通过 #yui面板 发起。</p>
-            <div class="action-bar"><button class="btn small outline" type="button" :disabled="webTokenBusy" @click="loadWebAuthToken(true)"><Icon name="refresh" :size="14" />重新读取</button></div>
+            <div class="action-bar"><UiButton variant="outline" small icon="refresh" :disabled="webTokenBusy" @click="loadWebAuthToken(true)">重新读取</UiButton></div>
             <Field label="长期登录令牌" :type="webTokenVisible ? 'text' : 'password'" v-model="draft.webAuthToken" :disabled="webTokenBusy" description="留空关闭静态登录；启用时填写 16–512 个字符" />
-            <footer class="system-settings-save-bar">
-              <div class="action-bar"><button class="btn outline" type="button" :disabled="!webTokenLoaded" @click="webTokenVisible = !webTokenVisible"><Icon :name="webTokenVisible ? 'eye-off' : 'eye'" :size="14" />{{ webTokenVisible ? '隐藏' : '显示' }}</button><button class="btn outline" type="button" :disabled="!webTokenLoaded" @click="copyWebAuthToken"><Icon name="copy" :size="14" />复制</button></div>
-              <button class="btn primary" type="button" :disabled="webTokenBusy || !webTokenLoaded" @click="saveWebAuthToken"><Icon name="save" :size="14" />保存登录凭证</button>
-            </footer>
+            <SaveBar label="保存登录凭证" :disabled="webTokenBusy || !webTokenLoaded" @save="saveWebAuthToken">
+              <div class="action-bar"><UiButton variant="outline" :icon="webTokenVisible ? 'eye-off' : 'eye'" :disabled="!webTokenLoaded" @click="webTokenVisible = !webTokenVisible">{{ webTokenVisible ? '隐藏' : '显示' }}</UiButton><UiButton variant="outline" icon="copy" :disabled="!webTokenLoaded" @click="copyWebAuthToken">复制</UiButton></div>
+            </SaveBar>
           </div>
         </div>
 
@@ -759,20 +753,19 @@ export const AdvancedTab = {
           <div v-show="activeSubsection === 'network'" class="settings-stack">
             <p class="muted small">网页读取、媒体缓存、消息发送和 URL 截图共用这里的网络访问策略。</p>
             <div class="settings-toggle-grid">
-          <div class="settings-toggle-item"><div><strong>允许任意私网链接</strong><small>默认开启；关闭后网页、媒体、图片缓存、消息发送和截图统一拦截私网。</small></div><Switch :model-value="draft.linkAllowPrivateHosts" @update:model-value="draft.linkAllowPrivateHosts = $event" /></div>
-          <div class="settings-toggle-item"><div><strong>可信资源私网 DNS 例外</strong><small>默认开启；关闭总私网授权后，仍可单独控制 QQ 媒体和 Bilibili CDN。</small></div><Switch :model-value="draft.linkTrustedPrivateDnsBypass" @update:model-value="draft.linkTrustedPrivateDnsBypass = $event" /></div>
-        </div>
-
+              <Field type="switch" label="允许任意私网链接" description="默认开启；关闭后网页、媒体、图片缓存、消息发送和截图统一拦截私网。" v-model="draft.linkAllowPrivateHosts" />
+              <Field type="switch" label="可信资源私网 DNS 例外" description="默认开启；关闭总私网授权后，仍可单独控制 QQ 媒体和 Bilibili CDN。" v-model="draft.linkTrustedPrivateDnsBypass" />
+            </div>
           </div>
           <div v-show="activeSubsection === 'screenshot'"><Field label="URL 截图允许域名" type="textarea" :rows="8" v-model="draft.linkScreenshotAllowedHosts" placeholder="*\nexample.com\n*.example.com" hint="* 允许全部域名；也可用精确域名或 *.example.com 子域通配，每行或逗号分隔。" /></div>
-          <footer class="system-settings-save-bar"><span>{{ isDirty('link-' + activeSubsection) ? '有未保存的更改' : '设置已同步' }}</span><button class="btn primary" type="button" @click="saveLinkSafety"><Icon name="save" :size="14" />保存当前分区</button></footer>
+          <SaveBar :dirty="isDirty('link-' + activeSubsection)" @save="saveLinkSafety" />
         </div>
 
         <div v-show="activeSection === 'backup'" class="system-settings-pane">
           <div v-show="activeSubsection === 'manage'" class="settings-stack">
             <p class="muted small">备份只在点击按钮时创建。每份文件包含逻辑运行配置覆盖（含已配置的服务凭证），以及 SQLite 中的能力权限、知识库设置与授权；不包含运行日志、用量流水、聊天、记忆和知识正文。</p>
             <div class="backup-directory"><Icon name="folder" :size="14" /><span>保存目录</span><code>{{ configMeta.configBackupDir || 'data/yui-chat/backups/' }}</code></div>
-            <div class="action-bar"><button class="btn primary" type="button" @click="createBackup"><Icon name="save" :size="14" />手动备份配置</button></div>
+            <div class="action-bar"><UiButton variant="primary" icon="save" @click="createBackup">手动备份配置</UiButton></div>
             <PagedList :rows="backups" :page-size="6" label="备份" list-class="backup-timeline" empty="暂无手动配置备份。" v-slot="{ item }">
           <div class="backup-row">
             <span class="backup-dot"></span>
@@ -783,8 +776,8 @@ export const AdvancedTab = {
             </div>
             <span class="muted tiny">{{ formatBytes(item.size) }}</span>
             <div class="backup-actions">
-              <button v-if="item.restorable !== false" class="btn small outline" type="button" @click="requestRestore(item.fileName)"><Icon name="restore" :size="14" />回滚</button>
-              <button class="icon-btn sm danger" type="button" data-tip="永久删除备份" @click="requestDeleteBackup(item.fileName)"><Icon name="trash" :size="14" /></button>
+              <UiButton v-if="item.restorable !== false" variant="outline" small icon="restore" @click="requestRestore(item.fileName)">回滚</UiButton>
+              <IconButton icon="trash" :size="14" class="sm" tone="danger" tip="永久删除备份" @click="requestDeleteBackup(item.fileName)" />
             </div>
           </div>
         </PagedList>
@@ -793,7 +786,7 @@ export const AdvancedTab = {
           <div v-show="activeSubsection === 'retention'" class="settings-stack">
             <p class="muted small">至少保留最新指定份数；只有更早的备份同时超过保留天数时，才会在创建手动备份时清理。</p>
             <div class="form-grid"><Field label="最少保留份数" type="number" v-model="draft.backupMaxFiles" hint="3–1000 个" /> <Field label="保护天数" type="number" v-model="draft.backupMaxAgeDays" hint="30–3650 天" /></div>
-            <footer class="system-settings-save-bar"><span>{{ isDirty('backup') ? '有未保存的更改' : '设置已同步' }}</span><button class="btn primary" type="button" @click="saveBackupPolicy"><Icon name="save" :size="14" />保存保留策略</button></footer>
+            <SaveBar :dirty="isDirty('backup')" label="保存保留策略" @save="saveBackupPolicy" />
           </div>
         </div>
 
@@ -826,7 +819,7 @@ export const AdvancedTab = {
             </div></details>
 
           </div>
-          <footer class="system-settings-save-bar"><span>{{ isDirty('memory-' + activeSubsection) ? '有未保存的更改' : '设置已同步' }}</span><button class="btn primary" type="button" @click="saveCaptureDefaults"><Icon name="save" :size="14" />保存当前分区</button></footer>
+          <SaveBar :dirty="isDirty('memory-' + activeSubsection)" @save="saveCaptureDefaults" />
         </div>
 
         <div v-show="activeSection === 'developer'" class="system-settings-pane">
@@ -839,13 +832,13 @@ export const AdvancedTab = {
             <div v-show="activeSubsection === 'render'"><SystemRenderStrategyPanel ref="systemRenderPanel" :show-save="false" /></div>
             <div v-show="activeSubsection === 'config'" class="settings-stack">
               <div class="developer-warning"><Icon name="alert" :size="16" /><span>完整 JSON 适合批量修改配置。保存前仍会执行后端校验；需要回滚时请先手动备份。</span></div>
-              <div class="action-bar"><button class="btn primary" type="button" @click="showJsonDrawer = true"><Icon name="pencil" :size="14" />编辑完整 JSON</button></div>
+              <div class="action-bar"><UiButton variant="primary" icon="pencil" @click="showJsonDrawer = true">编辑完整 JSON</UiButton></div>
             </div>
             <div v-show="activeSubsection === 'diagnostics'" class="settings-stack">
               <JsonBlock title="配置运行态与路径" :value="configMeta" />
               <Collapse title="配置结构 Schema" hint="查看字段、敏感项和进阶项统计">
             <MetricGrid :items="manifestMetrics" compact />
-            <PagedList :rows="manifest.tabs || []" :page-size="4" label="页签" list-class="config-schema-list" empty="暂无配置结构。" v-slot="{ item }">
+            <PagedList :rows="manifest.tabs || []" :page-size="4" label="页签" empty="暂无配置结构。" v-slot="{ item }">
               <div class="schema-card" :data-tip="item.description || ''">
                 <div class="item-title truncate">{{ item.label || item.id }}</div>
                 <PillList :items="sectionPills(item)" />
@@ -856,11 +849,11 @@ export const AdvancedTab = {
 
               <JsonBlock title="原始调试数据 · Schema / 输出 / 诊断" :value="{ schema: store.schema, output: store.output, diagnostics: store.diagnostics }" />
             </div>
-            <footer v-if="activeSubsection === 'logs' || activeSubsection === 'render'" class="system-settings-save-bar"><span>{{ isDirty('developer-' + activeSubsection) ? '有未保存的更改' : '设置已同步' }}</span><button class="btn primary" type="button" @click="saveDeveloperSettings"><Icon name="save" :size="14" />保存当前分区</button></footer>
+            <SaveBar v-if="activeSubsection === 'logs' || activeSubsection === 'render'" :dirty="isDirty('developer-' + activeSubsection)" @save="saveDeveloperSettings" />
           </div>
           <SideDrawer v-if="store.developerMode" :open="showJsonDrawer && activeSection === 'developer'" title="完整配置 JSON" subtitle="保存时执行完整配置校验；关闭未保存草稿前会提醒。" icon="sliders" width="760px" @close="closeJsonDrawer">
             <Field type="textarea" v-model="draft.configJson" :rows="22" />
-            <template #actions><button class="btn primary small" type="button" @click="saveJson"><Icon name="save" :size="14" />保存 JSON</button></template>
+            <template #actions><UiButton variant="primary" small icon="save" @click="saveJson">保存 JSON</UiButton></template>
           </SideDrawer>
         </div>
       </div>

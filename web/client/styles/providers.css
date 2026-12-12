@@ -79,7 +79,7 @@
 .pv-title-row h3 { margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -.01em; }
 .pv-endpoint {
   color: var(--muted-foreground);
-  font-family: "SFMono-Regular", Consolas, monospace;
+  font-family: var(--mono);
   font-size: 12px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -132,30 +132,17 @@
   font-size: 11.5px;
 }
 .pv-model-meta > * + *::before { content: "·"; margin: 0 7px; color: var(--border); }
-.pv-model-meta code { font-family: "SFMono-Regular", Consolas, monospace; color: var(--foreground); font-size: 11.5px; }
+.pv-model-meta code { font-family: var(--mono); color: var(--foreground); font-size: 11.5px; }
 .pv-model-actions { display: flex; align-items: center; gap: 2px; }
 .pv-set-default { color: var(--muted-foreground); }
 .pv-set-default:hover { color: var(--foreground); }
 
 /* ---- 空状态 ---- */
-.pv-empty {
-  display: grid;
-  justify-items: center;
-  gap: 6px;
-  margin: 0 20px 20px;
-  padding: 36px 16px;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-  color: var(--muted-foreground);
-  text-align: center;
-}
-.pv-empty strong { color: var(--foreground); font-size: 13px; font-weight: 600; }
-.pv-empty p { margin: 0 0 6px; font-size: 12px; }
+.pv-empty { min-height: 0; margin: 0 20px 20px; padding: 36px 16px; border: 1px dashed var(--border); border-radius: var(--radius); }
 .pv-empty.is-page { margin: 0; padding: 56px 16px; background: var(--card); }
 
 /* ---- 导入模型对话框 ---- */
 .pv-import { display: grid; gap: 16px; }
-.pv-import-section { display: grid; gap: 8px; }
 .pv-import-toolbar { display: flex; align-items: center; gap: 8px; }
 .pv-import-toolbar .ui-search { flex: 1 1 auto; }
 .pv-import-list {
@@ -181,7 +168,7 @@
 .pv-import-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 12px; }
 .pv-import-row + .pv-import-row { border-top: 1px solid var(--border); }
 .pv-import-row.is-existing { opacity: .6; }
-.pv-import-name { font-family: "SFMono-Regular", Consolas, monospace; font-size: 12px; color: var(--foreground); word-break: break-all; }
+.pv-import-name { font-family: var(--mono); font-size: 12px; color: var(--foreground); word-break: break-all; }
 .pv-import-empty { margin: 0; padding: 28px 12px; color: var(--muted-foreground); font-size: 12px; text-align: center; }
 .pv-import-count { margin-right: auto; align-self: center; color: var(--muted-foreground); font-size: 12px; }
 

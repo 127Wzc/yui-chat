@@ -4,6 +4,8 @@ import path from "node:path"
 import type { MessageDestination, OutboundPart, ForwardPart } from "../message-chain/types.js"
 import { outboundPartTypes } from "../message-chain/types.js"
 import type { MessageAdapter } from "../message-chain/adapter.js"
+import { HostCommandBridge, type InboundMessage, type CommandDispatchOptions, type CommandDispatchResult, type NativeCommandLoader } from "./host-command-dispatch.js"
+import { commandExecutors } from "./command-executor.js"
 /** 宿主事件的最小静态边界；具体 Yunzai 字段仍必须在业务边界自行收窄。 */
 export interface HostEvent extends Record<string, unknown> {
   msg?: string
@@ -51,6 +53,8 @@ export type HostQuotedMessageSelector<T> = (value: unknown) => HostQuotedMessage
 export interface HostRuntime {
   registerInboundMessages(root: string): void
   inboundMessage(event: unknown): InboundMessage | undefined
+  isCommandEvent(event: unknown): boolean
+  executeCommand(event: unknown, command: string, options: CommandDispatchOptions): Promise<CommandDispatchResult>
   isMasterUser(botId: string, userId: string): Promise<boolean>
   applyActionEntries(root: string, entries: HostCommandEntry[]): Promise<typeof actionCommandStatus>
   readonly bot?: YuiChatHostBot
@@ -69,21 +73,54 @@ export interface HostRuntime {
 }
 
 type HostRecord = Record<string, unknown>
-interface InboundMessage { userId: string; botId: string; groupId: string; messageId: string; text: string }
-const inboundMessages = new WeakMap<object, InboundMessage>()
 const messageDestinations = new WeakMap<object, MessageDestination>()
 const observedEvents = new WeakMap<object, HostRecord>()
 let hostRoot = ""
 let ingressRegistered = false
+const commandBridge = new HostCommandBridge({
+  async load() {
+    if (!hostRoot) throw new Error("宿主尚未初始化。")
+    return (await import(pathToFileURL(path.join(hostRoot, "lib/plugins/loader.js")).href)).default as NativeCommandLoader
+  },
+  async groupConfig(event) {
+    if (!hostRoot) throw new Error("宿主尚未初始化。")
+    const module = await import(pathToFileURL(path.join(hostRoot, "lib/config/config.js")).href) as { default: { getGroup(botId: unknown, groupId: unknown): unknown } }
+    return record(module.default.getGroup(event.self_id, event.group_id))
+  },
+  isMaster: isMasterUser,
+  messageIds: hostMessageIds,
+  messageFailed: hostMessageFailed,
+  prepareReply(event, observe) {
+    const originalReply = event.reply
+    event.reply = async (payload: unknown, ...args: unknown[]) => {
+      let receipt: unknown
+      if (typeof originalReply === "function") receipt = await originalReply.call(event, payload, ...args)
+      else {
+        const owner = record(event.isGroup ? event.group : event.friend)
+        if (typeof owner.sendMsg !== "function") throw new Error("当前宿主消息不支持回复。")
+        receipt = await owner.sendMsg.call(owner, payload)
+      }
+      observe(receipt)
+      return receipt
+    }
+  },
+})
+commandExecutors.register({
+  framework: "yunzai",
+  mode: "native-dispatch",
+  async execute(nativeContext, command, options) {
+    const value = record(nativeContext)
+    if (!hostRuntime.inboundMessage(value)) throw new Error("缺少身份一致的真实入站消息。")
+    return commandBridge.dispatch(observedEvents.get(value) || value, command, options)
+  },
+})
 function registerInboundMessages(root: string): void {
   hostRoot = root
   const bot = hostRuntime.bot
   if (ingressRegistered || typeof bot?.prependListener !== "function") return
   const listener = (event: unknown): void => {
     const value = record(event)
-    if (!value.user_id || !value.self_id || !value.message_id) return
-    const text = Array.isArray(value.message) ? value.message.filter(part => record(part).type === "text").map(part => String(record(part).text || "")).join("") : String(value.raw_message || value.msg || "")
-    inboundMessages.set(value, Object.freeze({ userId: String(value.user_id), botId: String(value.self_id), groupId: String(value.group_id || ""), messageId: String(value.message_id), text }))
+    commandBridge.capture(value)
   }
   ;(bot.prependListener as (name: string, fn: (event: unknown) => void) => unknown).call(bot, "message", listener)
   ingressRegistered = true
@@ -278,8 +315,12 @@ export const hostRuntime: HostRuntime = Object.freeze({
   isMasterUser,
   inboundMessage(event: unknown) {
     const value = record(event)
-    const original = inboundMessages.get(observedEvents.get(value) || value)
-    return original && String(value.user_id) === original.userId && String(value.self_id) === original.botId && String(value.message_id) === original.messageId ? original : undefined
+    const original = commandBridge.original(observedEvents.get(value) || value)
+    return original && String(value.user_id) === original.userId && String(value.self_id) === original.botId && String(value.message_id) === original.messageId && String(value.group_id || "") === original.groupId ? original : undefined
+  },
+  isCommandEvent(event: unknown) { const value = record(event); return commandBridge.isDerived(observedEvents.get(value) || value) },
+  executeCommand(event: unknown, command: string, options: CommandDispatchOptions) {
+    return commandExecutors.execute("yunzai", event, command, options)
   },
   applyActionEntries: applyHostActionEntries,
   canSendMessage,

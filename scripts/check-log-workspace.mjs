@@ -170,6 +170,25 @@ try {
   assert(localized.includes('value="decision">决策判断</option>'))
   assert(localized.includes('class="badge">自然续聊</span>'), "run detail source")
   assert(localized.includes("主动问候 · 成功"), "child run source")
+  const commandSnapshot = { framework: "yunzai", stage: "completed", dispatched: true, normalizedCommand: "#雷神面板",
+    original: { user_id: "101", self_id: "200", group_id: "300", message_id: "original-message", text: "帮我查面板" },
+    event: { user_id: 101, self_id: 200, group_id: 300, raw_message: "＃雷神面板", msg: "#雷神面板", isMaster: false, sender_role: "member" },
+    message: [{ type: "text", text: "＃雷神面板" }],
+  }
+  await sqliteClient.run("INSERT INTO tool_call_events(id, run_id, tool_name, status, arguments_json, metadata_json, started_at, ended_at) VALUES(?,?,?,?,?,?,?,?)",
+    ["native-command-log", "continuation-fixture", "command_execute", "accepted", JSON.stringify({ command: "＃雷神面板" }), JSON.stringify({ commandExecution: commandSnapshot }), now, now + 1])
+  const commandDetail = await get("/api/logs/runs/continuation-fixture")
+  const commandRow = commandDetail.toolCalls.find(tool => tool.id === "native-command-log")
+  assert.deepEqual(commandRow.metadata.commandExecution, commandSnapshot, "log API preserves the native parameter snapshot")
+  const commandHtml = await render({ ...LogsTab, setup() {
+    const state = LogsTab.setup()
+    state.conversationOpen.value = true
+    state.conversationDetail.value = { available: true, session: {}, items: [commandDetail.run] }
+    state.conversationTurnDetail.value = commandDetail
+    return state
+  } })
+  assert(commandHtml.includes("模型工具入参") && commandHtml.includes("代码回填的宿主消息参数（已脱敏）"))
+  assert(commandHtml.includes("normalizedCommand") && commandHtml.includes("original-message") && commandHtml.includes("sender_role"), "log view renders model arguments separately from native identity and command fields")
   const main = await render(LogsTab)
   assert(main.includes("日志分栏") && !main.includes("参考资料按用户"), "the default log view must not render the artifact table")
   const embedded = await render(LogsTab, { embedded: true, sourceScope: "dailyStill.decision" })

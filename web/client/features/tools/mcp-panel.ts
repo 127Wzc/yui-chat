@@ -215,10 +215,9 @@ export const McpPanel = {
         toast("已读取 JSON，请确认后保存服务")
       } catch (err) { toast(errorMessage(err)) }
     }
-    async function saveEditor(discover = false) {
+    async function saveEditor() {
       try {
         if (managedEditor.value) {
-          if (!discover) throw new Error("受管理服务通过安装记录修改绑定，端点变更需要新计划")
           const result = await request(`/api/mcp/${encodeURIComponent(editor.id)}/discover`, { method: "POST", body: "{}" })
           toast(`发现 ${asRecords(asRecord(result.probe).catalog).length} 个工具；请在工具开放配置中选择`)
           await refreshSlices(["config", "mcp", "tools"])
@@ -253,12 +252,8 @@ export const McpPanel = {
           payload.url = String(editor.url || "").trim()
         }
         await request("/api/mcp/server", { method: "POST", body: JSON.stringify(payload) })
-        if (discover) {
-          const result = await request(`/api/mcp/${encodeURIComponent(id)}/discover`, { method: "POST", body: "{}" })
-          toast(`已保存并发现 ${asRecords(asRecord(result.probe).catalog).length} 个工具`)
-        } else {
-          toast(`已保存 MCP 服务 ${id}`)
-        }
+        const result = await request(`/api/mcp/${encodeURIComponent(id)}/discover`, { method: "POST", body: "{}" })
+        toast(`已保存并发现 ${asRecords(asRecord(result.probe).catalog).length} 个工具`)
         showEditor.value = false
         await refreshSlices(["config", "mcp", "tools"])
       } catch (err) { toast(errorMessage(err)) }
@@ -324,7 +319,7 @@ export const McpPanel = {
       <template #actions>
         <div class="row mcp-panel-actions">
           <label class="mcp-global-switch"><span>MCP 总开关</span><Switch :model-value="draft.mcpEnabled === 'true'" title="关闭后模型完全看不到 MCP 工具，但服务配置会保留。" @update:model-value="toggleGlobal" /></label>
-          <button class="btn primary small" type="button" @click="openCreate"><Icon name="plus" :size="14" />新增 MCP</button>
+          <UiButton variant="primary" small icon="plus" @click="openCreate">新增 MCP</UiButton>
         </div>
       </template>
       <CapabilityList :rows="visibleServers" label="MCP 服务" empty="没有匹配的 MCP 服务，可调整筛选或新增服务。">
@@ -332,7 +327,7 @@ export const McpPanel = {
         <template #identity="{ item }"><strong>{{ item.id }}</strong><div class="cell-sub">{{ item.description || item.descriptionZh }}</div><div class="cell-sub">{{ serverTransport(item) }}</div></template>
         <template #risk="{ item }"><CapabilityRisk :tool="{ ...item, risk: item.risk || 'external', policy: { externalNetwork: true, ...item.policy } }" /></template>
         <template #status="{ item }"><Pill v-bind="serverStatus(item)" /><span class="badge">{{ item.installationId ? '受管理' : '来源未知' }}</span><span class="badge">{{ item.transport || item.type || (item.command ? 'stdio' : 'sse') }}</span></template>
-        <template #actions="{ item }"><button class="btn small outline" @click="openEdit(item.id)">编辑</button><Switch :model-value="item.enabled !== false" @update:model-value="toggleServer(item.id, $event)" /></template>
+        <template #actions="{ item }"><UiButton variant="outline" small @click="openEdit(item.id)">编辑</UiButton><Switch :model-value="item.enabled !== false" @update:model-value="toggleServer(item.id, $event)" /></template>
         <template #roles="{ item }"><CapabilityRoleButtons scope="mcpServers" :id="item.id" /></template>
         <template #details="{ item }"><div class="capability-list-details"><McpToolsPanel :server-id="item.id" /></div></template>
       </CapabilityList>
@@ -344,10 +339,8 @@ export const McpPanel = {
         width="760px"
         @close="showEditor = false"
       >
-        <div v-if="editor.mode === 'create'" class="segmented mcp-editor-methods" role="tablist" aria-label="MCP 新增方式">
-          <button type="button" :class="{ active: editorMode === 'quick' }" @click="editorMode = 'quick'"><Icon name="sliders" :size="13" />快速创建</button>
-          <button type="button" :class="{ active: editorMode === 'json' }" @click="editorMode = 'json'"><Icon name="code" :size="13" />JSON 导入</button>
-        </div>
+        <TabBar v-if="editor.mode === 'create'" class="segmented mcp-editor-methods" label="MCP 新增方式" v-model="editorMode"
+          :items="[{ value: 'quick', icon: 'sliders', label: '快速创建' }, { value: 'json', icon: 'code', label: 'JSON 导入' }]" />
         <template v-if="editor.mode === 'create' && editorMode === 'json'">
           <div class="item subtle mcp-json-hint">
             <div class="item-title">导入单个 MCP 服务配置</div>
@@ -385,12 +378,10 @@ export const McpPanel = {
           </Collapse>
         </template>
         <template #actions>
-          <button v-if="editor.mode === 'edit'" class="icon-btn danger mcp-editor-delete" type="button" data-tip="删除此 MCP 服务" @click="deleteEditorServer"><Icon name="trash" :size="15" /></button>
-          <button class="btn outline" type="button" @click="showEditor = false"><Icon name="x" :size="14" />关闭</button>
-          <button v-if="editor.mode === 'create' && editorMode === 'json'" class="btn primary small" type="button" @click="importJsonToEditor"><Icon name="download" :size="14" />读取 JSON</button>
-          <button v-else-if="editor.mode === 'create'" class="btn outline small" type="button" @click="saveEditor(true)"><Icon name="refresh" :size="14" />保存并发现</button>
-          <button v-else-if="editor.mode === 'edit'" class="btn outline small" type="button" @click="saveEditor(true)"><Icon name="refresh" :size="14" />{{ managedEditor ? '测试 / 发现' : '保存并发现' }}</button>
-          <button v-else class="btn primary small" type="button" @click="saveEditor"><Icon name="save" :size="14" />保存服务</button>
+          <IconButton icon="trash" :size="15" class="mcp-editor-delete" tone="danger" v-if="editor.mode === 'edit'" tip="删除此 MCP 服务" @click="deleteEditorServer" />
+          <UiButton variant="outline" icon="x" @click="showEditor = false">关闭</UiButton>
+          <UiButton v-if="editor.mode === 'create' && editorMode === 'json'" variant="primary" small icon="download" @click="importJsonToEditor">读取 JSON</UiButton>
+          <UiButton v-else variant="outline" small icon="refresh" @click="saveEditor">{{ managedEditor ? '测试 / 发现' : '保存并发现' }}</UiButton>
         </template>
       </SideDrawer>
       <Collapse title="MCP 运行状态" hint="排查连接错误时查看"><JsonBlock title="原始状态" :value="mcpStatus" /></Collapse>

@@ -17,17 +17,14 @@ export const CapabilityFilterBar = {
     <div class="list-filter capability-filter-bar">
       <label v-if="categoryOptions.length" class="capability-category-select">
         <Icon name="list" :size="14" />
-        <select :value="category" :aria-label="categoryLabel" @change="$emit('update:category', $event.target.value)">
-          <option v-for="[value, label] in categoryOptions" :key="value" :value="value">{{ label }}</option>
-        </select>
+        <SelectInput :model-value="category" :aria-label="categoryLabel" :options="categoryOptions.map(([value, label]) => ({ value, label }))"
+          @update:model-value="$emit('update:category', $event)" />
       </label>
       <slot name="leading" />
-      <div class="filter-search"><Icon name="search" :size="14" /><input :value="query" :placeholder="placeholder" :aria-label="placeholder" @input="$emit('update:query', $event.target.value)" /></div>
+      <SearchInput :model-value="query" :placeholder="placeholder" @update:model-value="$emit('update:query', $event)" />
       <slot name="extra" />
-      <div class="segmented" role="group" aria-label="能力状态筛选">
-        <button v-for="[value, label] in statusOptions" :key="value" type="button" :class="{ active: status === value }" :aria-pressed="status === value" @click="$emit('update:status', value)">{{ label }}</button>
-      </div>
-      <button class="icon-btn" type="button" title="清空筛选" aria-label="清空筛选" @click="$emit('reset')"><Icon name="x" :size="15" /></button>
+      <SegmentedControl label="能力状态筛选" :model-value="status" :options="statusOptions.map(([value, label]) => ({ value, label }))" @update:model-value="$emit('update:status', $event)" />
+      <IconButton icon="x" :size="15" tip="清空筛选" @click="$emit('reset')" />
       <slot name="summary" />
       <span class="filter-count" aria-live="polite">{{ count }}/{{ total }}</span>
     </div>

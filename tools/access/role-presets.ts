@@ -11,6 +11,7 @@ export const builtinRoleRecommendations: Record<string, Recommendation> = {
   tool_search: { group: "基础能力", description: "只发现已有权限的工具。", roles: all },
   knowledge_manage: { group: "基础能力", description: "只查询、推荐已授权知识库内容。", roles: all },
   command_handoff: { group: "高级能力", description: "向当前会话投递宿主指令，独立授权。", roles: optional },
+  command_execute: { group: "高级能力", description: "自动匹配已加载指令，以真实请求者身份原生分发；原插件继续检查权限。", roles: optional },
   command_knowledge_audit: { group: "高级能力", description: "查看指令库质量报告。", roles: optional },
   memory_manage: { group: "个人能力", description: "限当前用户自己的记忆与资料。", roles: all },
   schedule_task: { group: "个人能力", description: "限自己的提醒与定时任务。", roles: all },

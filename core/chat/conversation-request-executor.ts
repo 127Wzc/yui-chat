@@ -105,9 +105,6 @@ function traceMetadata(result: UnknownRecord): UnknownRecord {
     mediaDirectOutputDetected: Boolean(result.mediaDirectOutputDetected),
     mediaDeliveryRequired: Boolean(result.mediaDeliveryRequired),
     mediaCandidateSeen: Boolean(result.mediaCandidateSeen),
-    searchDeliveryRequired: Boolean(result.searchDeliveryRequired),
-    searchDeliveryAttempted: Boolean(result.searchDeliveryAttempted),
-    searchDeliveryStatus: text(result.searchDeliveryStatus || "not-needed"),
     execution: execution.phase ? {
       turnCount: execution.turnCount,
       toolCallCount: execution.toolCallCount,
@@ -456,9 +453,6 @@ export async function sendConversation(
       mediaDirectOutputDetected: Boolean(final.mediaDirectOutputDetected),
       mediaDeliveryRequired: Boolean(final.mediaDeliveryRequired),
       mediaCandidateSeen: Boolean(final.mediaCandidateSeen),
-      searchDeliveryRequired: Boolean(final.searchDeliveryRequired),
-      searchDeliveryAttempted: Boolean(final.searchDeliveryAttempted),
-      searchDeliveryStatus: text(final.searchDeliveryStatus || "not-needed"),
       execution: final.execution || {},
     })
     if (!taskError) modelLogStore.finishTrace(trace, {
@@ -493,9 +487,6 @@ export async function sendConversation(
       mediaDirectOutputDetected: Boolean(final.mediaDirectOutputDetected),
       mediaDeliveryRequired: Boolean(final.mediaDeliveryRequired),
       mediaCandidateSeen: Boolean(final.mediaCandidateSeen),
-      searchDeliveryRequired: Boolean(final.searchDeliveryRequired),
-      searchDeliveryAttempted: Boolean(final.searchDeliveryAttempted),
-      searchDeliveryStatus: text(final.searchDeliveryStatus || "not-needed"),
       toolRounds: stepResults.reduce((sum, item) => sum + number(item.toolRounds), 0),
       toolChain: finalToolChain,
       ...(onProgress ? { progress: progress.snapshot() } : {}),

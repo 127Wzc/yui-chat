@@ -176,9 +176,9 @@ export const ToolDetailModal = {
           </div>
         </header>
 
-        <nav class="tool-detail-tabs" role="tablist" aria-label="能力详情">
-          <button v-for="tab in tabs" :key="tab.id" type="button" role="tab" :aria-selected="activeTab === tab.id" :class="{ active: activeTab === tab.id }" @click="selectTab(tab.id)"><Icon :name="tab.icon" :size="14" /><span>{{ tab.label }}</span><small v-if="tab.badge">{{ tab.badge }}</small></button>
-        </nav>
+        <TabBar class="tool-detail-tabs" label="能力详情" :items="tabs" value-key="id" :model-value="activeTab" @update:model-value="selectTab" v-slot="{ item }">
+          <span>{{ item.label }}</span><small v-if="item.badge">{{ item.badge }}</small>
+        </TabBar>
 
         <section v-if="activeTab === 'overview'" class="tool-detail-page">
           <div class="tool-overview-grid">
@@ -187,7 +187,7 @@ export const ToolDetailModal = {
             <article class="tool-overview-card"><span class="eyebrow">权限边界</span><div v-if="accessBadges.length" class="tool-badge-cloud"><span v-for="badge in accessBadges" :key="badge" class="badge">{{ badge }}</span></div><p v-else>没有额外角色限制，仍受全局工具开关与会话策略控制。</p></article>
             <article class="tool-overview-card"><span class="eyebrow">来源</span><dl><div><dt>类型</dt><dd>{{ sourceLabel(toolSource(toolDetail)) }}</dd></div><div><dt>归属</dt><dd>{{ toolProvenance(toolDetail).packageId || toolProvenance(toolDetail).skillId || 'builtin' }}</dd></div><div><dt>标签</dt><dd>{{ (toolCommon(toolDetail).tags || []).join(' · ') || '无' }}</dd></div></dl></article>
           </div>
-          <div class="tool-detail-next"><Icon name="sliders" :size="17" /><div><strong>此能力支持独立配置</strong><p>执行策略、渲染、渠道与运行变量在统一配置弹窗管理。</p></div><button class="btn small outline" type="button" @click="openConfiguration">去配置<Icon name="chevron-right" :size="13" /></button></div>
+          <div class="tool-detail-next"><Icon name="sliders" :size="17" /><div><strong>此能力支持独立配置</strong><p>执行策略、渲染、渠道与运行变量在统一配置弹窗管理。</p></div><UiButton variant="outline" small @click="openConfiguration">去配置<Icon name="chevron-right" :size="13" /></UiButton></div>
         </section>
 
         <section v-else class="tool-detail-page tool-source-workspace">
@@ -200,14 +200,14 @@ export const ToolDetailModal = {
             <div class="tool-definition-head"><div><span class="eyebrow">只读源码</span><h3>{{ sourcePreview.file || '实现片段' }}</h3></div><span v-if="sourcePreview.symbol" class="badge">{{ sourcePreview.symbol }}</span></div>
             <div v-if="sourceLoading" class="tool-source-loading"><Icon name="refresh" :size="18" /><span>正在读取实现片段…</span></div>
             <pre v-else-if="sourcePreview.available" class="tool-source-code source"><code>{{ sourcePreview.source }}</code></pre>
-            <div v-else class="tool-config-empty"><Icon name="code" :size="22" /><strong>没有可浏览的内置源码</strong><p>{{ sourcePreview.reason || '外部工具或动态扩展仅展示模型定义，源码由对应服务维护。' }}</p></div>
+            <EmptyState v-else outlined compact icon="code" title="没有可浏览的内置源码"><p>{{ sourcePreview.reason || '外部工具或动态扩展仅展示模型定义，源码由对应服务维护。' }}</p></EmptyState>
           </article>
           <details class="tool-advanced-definition"><summary>参数与执行策略</summary><div class="tool-definition-json"><JsonBlock title="参数 Schema" :value="toolCommon(toolDetail).parameters" :open="true" /><JsonBlock title="执行保护" :value="{ execution: toolCommon(toolDetail).execution, executionByAction: toolCommon(toolDetail).executionByAction, policy: toolCommon(toolDetail).policy }" /></div></details>
         </section>
       </div>
       <template #actions>
-        <button class="btn outline" type="button" @click="createAction"><Icon name="sparkles" :size="14" />创建动作</button>
-        <button class="btn outline" type="button" @click="$emit('close')"><Icon name="x" :size="14" />关闭</button>
+        <UiButton variant="outline" icon="sparkles" @click="createAction">创建动作</UiButton>
+        <UiButton variant="outline" icon="x" @click="$emit('close')">关闭</UiButton>
       </template>
     </SideDrawer>
   `,

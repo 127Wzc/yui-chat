@@ -54,7 +54,7 @@ export const MemoryMaintenanceDialog={
     return{open,busy,error,useHistory,count,target,failures,title,countLabel,historyDescription,countDescription,show,close,start,showTasks}
   },
   template:`
-    <button class="btn small outline" type="button" @click="show"><Icon name="sparkles" :size="14" />{{ batch ? 'AI 整理全群' : userId ? 'AI 整理记忆' : 'AI 整理群记忆' }}</button>
+    <UiButton variant="outline" small icon="sparkles" @click="show">{{ batch ? 'AI 整理全群' : userId ? 'AI 整理记忆' : 'AI 整理群记忆' }}</UiButton>
     <SideDrawer :open="open" :title="title" :subtitle="target.name + ' · 群 ' + target.groupId" icon="sparkles" width="640px" variant="dialog" @close="close">
       <div class="maintenance-intro"><Icon name="sparkles" :size="20" /><div><strong>先分析，再由你决定是否应用</strong><p>任务在后台执行，完成后进入「整理任务」。关闭页面不影响分析，记忆不会自动修改。</p></div></div>
       <section class="maintenance-options">
@@ -64,6 +64,6 @@ export const MemoryMaintenanceDialog={
       </section>
       <p v-if="error" class="error-text" role="alert">{{ error }}</p>
       <p v-for="item in failures" :key="item.userId" class="error-text">{{ item.userId || '群公共记忆' }}：{{ item.error }}</p>
-      <template #actions><button class="btn ghost" type="button" :disabled="busy" @click="showTasks">查看整理任务</button><button class="btn outline" type="button" :disabled="busy" @click="close">取消</button><button class="btn primary" type="button" :disabled="busy" @click="start">{{ busy ? '正在创建…' : '开始分析' }}</button></template>
+      <template #actions><UiButton variant="ghost" :disabled="busy" @click="showTasks">查看整理任务</UiButton><UiButton variant="outline" :disabled="busy" @click="close">取消</UiButton><UiButton variant="primary" :disabled="busy" @click="start">{{ busy ? '正在创建…' : '开始分析' }}</UiButton></template>
     </SideDrawer>`,
 }

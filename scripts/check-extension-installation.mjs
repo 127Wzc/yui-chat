@@ -351,10 +351,14 @@ try {
   assert.equal((await installationStore.get(submitted.id)).status, 'succeeded', 'persistent task survives restart')
   assert.equal((await sqliteClient.get('SELECT COUNT(*) AS total FROM ai_runs')).total, 0, 'installation and discovery do not fabricate model runs')
   global.location = { hash: '', pathname: '/yui-chat', search: '' }; global.localStorage = { getItem() { return null } }
-  const { createSSRApp, h } = await import('vue'); const { renderToString } = await import('vue/server-renderer')
+  const { createSSRApp } = await import('vue'); const { renderToString } = await import('vue/server-renderer')
   const { InstallationPanel } = await load('web/client/features/tools/installation-panel')
   const view = { ...InstallationPanel, setup() { const panel = InstallationPanel.setup(); panel.selected.value = { id: 'fixture', version: 1, kind: 'skill', status: 'awaiting_input', currentStep: 'waiting', sourceIdentity: '<img src="https://tracker.invalid/pixel" onerror="alert(1)">', origin: { entry: 'model', id: 'owner' }, candidates: ['one', 'two'] }; return panel } }
-  const html = await renderToString(createSSRApp({ render: () => h(view) }))
+  const { components } = await load('web/client/ui/components')
+  const panelApp = createSSRApp(view)
+  for (const [name, component] of Object.entries(components)) panelApp.component(name, component)
+  const html = await renderToString(panelApp)
+  assert.ok(html.includes('type="file"') && html.includes('上传 Skill / ZIP / tar.gz'))
   assert.ok(html.includes('补齐并继续原任务')); assert.ok(html.includes('&lt;img')); assert.ok(!html.includes('<img src="https://tracker.invalid'))
   console.log('installation checks: Vue task rendering and escaped private source identity')
   console.log('ok extension installation: persistent three-entry boundaries, idempotency, immutable plans, disabled publication, safe files, encrypted scoped credentials, three provider fixtures, private network pinning and real MCP HTTP SDK')

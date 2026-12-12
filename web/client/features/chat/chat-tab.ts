@@ -159,7 +159,6 @@ export const ChatTab = {
     const channelId = ref("")
     const sending = ref(false)
     const enableTools = ref(true)
-    const fileInputEl = ref<HTMLInputElement | null>(null)
     const uploading = ref(false)
     const attachments = ref<Array<{ id: string; name: string; url: string }>>([])
     const optionsMenuEl = ref<HTMLDetailsElement | null>(null)
@@ -279,10 +278,7 @@ export const ChatTab = {
       applySession(session)
     }
 
-    async function uploadFiles(event: Event) {
-      const input = event.target as HTMLInputElement
-      const files = Array.from(input.files || [])
-      input.value = ""
+    async function uploadFiles(files: File[]) {
       if (sending.value || uploading.value) return
       uploading.value = true
       try {
@@ -479,7 +475,7 @@ export const ChatTab = {
     onUnmounted(() => { disposed = true; activeController?.abort(); clearTimeout(pollTimer); clearInterval(elapsedTimer) })
 
     return {
-      attachments, uploading, uploadFiles, fileInputEl,
+      attachments, uploading, uploadFiles,
       liveProgress, liveText, liveDelivery, stop, elapsedText, turnStatus, optionsMenuEl,
       store, messages, sessions, loadingSessions, prompt, channelId, sending, enableTools, conversationEl, suggestions,
       activeSession, channelOptions, usingMockOnly, send, onComposerKeydown, useSuggestion,
@@ -498,7 +494,7 @@ export const ChatTab = {
           <h2>和你的 AI 助手聊两句</h2>
           <p>测试对话与历史记录保存在本机 SQLite，可随时切换或删除。</p>
         </div>
-        <button class="btn" type="button" @click="newConversation"><Icon name="plus" :size="15" />新对话</button>
+        <UiButton icon="plus" :icon-size="15" @click="newConversation">新对话</UiButton>
       </section>
 
 
@@ -512,7 +508,7 @@ export const ChatTab = {
           <div v-else class="chat-history-list">
             <article v-for="session in sessions" :key="session.key" class="chat-history-row" :class="{ active: activeSession?.key === session.key }" @click="selectSession(session)">
               <button class="chat-history-select" type="button"><b>{{ session.title }}</b><span>{{ session.messageCount }} 条 · {{ sessionTime(session.lastSeenAt) }}</span></button>
-              <button class="icon-btn sm danger" type="button" data-tip="删除测试对话" @click.stop="deleteSession(session)"><Icon name="trash" :size="13" /></button>
+              <IconButton icon="trash" :size="13" class="sm" tone="danger" tip="删除测试对话" @click.stop="deleteSession(session)" />
             </article>
           </div>
         </aside>
@@ -520,14 +516,14 @@ export const ChatTab = {
         <section class="chat-window">
           <header class="chat-window-head">
             <div class="chat-agent"><span class="chat-agent-avatar"><Icon name="bot" :size="18" /></span><div><b>{{ store?.config?.persona?.firstPerson || 'Yui Chat' }}</b><span>{{ activeSession ? '已保存的 Web 测试对话' : '新的 Web 测试对话' }}</span></div></div>
-            <label class="chat-model-select"><span>本次使用</span><select v-model="channelId" :disabled="sending"><option v-for="option in channelOptions" :key="option.value" :value="option.value">{{ option.label }}</option></select></label>
+            <label class="chat-model-select"><span>本次使用</span><SelectInput v-model="channelId" :disabled="sending" :options="channelOptions" /></label>
           </header>
 
           <div ref="conversationEl" class="chat-conversation" aria-live="polite" @click="loadMediaPreview">
             <div v-if="!messages.length" class="chat-empty"><span class="chat-empty-icon"><Icon name="message" :size="24" /></span><h3>发送第一条测试消息</h3><p>建议先验证基础回复，再测试人设和指令推荐。</p><div class="chat-suggestions"><button v-for="item in suggestions" :key="item" type="button" @click="useSuggestion(item)">{{ item }}</button></div></div>
             <template v-for="message in messages" :key="message.id"><ChatProcessPanel v-if="message.role === 'process'" :entries="message.progress || []" :media-urls="mediaUrls" /><article v-else class="chat-message" :class="message.role">
               <div class="chat-message-avatar"><Icon :name="message.role === 'user' ? 'message' : (message.role === 'error' ? 'alert' : (message.role === 'system' ? 'info' : 'sparkles'))" :size="15" /></div>
-              <div class="chat-bubble"><div class="chat-bubble-head"><b>{{ message.role === 'user' ? '你' : (message.role === 'error' ? '发送失败' : (message.role === 'system' ? '系统提示' : 'AI 助手')) }}</b><span>{{ timeText(message.at) }}</span></div><div class="chat-rich-content" v-html="renderRichContent(message.content ?? message.text)"></div><details v-if="store.developerMode && message.raw" class="chat-raw-content"><summary>原始内容</summary><pre>{{ pretty(message.raw) }}</pre></details><div v-if="message.role === 'assistant'" class="chat-message-meta"><button class="btn ghost sm" type="button" @click="copyMessage(message.text)"><Icon name="copy" :size="13" />复制</button></div></div>
+              <div class="chat-bubble"><div class="chat-bubble-head"><b>{{ message.role === 'user' ? '你' : (message.role === 'error' ? '发送失败' : (message.role === 'system' ? '系统提示' : 'AI 助手')) }}</b><span>{{ timeText(message.at) }}</span></div><div class="chat-rich-content" v-html="renderRichContent(message.content ?? message.text)"></div><details v-if="store.developerMode && message.raw" class="chat-raw-content"><summary>原始内容</summary><pre>{{ pretty(message.raw) }}</pre></details><div v-if="message.role === 'assistant'" class="chat-message-meta"><UiButton variant="ghost" small icon="copy" :icon-size="13" @click="copyMessage(message.text)">复制</UiButton></div></div>
             </article></template>
             <ChatProcessPanel v-if="liveProgress.length" :entries="liveProgress" :active="sending" :media-urls="mediaUrls" />
             <article v-if="liveText" class="chat-message assistant"><div class="chat-bubble"><div class="chat-bubble-head"><b>AI 助手</b><span>实时预览</span></div><div class="chat-rich-content" v-html="renderRichContent(liveText)"></div></div></article>
@@ -537,8 +533,7 @@ export const ChatTab = {
 
           <footer class="chat-composer">
             <textarea v-model="prompt" rows="3" maxlength="4000" :disabled="sending" placeholder="输入消息。Enter 发送，Shift + Enter 换行" @keydown="onComposerKeydown"></textarea>
-            <input ref="fileInputEl" type="file" hidden multiple accept="image/png,image/jpeg,image/webp,image/gif,text/*,.md,.json,.csv,.log,.yaml,.yml,.xml,.html,.css,.js,.ts,.py" :disabled="sending || uploading" @change="uploadFiles">
-            <div v-if="attachments.length" class="chat-attachments"><span v-for="(attachment, index) in attachments" :key="attachment.id" class="chat-attachment"><img :src="attachment.url" alt="图片附件"><span>{{ attachment.name }}</span><button class="icon-btn sm" type="button" :disabled="sending || uploading" :aria-label="'移除 ' + attachment.name" @click="attachments.splice(index, 1)"><Icon name="x" :size="13" /></button></span></div>
+            <div v-if="attachments.length" class="chat-attachments"><span v-for="(attachment, index) in attachments" :key="attachment.id" class="chat-attachment"><img :src="attachment.url" alt="图片附件"><span>{{ attachment.name }}</span><IconButton icon="x" :size="13" class="sm" :disabled="sending || uploading" :tip="'移除 ' + attachment.name" @click="attachments.splice(index, 1)" /></span></div>
             <div class="chat-composer-foot">
               <div class="chat-turn-actions">
                 <details ref="optionsMenuEl" class="chat-turn-menu">
@@ -546,9 +541,11 @@ export const ChatTab = {
                   <div class="chat-turn-options"><label class="chat-tools-option"><span><b>启用工具</b><small>按现有权限使用工具，可能产生实际操作；结果显示在当前网页。</small></span><input v-model="enableTools" type="checkbox" role="switch" :disabled="sending"></label></div>
                 </details>
                 <span v-if="sending" class="chat-turn-status" role="status"><span class="chat-status-dot"></span>{{ turnStatus }} · {{ elapsedText }}</span>
-                <button class="chat-turn-option" type="button" :disabled="sending || uploading" aria-label="上传图片或文本文件" @click="fileInputEl?.click()"><Icon name="upload" :size="14" />{{ uploading ? '上传中…' : '上传' }}</button>
+                <FilePicker multiple accept="image/png,image/jpeg,image/webp,image/gif,text/*,.md,.json,.csv,.log,.yaml,.yml,.xml,.html,.css,.js,.ts,.py" :disabled="sending || uploading" @select="uploadFiles" v-slot="{ open }">
+                  <button class="chat-turn-option" type="button" :disabled="sending || uploading" aria-label="上传图片或文本文件" @click="open"><Icon name="upload" :size="14" />{{ uploading ? '上传中…' : '上传' }}</button>
+                </FilePicker>
               </div>
-              <div class="chat-composer-submit"><span>{{ prompt.length }} / 4000</span><button v-if="sending" class="chat-stop" type="button" aria-label="停止生成" @click="stop"><span class="chat-stop-square" aria-hidden="true"></span>停止</button><button v-else class="btn primary chat-send" type="button" :disabled="uploading || (!prompt.trim() && !attachments.length)" @click="send"><Icon name="play" :size="15" />发送</button></div>
+              <div class="chat-composer-submit"><span>{{ prompt.length }} / 4000</span><button v-if="sending" class="chat-stop" type="button" aria-label="停止生成" @click="stop"><span class="chat-stop-square" aria-hidden="true"></span>停止</button><UiButton v-else variant="primary" class="chat-send" icon="play" :icon-size="15" :disabled="uploading || (!prompt.trim() && !attachments.length)" @click="send">发送</UiButton></div>
             </div>
           </footer>
         </section>

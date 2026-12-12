@@ -65,10 +65,10 @@ export const ToolsTab = {
     const skillCount = computed(() => asRecord<ToolsSlice>(store.tools).skills?.catalog?.length || 0)
     const mcpCount = computed(() => asRecord<ToolsSlice>(store.tools).mcp?.servers?.length || Object.keys(asRecord<ToolsSlice>(store.tools).mcp?.config?.servers || {}).length)
     const capabilityViewItems = computed(() => [
-      { value: "discover", label: "内置能力", description: "系统内置工具的启用与配置", icon: "sparkles", badge: `${enabledToolCount.value}/${allTools.value.length}` },
-      { value: "extensions", label: "扩展能力", description: "Custom 与 Markdown Skill", icon: "cpu", badge: customCount.value + skillCount.value },
-      { value: "mcp", label: "MCP 服务", description: "第三方服务与本地命令", icon: "link", badge: mcpCount.value },
-      { value: "installations", label: "安装记录", description: "安装、检查与授权", icon: "download", badge: "" },
+      { value: "discover", label: "内置能力", icon: "sparkles", badge: `${enabledToolCount.value}/${allTools.value.length}` },
+      { value: "extensions", label: "扩展能力", icon: "cpu", badge: customCount.value + skillCount.value },
+      { value: "mcp", label: "MCP 服务", icon: "link", badge: mcpCount.value },
+      { value: "installations", tabClass: "capability-installation-tab", label: "安装记录", icon: "download", badge: "" },
     ])
     // 内置能力的查看与运行配置留在内置页；只有 Custom 编辑才进入扩展工作区。
     async function openToolDetail(payload: { name?: string; action?: string }) {
@@ -110,20 +110,13 @@ export const ToolsTab = {
   },
   template: `
     <div class="stack capability-page">
-      <nav v-if="!isPermissionPage" class="capability-mode-tabs" role="tablist" aria-label="能力类型">
-        <button
-          v-for="item in capabilityViewItems"
-          :key="item.value"
-          type="button"
-          role="tab"
-          :aria-selected="activeCapabilityView === item.value"
-          :class="{ active: activeCapabilityView === item.value, 'capability-installation-tab': item.value === 'installations' }"
-          @click="activeCapabilityView = item.value"
-        ><Icon :name="item.icon" :size="15" /><span>{{ item.label }}</span><b v-if="item.badge !== ''">{{ item.badge }}</b></button>
-        <span class="capability-mode-spacer" aria-hidden="true"></span>
-        <button class="capability-global-settings" type="button" :aria-label="globalToolsEnabled ? '打开全局工具设置' : '打开全局工具设置，当前已关闭'" @click="showGlobalSettings = true"><Icon name="gear" :size="15" /><span>全局配置</span><b>{{ globalToolsEnabled ? '已启用' : '已关闭' }}</b></button>
-        <BehaviorConfigButton label="批量配置" />
-      </nav>
+      <TabBar v-if="!isPermissionPage" class="capability-mode-tabs" label="能力类型" :items="capabilityViewItems" v-model="activeCapabilityView">
+        <template #actions>
+          <span class="capability-mode-spacer" aria-hidden="true"></span>
+          <button class="capability-global-settings" type="button" :aria-label="globalToolsEnabled ? '打开全局工具设置' : '打开全局工具设置，当前已关闭'" @click="showGlobalSettings = true"><Icon name="gear" :size="15" /><span>全局配置</span><b>{{ globalToolsEnabled ? '已启用' : '已关闭' }}</b></button>
+          <BehaviorConfigButton label="批量配置" />
+        </template>
+      </TabBar>
       <p v-if="!isPermissionPage && activeCapabilityView !== 'installations'" class="muted small">点击角色圆点切换权限；实心表示允许，空心表示禁止，半实心表示部分可用，虚线表示仍有限制。悬停查看角色和原因，↺ 恢复默认。</p>
       <div v-if="!isPermissionPage" class="section-stage capability-workspace">
         <div v-if="activeCapabilityView === 'discover'" class="section-stage capability-source-stage">

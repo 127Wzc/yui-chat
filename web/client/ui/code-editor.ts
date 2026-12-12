@@ -96,10 +96,10 @@ export const CodeEditor = {
   template: `
     <div class="source-code-editor">
       <div class="source-code-toolbar"><span class="source-code-label">{{ label }}</span>
-        <button type="button" class="btn small outline" :disabled="!ready" @click="fold(true)">折叠</button>
-        <button type="button" class="btn small outline" :disabled="!ready" @click="fold(false)">展开</button>
-        <button v-if="canUndoFormat" type="button" class="btn small outline" @click="undoFormat">撤销格式化</button>
-        <button type="button" class="btn small outline" :disabled="!ready || busy" @click="format">{{ busy ? '格式化中…' : '格式化' }}</button>
+        <UiButton variant="outline" small :disabled="!ready" @click="fold(true)">折叠</UiButton>
+        <UiButton variant="outline" small :disabled="!ready" @click="fold(false)">展开</UiButton>
+        <UiButton v-if="canUndoFormat" variant="outline" small @click="undoFormat">撤销格式化</UiButton>
+        <UiButton variant="outline" small :disabled="!ready || busy" @click="format">{{ busy ? '格式化中…' : '格式化' }}</UiButton>
       </div>
       <div class="source-code-body"><textarea ref="input" :value="modelValue" :aria-label="label" spellcheck="false" @input="fallbackChange"></textarea></div>
       <p class="muted tiny">点击行号旁的箭头折叠代码；光标移到括号旁可查看配对。格式化只调整排版，不校验语法。</p>

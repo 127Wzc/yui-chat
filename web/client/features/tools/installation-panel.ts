@@ -5,6 +5,7 @@ import { asRecord, asRecords, errorMessage, type UnknownRecord } from "../../sha
 interface Task extends UnknownRecord { id: string; version: number; kind: string; status: string; currentStep: string; sourceIdentity: string; reasonCode?: string; origin?: { entry: string; id: string }; plan?: { id: string; targetId: string; digest: string; expiresAt: number }; candidates?: string[]; result?: UnknownRecord }
 const terminal = new Set(["succeeded", "failed", "canceled", "expired", "needs_attention"])
 const labels: Record<string, string> = { inspecting: "检查中", awaiting_input: "等待输入", awaiting_confirmation: "等待确认", queued: "待提交", installing: "安装中", recovering: "恢复中", succeeded: "成功", failed: "失败", canceled: "已取消", expired: "已过期", needs_attention: "需要处理" }
+const statusOptions = [{ value: "", label: "所有状态" }, ...Object.entries(labels).map(([value, label]) => ({ value, label }))]
 export const InstallationPanel = {
   name: "InstallationPanel",
   setup() {
@@ -76,8 +77,7 @@ export const InstallationPanel = {
         toast("安装请求已受理；成功后保持停用")
       })
     }
-    async function upload(event: Event) {
-      const file = (event.target as HTMLInputElement).files?.[0]
+    async function upload([file]: File[]) {
       if (!file) return
       if (file.size > 20 * 1024 * 1024) { toast("上传文件不能超过 20 MiB"); return }
       const bytes = new Uint8Array(await file.arrayBuffer())
@@ -125,38 +125,81 @@ export const InstallationPanel = {
       if (!await confirmAction({ title: "撤销这项授权？", message: "后续请求将停止使用该授权，相关 MCP 连接会关闭。", confirmText: "撤销", tone: "warn", icon: "power" })) return
       await run(async () => { await post(`/api/extensions/${type}/${String(id)}/revoke`); await loadManagement() })
     }
-    return { tasks, rows, hasMore, loadMore, selected, events, busy, filter, entryFilter, kindFilter, form, secret, network, binding, managementOpen, credentials, networkGrants, labels, terminal, reload, select, submit, upload, mutate, loadManagement, saveSecret, saveNetwork, bindService, revoke }
+    return { statusOptions, tasks, rows, hasMore, loadMore, selected, events, busy, filter, entryFilter, kindFilter, form, secret, network, binding, managementOpen, credentials, networkGrants, labels, terminal, reload, select, submit, upload, mutate, loadManagement, saveSecret, saveNetwork, bindService, revoke }
   },
   template: `
     <div class="stack">
-      <div class="section-heading-row"><strong>安装扩展</strong><button class="btn outline" @click="loadManagement" :disabled="busy">凭据 / 来源管理</button><button class="btn outline" @click="reload">刷新</button></div>
+      <SectionHeading title="安装扩展">
+        <UiButton variant="outline" @click="loadManagement" :disabled="busy">凭据 / 来源管理</UiButton>
+        <UiButton variant="outline" @click="reload">刷新</UiButton>
+      </SectionHeading>
       <p class="muted">安装成功后保持停用、默认仅主人可用。Skill 不执行附带代码；MCP 导入不会连接或发现工具。</p>
       <div class="form-grid">
-        <label>类型<select v-model="form.kind"><option value="skill">Markdown Skill</option><option value="mcp">远程 MCP</option></select></label>
-        <label>来源<input v-model="form.source" placeholder="仓库、归档、SKILL.md 或 MCP URL" /></label>
-        <template v-if="form.kind === 'skill'"><label>版本<input v-model="form.ref" placeholder="默认分支或固定 commit" /></label><label>目录<input v-model="form.subdir" placeholder="多候选可稍后选择" /></label><label>上传 Skill / ZIP / tar.gz<input type="file" @change="upload" /></label></template>
-        <template v-else><label>服务 ID<input v-model="form.serviceId" placeholder="小写字母、数字、横线" /></label><label>传输<select v-model="form.transport"><option value="streamableHttp">Streamable HTTP</option><option value="sse">SSE</option></select></label></template>
+        <Field label="类型" type="select" v-model="form.kind" :options="[{ value: 'skill', label: 'Markdown Skill' }, { value: 'mcp', label: '远程 MCP' }]" />
+        <Field label="来源" v-model="form.source" placeholder="仓库、归档、SKILL.md 或 MCP URL" />
+        <template v-if="form.kind === 'skill'">
+          <Field label="版本" v-model="form.ref" placeholder="默认分支或固定 commit" />
+          <Field label="目录" v-model="form.subdir" placeholder="多候选可稍后选择" />
+          <FilePicker label="上传 Skill / ZIP / tar.gz" @select="upload" />
+        </template>
+        <template v-else>
+          <Field label="服务 ID" v-model="form.serviceId" placeholder="小写字母、数字、横线" />
+          <Field label="传输" type="select" v-model="form.transport" :options="[{ value: 'streamableHttp', label: 'Streamable HTTP' }, { value: 'sse', label: 'SSE' }]" />
+        </template>
       </div>
-      <div class="toolbar"><button class="btn primary" :disabled="busy || !form.source" @click="submit(false)">安装为停用</button><button class="btn outline" :disabled="busy || !form.source" @click="submit(true)">只检查</button></div>
-      <div class="toolbar"><select v-model="filter"><option value="">所有状态</option><option v-for="(label, value) in labels" :value="value">{{ label }}</option></select><select v-model="entryFilter"><option value="">所有入口</option><option value="model">模型</option><option value="owner_command">主人指令</option><option value="web">Web</option></select><select v-model="kindFilter"><option value="">所有类型</option><option value="skill">Skill</option><option value="mcp">MCP</option></select><button v-if="hasMore" class="btn outline" :disabled="busy" @click="loadMore">加载更多</button></div>
-      <div v-for="task in rows" :key="task.id" class="section-heading-row"><button class="btn outline" @click="select(task)">{{ task.plan?.targetId || task.id }}</button><span>{{ task.kind }} · {{ task.origin?.entry }} · {{ labels[task.status] || task.status }} · {{ task.currentStep }}</span></div>
+      <div class="toolbar">
+        <UiButton variant="primary" :disabled="busy || !form.source" @click="submit(false)">安装为停用</UiButton>
+        <UiButton variant="outline" :disabled="busy || !form.source" @click="submit(true)">只检查</UiButton>
+      </div>
+      <div class="toolbar">
+        <SelectInput v-model="filter" aria-label="安装状态" :options="statusOptions" />
+        <SelectInput v-model="entryFilter" aria-label="安装入口" :options="[{ value: '', label: '所有入口' }, { value: 'model', label: '模型' }, { value: 'owner_command', label: '主人指令' }, { value: 'web', label: 'Web' }]" />
+        <SelectInput v-model="kindFilter" aria-label="扩展类型" :options="[{ value: '', label: '所有类型' }, { value: 'skill', label: 'Skill' }, { value: 'mcp', label: 'MCP' }]" />
+        <UiButton v-if="hasMore" variant="outline" :disabled="busy" @click="loadMore">加载更多</UiButton>
+      </div>
+      <div v-for="task in rows" :key="task.id" class="section-heading-row"><UiButton variant="outline" @click="select(task)">{{ task.plan?.targetId || task.id }}</UiButton><span>{{ task.kind }} · {{ task.origin?.entry }} · {{ labels[task.status] || task.status }} · {{ task.currentStep }}</span></div>
       <div v-if="selected" class="stack">
         <strong>{{ selected.id }} · {{ labels[selected.status] }}</strong><p>来源：{{ selected.sourceIdentity }}<br/>发起主体：{{ selected.origin?.id }} / {{ selected.origin?.entry }}<br/>{{ selected.reasonCode }}</p>
         <p v-if="selected.plan">目标：{{ selected.plan.targetId }}<br/>固定内容：{{ selected.plan.digest }}<br/>计划：{{ selected.plan.id }}</p>
-        <div v-if="selected.status === 'awaiting_input'" class="form-grid"><label v-if="selected.candidates?.length">候选目录<select v-model="binding.subdir"><option value="">请选择</option><option v-for="candidate in selected.candidates" :value="candidate">{{ candidate }}</option></select></label><label>凭据编号<input v-model="binding.credentialId" placeholder="在凭据管理中创建或选择" /></label><button class="btn primary" :disabled="busy" @click="mutate('inputs')">补齐并继续原任务</button></div>
-        <div class="toolbar"><button v-if="selected.status === 'needs_attention' && selected.phase && !selected.operationKind" class="btn outline" :disabled="busy" @click="mutate('recover')">核验并恢复停用提交</button><button v-if="selected.status === 'awaiting_confirmation'" class="btn primary" :disabled="busy" @click="mutate('apply')">确认这份计划</button><button v-if="!terminal.has(selected.status)" class="btn danger" :disabled="busy" @click="mutate('cancel')">取消任务</button><button v-if="['failed','expired'].includes(selected.status) && !selected.phase" class="btn outline" :disabled="busy" @click="mutate('retry')">安全重试</button></div>
+        <div v-if="selected.status === 'awaiting_input'" class="form-grid">
+          <Field v-if="selected.candidates?.length" label="候选目录" type="select" v-model="binding.subdir" :options="[{ value: '', label: '请选择' }, ...selected.candidates]" />
+          <Field label="凭据编号" v-model="binding.credentialId" placeholder="在凭据管理中创建或选择" />
+          <UiButton variant="primary" :disabled="busy" @click="mutate('inputs')">补齐并继续原任务</UiButton>
+        </div>
+        <div class="toolbar">
+          <UiButton v-if="selected.status === 'needs_attention' && selected.phase && !selected.operationKind" variant="outline" :disabled="busy" @click="mutate('recover')">核验并恢复停用提交</UiButton>
+          <UiButton v-if="selected.status === 'awaiting_confirmation'" variant="primary" :disabled="busy" @click="mutate('apply')">确认这份计划</UiButton>
+          <UiButton v-if="!terminal.has(selected.status)" variant="danger" :disabled="busy" @click="mutate('cancel')">取消任务</UiButton>
+          <UiButton v-if="['failed','expired'].includes(selected.status) && !selected.phase" variant="outline" :disabled="busy" @click="mutate('retry')">安全重试</UiButton>
+        </div>
         <p v-if="selected.status === 'succeeded' && (!selected.operationKind || selected.operationKind === 'install')">安装时状态：停用；运行验证：未执行。当前状态请查看扩展能力或 MCP 服务页，启用会单独记录。</p>
         <ol><li v-for="event in events" :key="event.sequence">{{ event.sequence }} · {{ new Date(Number(event.timestamp)).toLocaleString() }} · {{ event.type }} {{ event.errorCode }}</li></ol>
       </div>
       <div v-if="managementOpen" class="stack">
         <strong>凭据绑定</strong><p class="muted">仓库凭据绑定 API origin 与完整来源身份；MCP 凭据绑定服务 ID。通用归档和 MCP 的值填写 HTTP Header JSON；只读平台 Token 直接填写。秘密不进入浏览器存储或配置包。</p>
-        <div class="form-grid"><label>别名<input v-model="secret.alias" /></label><label>用途<select v-model="secret.purpose"><option value="repository-read">仓库读取</option><option value="mcp-auth">MCP 鉴权</option></select></label><label>精确 origin<input v-model="secret.origin" placeholder="https://api.github.com" /></label><label>来源身份 / 服务 ID<input v-model="secret.scope" placeholder="https://github.com/owner/repo" /></label><label>凭据值<input type="password" v-model="secret.value" autocomplete="new-password" /></label><label>或授权环境变量名<input v-model="secret.envRef" /></label></div>
-        <button class="btn primary" :disabled="busy" @click="saveSecret">加密保存凭据</button>
-        <div v-for="item in credentials" :key="String(item.id)" class="toolbar"><span>{{ item.alias }} · {{ item.origin }} · {{ item.scope }} · {{ item.revoked ? '已撤销' : '有效' }}</span><button class="btn outline" @click="binding.credentialId = String(item.id)">选择</button><button v-if="!item.revoked" class="btn danger" @click="revoke('credentials', item.id)">撤销</button></div>
+        <div class="form-grid">
+          <Field label="别名" v-model="secret.alias" />
+          <Field label="用途" type="select" v-model="secret.purpose" :options="[{ value: 'repository-read', label: '仓库读取' }, { value: 'mcp-auth', label: 'MCP 鉴权' }]" />
+          <Field label="精确 origin" v-model="secret.origin" placeholder="https://api.github.com" />
+          <Field label="来源身份 / 服务 ID" v-model="secret.scope" placeholder="https://github.com/owner/repo" />
+          <Field label="凭据值" type="password" v-model="secret.value" autocomplete="new-password" />
+          <Field label="或授权环境变量名" v-model="secret.envRef" />
+        </div>
+        <UiButton variant="primary" :disabled="busy" @click="saveSecret">加密保存凭据</UiButton>
+        <div v-for="item in credentials" :key="String(item.id)" class="toolbar"><span>{{ item.alias }} · {{ item.origin }} · {{ item.scope }} · {{ item.revoked ? '已撤销' : '有效' }}</span><UiButton variant="outline" @click="binding.credentialId = String(item.id)">选择</UiButton><UiButton v-if="!item.revoked" variant="danger" @click="revoke('credentials', item.id)">撤销</UiButton></div>
         <strong>精确网络授权</strong><p class="muted">填写服务端可连接的真实 IP。授权路径为精确路径；SSE 的 POST 路径须单独列出。DNS 地址变化会停止连接。</p>
-        <div class="form-grid"><label>用途<select v-model="network.purpose"><option value="mcp-connect">MCP 连接</option><option value="repository-fetch">来源获取</option></select></label><label>目标身份<input v-model="network.targetId" /></label><label>地址<input v-model="network.url" /></label><label>精确 IP<input v-model="network.addresses" placeholder="127.0.0.1，或实际内网 IP" /></label><label>附加协议路径<input v-model="network.paths" placeholder="/messages" /></label><label>服务级 CA<textarea v-model="network.ca"></textarea></label><label><input type="checkbox" v-model="network.allowHttpCredentials" />允许该 HTTP 目标携带静态凭据</label></div><button class="btn outline" :disabled="busy" @click="saveNetwork">检查并授权精确目标</button>
-        <div v-for="item in networkGrants" :key="String(item.id)" class="toolbar"><span>{{ item.origin }} · {{ item.targetId }} · {{ item.revoked ? '已撤销' : '有效' }}</span><button class="btn outline" @click="binding.networkGrantId = String(item.id)">选择</button><button v-if="!item.revoked" class="btn danger" @click="revoke('network-grants', item.id)">撤销</button></div>
-        <label>绑定目标身份（MCP 服务 ID 或完整来源身份）<input v-model="binding.serviceId" /></label><p class="muted">凭据：{{ binding.credentialId || '未选择' }} · 网络：{{ binding.networkGrantId || '未选择' }}</p><button class="btn primary" :disabled="busy" @click="bindService">绑定到停用服务 / 来源</button>
+        <div class="form-grid">
+          <Field label="用途" type="select" v-model="network.purpose" :options="[{ value: 'mcp-connect', label: 'MCP 连接' }, { value: 'repository-fetch', label: '来源获取' }]" />
+          <Field label="目标身份" v-model="network.targetId" />
+          <Field label="地址" v-model="network.url" />
+          <Field label="精确 IP" v-model="network.addresses" placeholder="127.0.0.1，或实际内网 IP" />
+          <Field label="附加协议路径" v-model="network.paths" placeholder="/messages" />
+          <Field label="服务级 CA" type="textarea" v-model="network.ca" />
+          <Checkbox v-model="network.allowHttpCredentials" label="允许该 HTTP 目标携带静态凭据" />
+        </div>
+        <UiButton variant="outline" :disabled="busy" @click="saveNetwork">检查并授权精确目标</UiButton>
+        <div v-for="item in networkGrants" :key="String(item.id)" class="toolbar"><span>{{ item.origin }} · {{ item.targetId }} · {{ item.revoked ? '已撤销' : '有效' }}</span><UiButton variant="outline" @click="binding.networkGrantId = String(item.id)">选择</UiButton><UiButton v-if="!item.revoked" variant="danger" @click="revoke('network-grants', item.id)">撤销</UiButton></div>
+        <Field label="绑定目标身份（MCP 服务 ID 或完整来源身份）" v-model="binding.serviceId" /><p class="muted">凭据：{{ binding.credentialId || '未选择' }} · 网络：{{ binding.networkGrantId || '未选择' }}</p><UiButton variant="primary" :disabled="busy" @click="bindService">绑定到停用服务 / 来源</UiButton>
       </div>
     </div>
   `,

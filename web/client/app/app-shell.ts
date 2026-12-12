@@ -261,8 +261,8 @@ export const AppShell = {
             />
             <p v-if="loginError || store.bootError" class="form-error">{{ loginError || store.bootError }}</p>
             <div class="action-bar">
-              <button class="btn" type="submit" :disabled="loginBusy"><Icon name="key" :size="15" />{{ loginBusy ? "登录中" : "Web Token 登录" }}</button>
-              <button class="btn" type="button" @click="retryBoot"><Icon name="refresh" :size="15" />重试</button>
+              <UiButton icon="key" :icon-size="15" type="submit" :disabled="loginBusy">{{ loginBusy ? "登录中" : "Web Token 登录" }}</UiButton>
+              <UiButton icon="refresh" :icon-size="15" @click="retryBoot">重试</UiButton>
             </div>
           </form>
         </div>
@@ -272,7 +272,7 @@ export const AppShell = {
         <div class="panel-body">
           <p class="muted small">{{ store.bootError }}</p>
           <div class="action-bar">
-            <button class="btn primary" type="button" @click="retryBoot"><Icon name="refresh" :size="15" />重试</button>
+            <UiButton variant="primary" icon="refresh" :icon-size="15" @click="retryBoot">重试</UiButton>
           </div>
         </div>
       </section>
@@ -316,17 +316,9 @@ export const AppShell = {
           <p>{{ activeTabMeta.description }}</p>
         </div>
         <div class="top-actions">
-          <button class="icon-btn tip-bottom" data-tip="刷新当前页数据" type="button" @click="refresh">
-            <Icon name="refresh" :size="16" :class="{ 'icon-spin': refreshing }" />
-          </button>
-          <button
-            class="icon-btn tip-bottom"
-            :data-tip="store.theme === 'dark' ? '切换到亮色主题' : '切换到暗色主题'"
-            type="button"
-            @click="toggleTheme"
-          >
-            <Icon :name="store.theme === 'dark' ? 'sun' : 'moon'" :size="16" />
-          </button>
+          <IconButton icon="refresh" tip="刷新当前页数据" tip-dir="tip-bottom" :busy="refreshing" @click="refresh" />
+          <IconButton :icon="store.theme === 'dark' ? 'sun' : 'moon'" tip-dir="tip-bottom"
+            :tip="store.theme === 'dark' ? '切换到亮色主题' : '切换到暗色主题'" @click="toggleTheme" />
           <details class="account-menu">
             <summary class="account-trigger">
               <span class="account-avatar"><Icon name="key" :size="14" /></span>
@@ -335,7 +327,7 @@ export const AppShell = {
             </summary>
             <div class="account-popover">
               <div class="account-popover-head"><b>当前浏览器登录</b><span>使用受保护的 HttpOnly 会话；浏览器可按你的选择保存 Web Token</span></div>
-              <button class="btn danger" type="button" @click="logout"><Icon name="power" :size="14" />退出当前浏览器</button>
+              <UiButton variant="danger" icon="power" @click="logout">退出当前浏览器</UiButton>
             </div>
           </details>
         </div>
@@ -349,7 +341,7 @@ export const AppShell = {
             <b>部分数据暂时没有加载成功</b>
             <p>{{ activeErrors.map(item => item.message).join('；') }}</p>
           </div>
-          <button class="btn small" type="button" @click="refresh"><Icon name="refresh" :size="14" />重试</button>
+          <UiButton small icon="refresh" @click="refresh">重试</UiButton>
         </section>
         <component :is="activeComponent" />
       </main>
@@ -361,16 +353,16 @@ export const AppShell = {
         <div><b :class="{ warn: Number(diagnosticSummary.warnCount || 0) > 0 }">{{ diagnosticSummary.warnCount || 0 }}</b><span>警告</span></div>
         <div><b>{{ diagnosticIssues.length }}</b><span>待检查项</span></div>
       </div>
-      <div v-if="diagnosticsLoading" class="drawer-loading"><span class="spinner"></span><span>正在检查运行状态…</span></div>
+      <LoadingState v-if="diagnosticsLoading" text="正在检查运行状态…" />
       <div v-else-if="diagnosticIssues.length" class="diagnostic-drawer-list">
         <article v-for="(issue, index) in diagnosticIssues" :key="index" class="diagnostic-action-card" :class="issue.level">
           <span class="diagnostic-action-icon"><Icon :name="issue.level === 'error' ? 'alert' : 'info'" :size="15" /></span>
           <div class="diagnostic-action-copy"><b>{{ issue.area || '运行状态' }}</b><p>{{ issue.message || '' }}</p><span>{{ issue.level === 'error' ? '需要处理' : '建议检查' }}</span></div>
-          <button class="btn small" type="button" @click="openDiagnosticTarget(issue)">去处理<Icon name="chevron-right" :size="13" /></button>
+          <UiButton small @click="openDiagnosticTarget(issue)">去处理<Icon name="chevron-right" :size="13" /></UiButton>
         </article>
       </div>
       <div v-else class="diagnostic-empty"><span class="diagnostic-empty-icon"><Icon name="check" :size="20" /></span><b>当前运行正常</b><p>没有发现需要处理的错误或警告。</p></div>
-      <template #actions><button class="btn" type="button" @click="openSystemSettings"><Icon name="sliders" :size="14" />打开系统设置</button></template>
+      <template #actions><UiButton icon="sliders" @click="openSystemSettings">打开系统设置</UiButton></template>
     </SideDrawer>
 
     <Toast />
@@ -385,10 +377,10 @@ export const AppShell = {
             <h2 id="unsaved-title">还有未保存的修改</h2>
             <p>离开“{{ activeTabMeta.label }}”会放弃当前草稿。你准备前往“{{ pendingTabMeta?.label || '其他页面' }}”。</p>
           </div>
-          <div class="unsaved-actions">
-            <button class="btn" type="button" @click="cancelPendingNavigation">继续编辑</button>
-            <button class="btn danger" type="button" @click="discardPendingNavigation">放弃修改并离开</button>
-          </div>
+          <footer class="dialog-actions">
+            <UiButton variant="primary" @click="cancelPendingNavigation">继续编辑</UiButton>
+            <UiButton variant="danger" @click="discardPendingNavigation">放弃修改并离开</UiButton>
+          </footer>
         </section>
       </div>
     </Teleport>

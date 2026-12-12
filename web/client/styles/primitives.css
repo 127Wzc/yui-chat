@@ -19,7 +19,7 @@
   cursor: pointer;
 }
 .field.is-switch.is-disabled { opacity: .55; cursor: not-allowed; }
-.field-switch-text { display: grid; gap: 2px; min-width: 0; }
+.field.is-switch .field-switch-text { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
 .field.is-switch .field-label { font-size: 12.5px; font-weight: 500; }
 
 /* ---- 焦点环：键盘聚焦时统一显示 ---- */
@@ -65,18 +65,18 @@
   transform: scale(0);
   transition: transform .12s ease;
 }
-.ui-check-box:checked { background: var(--primary); }
-.ui-check-box:checked::after { transform: scale(1); }
+.ui-check-box:checked, .ui-check-box:indeterminate { background: var(--primary); }
+.ui-check-box:checked::after, .ui-check-box:indeterminate::after { transform: scale(1); }
+.ui-check-box:indeterminate::after { width: 8px; height: 2px; -webkit-mask: none; mask: none; }
 .ui-check-box:disabled { border-color: var(--border); }
-.ui-check-text { display: grid; gap: 2px; min-width: 0; }
+.ui-check-text, .ui-radio-text { display: grid; gap: 2px; min-width: 0; }
 .ui-check-label { color: var(--foreground); font-size: 12.5px; font-weight: 500; line-height: 1.35; }
-.ui-check-desc { color: var(--muted-foreground); font-size: 11.5px; line-height: 1.4; }
+.ui-check-desc, .ui-radio-desc { color: var(--muted-foreground); font-size: 11.5px; line-height: 1.4; }
 
 /* ---- RadioGroup：共用 ---- */
 .ui-radio-group { min-width: 0; }
 .ui-radio { position: relative; cursor: pointer; }
 .ui-radio.is-disabled { opacity: .5; cursor: not-allowed; }
-.ui-radio-text { display: grid; gap: 2px; min-width: 0; }
 
 /* segmented：隐藏原生圆点，整体是一组分段按钮 */
 .ui-radio-group.is-segmented {
@@ -101,7 +101,7 @@
 }
 .ui-radio-group.is-segmented .ui-radio:hover { color: var(--foreground); }
 .ui-radio-group.is-segmented .ui-radio.is-active { background: var(--card); color: var(--foreground); box-shadow: var(--shadow-sm); }
-.ui-radio-group.is-segmented .ui-radio-input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
+.ui-radio-group.is-segmented .ui-radio-input, .ui-radio-group.is-cards .ui-radio-input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
 
 /* cards：带说明的选项卡片，右上角显示原生圆点 */
 .ui-radio-group.is-cards {
@@ -122,11 +122,9 @@
 }
 .ui-radio-group.is-cards .ui-radio:hover { background: var(--accent); }
 .ui-radio-group.is-cards .ui-radio.is-active { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
-.ui-radio-group.is-cards .ui-radio-input { position: absolute; opacity: 0; pointer-events: none; width: 1px; height: 1px; }
 .ui-radio-group.is-cards .ui-radio-icon { margin-top: 1px; color: var(--muted-foreground); }
 .ui-radio-group.is-cards .ui-radio.is-active .ui-radio-icon { color: var(--foreground); }
 .ui-radio-group.is-cards .ui-radio-label { color: var(--foreground); font-size: 12.5px; font-weight: 600; }
-.ui-radio-desc { color: var(--muted-foreground); font-size: 11.5px; line-height: 1.4; }
 
 /* list：纵向选项，左侧圆点，适合带说明的少量选项 */
 .ui-radio-group.is-list { display: grid; gap: 2px; }
@@ -163,7 +161,7 @@
   display: flex;
   align-items: center;
   gap: 7px;
-  height: 32px;
+  height: var(--control-height);
   min-width: 0;
   padding: 0 8px 0 10px;
   border: 1px solid var(--input);
@@ -172,6 +170,7 @@
   color: var(--muted-foreground);
   cursor: text;
 }
+.ui-search > .icon { pointer-events: none; }
 .ui-search input {
   flex: 1 1 auto;
   height: 100%;
@@ -188,8 +187,10 @@
 .ui-search-clear {
   display: grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  flex-shrink: 0;
   border: 0;
   border-radius: 50%;
   background: var(--muted);
@@ -197,6 +198,25 @@
   cursor: pointer;
 }
 .ui-search-clear:hover { color: var(--foreground); }
+
+/* ---- 列表与面板空状态 ---- */
+.ui-empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  min-width: 0;
+  min-height: 220px;
+  padding: 24px 16px;
+  text-align: center;
+  overflow-wrap: anywhere;
+  color: var(--muted-foreground);
+}
+.ui-empty.compact { min-height: 100px; padding: 16px 12px; }
+.ui-empty.outlined { border: 1px dashed var(--border); border-radius: var(--radius); }
+.ui-empty > strong { font-size: 13px; color: var(--foreground); font-weight: 600; }
+.ui-empty > p { max-width: 420px; font-size: 12px; line-height: 1.55; }
+.ui-empty > .btn { margin-top: 5px; }
 
 /* ---- Badge ---- */
 .ui-badge {
@@ -206,7 +226,7 @@
   height: 20px;
   padding: 0 7px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   font-size: 11px;
   font-weight: 500;
   line-height: 1;

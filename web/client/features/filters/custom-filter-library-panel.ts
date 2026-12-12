@@ -13,11 +13,13 @@ export const CustomFilterLibraryPanel = {
   emits: ["retry", "create-filter", "open-filter", "toggle-filter", "remove-filter"],
   template: `
     <Panel title="代码实现" icon="cpu">
-      <div v-if="loading" class="empty-state">正在读取代码过滤器…</div>
-      <div v-else-if="apiError" class="hint-banner warn"><Icon name="alert" :size="14" /><span>{{ apiError }}。后端升级完成后可在这里创建和维护 Custom Filter。</span><button class="btn small outline" type="button" @click="$emit('retry')">重试</button></div>
+      <EmptyState v-if="loading" compact description="正在读取代码过滤器…" />
+      <HintBanner v-else-if="apiError" tone="warn" icon="alert"><span>{{ apiError }}。后端升级完成后可在这里创建和维护 Custom Filter。</span><UiButton variant="outline" small @click="$emit('retry')">重试</UiButton></HintBanner>
       <template v-else>
         <div v-if="builtinImplementations.length" class="form-section">
-          <div class="section-heading-row"><div><div class="section-title"><Icon name="sliders" :size="13" />内置代码过滤器</div><p class="muted small">系统提供的确定性处理实现；在规则链里选择并配置。</p></div><span class="filter-count">{{ builtinImplementations.length }} 个</span></div>
+          <SectionHeading title="内置代码过滤器" icon="sliders" description="系统提供的确定性处理实现；在规则链里选择并配置。">
+            <span class="filter-count">{{ builtinImplementations.length }} 个</span>
+          </SectionHeading>
           <PagedList :rows="builtinImplementations" :page-size="6" label="内置实现" list-class="extension-library-list" v-slot="{ item }">
             <div class="extension-library-card enabled">
               <span class="extension-type-mark builtin"><Icon name="filter" :size="17" /></span>
@@ -26,7 +28,9 @@ export const CustomFilterLibraryPanel = {
           </PagedList>
         </div>
         <div v-if="catalog.length" class="form-section">
-          <div class="section-heading-row"><div><div class="section-title"><Icon name="cpu" :size="13" />Custom 代码过滤器</div><p class="muted small">受信任管理员维护的独立代码包。</p></div><span class="filter-count">{{ customFilterCount }} 个实现</span></div>
+          <SectionHeading title="Custom 代码过滤器" icon="cpu" description="受信任管理员维护的独立代码包。">
+            <span class="filter-count">{{ customFilterCount }} 个实现</span>
+          </SectionHeading>
           <PagedList :rows="catalog" :page-size="6" label="Custom Filter" list-class="extension-library-list" v-slot="{ item }">
             <div class="extension-library-card" :class="{ enabled: item.enabled }">
               <span class="extension-type-mark custom"><Icon name="filter" :size="17" /></span>
@@ -36,14 +40,14 @@ export const CustomFilterLibraryPanel = {
                 <small>ID：{{ item.id }} · 实现：{{ (item.filters || []).map(filter => filter.displayNameZh || filter.displayName || filter.id).join('、') || '暂无' }} · 资源：{{ Object.keys(item.frameworkResources || {}).length }}</small>
               </div>
               <div class="extension-library-actions">
-                <button class="btn small outline" type="button" @click="$emit('open-filter', item.id)"><Icon name="pencil" :size="13" />编辑</button>
-                <button class="btn small" :class="item.enabled ? 'outline' : 'primary'" type="button" @click="$emit('toggle-filter', item, !item.enabled)"><Icon :name="item.enabled ? 'power' : 'check'" :size="13" />{{ item.enabled ? '停用' : '启用' }}</button>
-                <button class="btn small outline warn" type="button" @click="$emit('remove-filter', item)"><Icon name="trash" :size="13" />删除</button>
+                <UiButton variant="outline" small icon="pencil" :icon-size="13" @click="$emit('open-filter', item.id)">编辑</UiButton>
+                <UiButton small :icon="item.enabled ? 'power' : 'check'" :icon-size="13" :class="item.enabled ? 'outline' : 'primary'" @click="$emit('toggle-filter', item, !item.enabled)">{{ item.enabled ? '停用' : '启用' }}</UiButton>
+                <UiButton variant="outline" small class="warn" icon="trash" :icon-size="13" @click="$emit('remove-filter', item)">删除</UiButton>
               </div>
             </div>
           </PagedList>
         </div>
-        <div v-if="!builtinImplementations.length && !catalog.length" class="extension-empty-state"><Icon name="filter" :size="22" /><strong>还没有代码过滤器实现</strong><p>先创建一个骨架，再按步骤补参数、资源和代码。</p><button class="btn primary small" type="button" @click="$emit('create-filter')">新建代码过滤器</button></div>
+        <EmptyState v-if="!builtinImplementations.length && !catalog.length" icon="filter" title="还没有代码过滤器实现" description="先创建一个骨架，再按步骤补参数、资源和代码。" outlined><UiButton variant="primary" small @click="$emit('create-filter')">新建代码过滤器</UiButton></EmptyState>
       </template>
     </Panel>
   `,

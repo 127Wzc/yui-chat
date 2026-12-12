@@ -77,10 +77,9 @@ export const ExtensionLibraryPanel = {
     return { packageRisk, toolCommon, catalogStatus, packageToolSummary, skillSourceText, frameworkResourceSummary }
   },
   template: `
-    <div class="section-heading-row compact">
-        <div class="section-title"><Icon name="cpu" :size="13" />当前自定义扩展</div>
-        <button class="icon-btn" title="重新扫描扩展目录" @click="$emit('reload')"><Icon name="refresh" :size="14" /></button>
-      </div>
+      <SectionHeading title="当前自定义扩展" icon="cpu">
+        <IconButton icon="refresh" tip="重新扫描扩展目录" :size="14" @click="$emit('reload')" />
+      </SectionHeading>
       <CapabilityList :rows="rows" label="扩展" empty="没有匹配的扩展。">
         <template #filters>
           <CapabilityFilterBar v-model:category="filter.type" :category-options="[['all','全部类型'],['custom','Custom'],['skill','Skill']]" category-label="扩展类型筛选" v-model:query="filter.query" v-model:status="filter.status" :status-options="[['all','全部'],['enabled','已启用'],['disabled','未启用'],['issues','有问题']]" :count="rows.length" :total="total" placeholder="搜索扩展名称、ID 或能力" @reset="$emit('reset-filter')">
@@ -99,8 +98,8 @@ export const ExtensionLibraryPanel = {
         <template #actions="{ item }">
           <BehaviorConfigButton v-if="item.extensionType !== 'skill'" :target="{scope: 'customPackages', id: item.id}" label="范围配置" />
           <BehaviorConfigButton v-else :target="{scope: 'skills', id: item.id}" />
-          <button class="btn small outline" @click="$emit('edit', item)">编辑</button>
-          <button class="icon-btn danger" title="删除扩展" @click="$emit('remove', item)"><Icon name="trash" :size="14" /></button>
+          <UiButton variant="outline" small @click="$emit('edit', item)">编辑</UiButton>
+          <IconButton icon="trash" :size="14" tone="danger" tip="删除扩展" @click="$emit('remove', item)" />
           <Switch :model-value="item.enabled" @update:model-value="$emit('toggle', item)" />
         </template>
         <template #roles="{ item }"><CapabilityRoleButtons :scope="item.extensionType === 'skill' ? 'skillPackages' : 'customPackages'" :id="item.id" /></template>
@@ -114,15 +113,13 @@ export const ExtensionLibraryPanel = {
             </CapabilityList>
           </details>
         </template>
+        <template #empty>
+          <EmptyState outlined icon="package" :title="total ? '没有匹配的扩展' : '当前还没有 Custom 或 Skill 扩展'"
+            :description="total ? '当前筛选隐藏了已有扩展，可以清空筛选后查看全部。' : '点击右上角“新建扩展”，选择一种创建路线开始。'">
+            <UiButton v-if="hasFilter" variant="outline" small icon="x" @click="$emit('reset-filter')">清空筛选</UiButton>
+            <UiButton v-else variant="primary" small icon="plus" @click="$emit('open-create')">新建第一个扩展</UiButton>
+          </EmptyState>
+        </template>
       </CapabilityList>
-      <div v-if="!rows.length" class="extension-empty-state">
-        <Icon name="package" :size="22" />
-        <strong>{{ total ? '没有匹配的扩展' : '当前还没有 Custom 或 Skill 扩展' }}</strong>
-        <p>{{ total ? '当前筛选隐藏了已有扩展，可以清空筛选后查看全部。' : '点击右上角“新建扩展”，选择一种创建路线开始。' }}</p>
-        <div class="toolbar">
-          <button v-if="hasFilter" class="btn small outline" type="button" @click="$emit('reset-filter')"><Icon name="x" :size="14" />清空筛选</button>
-          <button v-else class="btn primary small" type="button" @click="$emit('open-create')"><Icon name="plus" :size="14" />新建第一个扩展</button>
-      </div>
-    </div>
   `,
 }

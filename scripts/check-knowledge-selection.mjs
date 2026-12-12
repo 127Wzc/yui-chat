@@ -239,10 +239,28 @@ try {
   assert.equal(withHelp.results[0].metadata.pluginHelp.permission,"master")
   const { commandObserver } = await import("../output/runtime/knowledge/command-observer.js")
   await commandObserver.load()
-  const recommended=JSON.parse(await tool.execute({action:"recommend",knowledgeBaseIds:["builtin-commands"],query:"SelectionKit 导入记录",limit:1},{e:master}))
+  const lookup = { action: "recommend", query: "SelectionKit 导入记录", limit: 1 }
+  const recommended = JSON.parse(await tool.execute(lookup, { e: user }))
+  const explicit = JSON.parse(await tool.execute({ ...lookup, scope: "selected", knowledgeBaseIds: ["builtin-commands"] }, { e: user }))
+  assert.deepEqual(recommended, explicit, "implicit recommendations select only the command base for a multi-library user")
   assert.equal(recommended.count,1)
   assert.equal(recommended.recommendations[0].id,"selection-record")
   assert.equal(recommended.pluginHelp[0].id,"selection-help")
+  assert.equal(recommended.recommendations[0].permission, "master")
+  assert.equal(recommended.summary, undefined, "a successful lookup does not repeat the candidates")
+  for (const key of ["score", "fusionScore", "priority", "matchedSignals", "nextSteps"]) {
+    assert(!Object.hasOwn(recommended.recommendations[0], key), "chat recommendations omit ranking diagnostics: " + key)
+  }
+  for (const ids of [[bases[0].id], ["builtin-commands", bases[0].id], ["unknown"]]) {
+    assert.match(await tool.execute({ ...lookup, knowledgeBaseIds: ids }, { e: user }), /仅支持内置指令库/)
+  }
+  assert.match(await tool.execute({ ...lookup, knowledgeBaseIds: [] }, { e: user }), /非空/)
+  const aborted = AbortSignal.abort(new Error("cancelled command lookup"))
+  for (const caller of [{ e: user, signal: aborted }, { e: user, agent: { signal: aborted } }]) {
+    await assert.rejects(tool.execute(lookup, caller), /cancelled command lookup/)
+  }
+  await knowledgeRepository.setGrant({ knowledgeBaseId: "builtin-commands", principalType: "user", principalId: otherUser.user_id, access: "deny" })
+  await assert.rejects(tool.execute(lookup, { e: otherUser }), /没有访问知识库的权限/)
   const knowledgePrompt=await tool.execute({action:"search",knowledgeBaseIds:["builtin-commands"],query:"导入记录",limit:1},{e:master})
   assert(knowledgePrompt.includes("#fixture帮助"),"knowledge_manage search retains navigation within the model prompt budget")
   await commandImports.setAvailability({sourceId:"selection",kind:"command",ids:["selection-help"],enabled:false})

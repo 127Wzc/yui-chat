@@ -55,12 +55,12 @@ export const SystemRenderStrategyPanel = {
     <div class="system-render-strategy-panel">
       <div v-if="!embedded" class="developer-section-head">
         <div><b>系统渲染策略</b><span>系统图片统一使用同一个引擎。</span></div>
-        <button v-if="showSave" class="btn small outline" type="button" @click="saveSettings"><Icon name="save" :size="14" />保存</button>
+        <UiButton v-if="showSave" variant="outline" small icon="save" @click="saveSettings">保存</UiButton>
       </div>
       <div class="form-grid">
         <Field label="系统引擎" type="select" :options="[{ value: 'html', label: 'HTML' }, { value: 'svg', label: 'SVG' }]" v-model="settings.engine" />
       </div>
-      <div v-if="embedded && showSave" class="action-bar"><button class="btn small outline" type="button" @click="saveSettings"><Icon name="save" :size="14" />保存</button></div>
+      <div v-if="embedded && showSave" class="action-bar"><UiButton variant="outline" small icon="save" @click="saveSettings">保存</UiButton></div>
     </div>
   `,
 }

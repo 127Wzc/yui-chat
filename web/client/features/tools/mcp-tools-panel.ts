@@ -73,10 +73,10 @@ export const McpToolsPanel = {
       <p class="muted small">{{ connection }}</p><p v-if="managed" class="muted small">受管理服务仅开放明确审阅的工具；定义变化后需要重新发现和选择。</p>
       <div class="row">
         <BehaviorConfigButton :target="{scope: 'mcpServers', id: serverId}" label="服务默认配置" />
-        <button class="btn small" :disabled="busy" @click="discover">测试连接 / 发现工具</button>
-        <button class="btn small" :disabled="busy || all || managed" @click="save(null)">全部开放（含未来新增）</button>
-        <button class="btn small" :disabled="busy || (!all && !managed)" @click="save(catalog.map(tool => tool.originalName))">仅开放当前清单</button>
-        <button class="btn small" :disabled="busy" @click="save([])">全部关闭</button>
+        <UiButton small :disabled="busy" @click="discover">测试连接 / 发现工具</UiButton>
+        <UiButton small :disabled="busy || all || managed" @click="save(null)">全部开放（含未来新增）</UiButton>
+        <UiButton small :disabled="busy || (!all && !managed)" @click="save(catalog.map(tool => tool.originalName))">仅开放当前清单</UiButton>
+        <UiButton small :disabled="busy" @click="save([])">全部关闭</UiButton>
         <span class="muted tiny">{{ all ? '全部开放模式' : '名单模式：新增工具默认关闭' }}</span>
       </div>
       <CapabilityList :rows="rows" label="工具" empty="尚未发现工具。">

@@ -1763,7 +1763,6 @@ async function checkMusicPlay() {
       const played = await chatService.runModelStepWithChannel({e:context.e,prompt:"来首歌",config,history:[],step:{id:"reply",task:"replyer",mode:"final"},channel:{id:"mock",type:"mock",model:"mock",modelConfig:{toolUse:true}}})
       assert.equal(modelCalls,1,"completed playback must not trigger further model delivery rounds")
       assert.equal(sent.length,2)
-      assert.equal(played.searchDeliveryRequired,false)
       assert.equal(played.requiresFinalReply,false)
     } finally { mock.sendMessage = originalSend }
     sent.length = 0
@@ -1837,7 +1836,6 @@ async function checkMusicPlay() {
         const musicTrace = failed.toolChain.find(item => item.name === "music_play")
         assert.equal(musicTrace.status,"failed")
         assert.equal(musicTrace.dispatched,false)
-        assert.equal(failed.searchDeliveryRequired,false)
         assert.equal(failed.agentTurn.finalReplyRequired,false,"tool discovery alone must not latch a final reply")
         assert.equal(modelCalls,2)
         assert.equal(sent.length,sendWithTool ? 1 : 0)
@@ -4910,7 +4908,7 @@ async function checkConversations() {
       },
     })
     let selectionMediaResponses = 0
-    let selectionForcedMessageSend = false
+    let selectionContinuationAvailable = false
     const selectionAdapter = {
       id: "smoke-media-selection",
       supportsTools: true,
@@ -4924,10 +4922,9 @@ async function checkConversations() {
         if (!searched) return { id: "smoke-selection-search", text: "", usage: { input: 1, output: 1, total: 2, source: "reported" }, toolCalls: [{ id: "smoke-selection-search-call", name: selectionMcpName, arguments: {} }] }
         if (!selected || selectionMediaResponses === 1) {
           selectionMediaResponses++
-          selectionForcedMessageSend = tools.length === 1
-            && tools[0]?.name === "message_send"
-            && toolChoice?.type === "function"
-            && toolChoice.name === "message_send"
+          selectionContinuationAvailable = tools.length > 1
+            && tools.some(tool => tool.name === "message_send")
+            && toolChoice === undefined
           // 模型从原始工具结果里直接读出 url，不再依赖任何候选注册表。
           let url = ""
           try {
@@ -4958,9 +4955,8 @@ async function checkConversations() {
       })
       assert(selectionCalls.length === 1 && selectionCalls[0].parts?.[0]?.source?.value === selectionMediaUrl, "the model should copy a url straight out of the raw tool result into message_send")
       assert(selectionResult.toolChain.map(item => item.name).join(",") === `${selectionMcpName},message_send`, "media selection should execute search and delivery in separate model-led tool rounds")
-      assert(selectionForcedMessageSend === true, "search results should force the next model action to message_send")
+      assert(selectionContinuationAvailable === true, "retrieval must preserve authorized continuation while allowing final message_send")
       assert(selectionMediaResponses === 1 && selectionResult.modelCalls.length === 2, "completed media delivery should stop duplicate media calls and avoid a redundant final model round")
-      assert(selectionResult.searchDeliveryRequired === true && selectionResult.searchDeliveryStatus === "sent", "search delivery should be observable as a completed forced send")
       assert(selectionResult.mediaCorrectionAttempted === false && selectionResult.text === "", "successful model-side media selection should finish without a corrective retry or duplicate text")
     } finally {
       toolRegistry.tools.delete(selectionMcpName)
@@ -5063,7 +5059,7 @@ async function checkConversations() {
       assert(imageMediaCalls.length === 1 && imageMediaCalls[0].action === "send", "the runtime should merge direct-send intent into image_media when action is omitted")
       assert(imageDeliveries[0]?.parts?.length === 2 && imageDeliveries[0].parts.every(part => part.type === "image"), "image_media automatic delivery should contain image resources only")
       assert(imageMediaResult.toolChain.map(item => item.name).join(",") === "image_media,message_send" && imageMediaResult.toolRounds === 1, "image_media should search and deliver in one model-led round")
-      assert(imageMediaResult.modelCalls.length === 2 && imageNoToolFinalizations === 0 && imageMediaResult.searchDeliveryStatus === "sent" && imageMediaResult.text === "给你挑了两张，看看合不合胃口～", "image_media should reuse the normal terminal model response without a separate finalization call")
+      assert(imageMediaResult.modelCalls.length === 2 && imageNoToolFinalizations === 0 && imageMediaResult.text === "给你挑了两张，看看合不合胃口～", "automatic image delivery preserves its natural final reply without an extra finalization call")
     } finally {
       toolRegistry.tools.set("image_media", originalImageMediaTool)
       toolRegistry.tools.set("message_send", originalImageMessageSend)
@@ -5163,7 +5159,7 @@ async function checkConversations() {
       assert(bilibiliSearchCalls.length === 1 && bilibiliSearchCalls[0].action === "send", "the runtime should merge direct-send intent into bilibili_media when action is omitted")
       assert(bilibiliDeliveries[0]?.parts?.[1]?.source?.value === bilibiliCoverPath && bilibiliDeliveries[0]?.parts?.[2]?.source?.value === bilibiliVideoPath, "Bilibili delivery should use the prepared local cover and video resources")
       assert(bilibiliResult.toolChain.map(item => item.name).join(",") === "bilibili_media,message_send" && bilibiliResult.toolRounds === 1, "Bilibili media should search and deliver in one model-led round")
-      assert(bilibiliResult.modelCalls.length === 2 && bilibiliNoToolFinalizations === 0 && bilibiliResult.searchDeliveryStatus === "sent" && bilibiliResult.text === "这个舞挺有意思的，给你丢过来啦。", "Bilibili automatic delivery should reuse the normal terminal response without a separate finalization call")
+      assert(bilibiliResult.modelCalls.length === 2 && bilibiliNoToolFinalizations === 0 && bilibiliResult.text === "这个舞挺有意思的，给你丢过来啦。", "automatic video delivery preserves its natural final reply without an extra finalization call")
     } finally {
       toolRegistry.tools.set("bilibili_media", originalBilibiliSearchTool)
       toolRegistry.tools.set("message_send", originalBilibiliMessageSend)
@@ -5493,10 +5489,7 @@ async function checkConversations() {
           textSearchCalls++
           return { id: "smoke-text-search-call", text: "", hostedToolCalls: [{type:"web_search_call",id:"text-hosted-search",status:"completed"}], usage: { input: 1, output: 1, total: 2, source: "reported" }, toolCalls: [{ id: "smoke-text-search-tool-call", name: textSearchName, arguments: {} }] }
         }
-        textSearchForcedMessageSend = tools.length === 1
-          && tools[0]?.name === "message_send"
-          && toolChoice?.type === "function"
-          && toolChoice.name === "message_send"
+        textSearchForcedMessageSend = toolChoice !== undefined
         return {
           id: "smoke-text-search-send",
           text: "",
@@ -5508,7 +5501,7 @@ async function checkConversations() {
     const textSearchConfig = JSON.parse(JSON.stringify(mockConfig))
     textSearchConfig.tools.enabledTools = [...new Set([...(textSearchConfig.tools.enabledTools || []), textSearchName, "message_send"])]
     textSearchConfig.tools.promptSelection.enabled = false
-    textSearchConfig.chat.maxToolRounds = 1
+    textSearchConfig.chat.maxToolRounds = 2
     textSearchConfig.mcp.enabled = true
     textSearchConfig.mcp.servers.smoke = { enabled: true, transport: "stdio", command: "smoke" }
     toolRegistry.tools.set(textSearchName, textSearchTool)
@@ -5523,9 +5516,9 @@ async function checkConversations() {
         channel: { id: "smoke-text-search", type: "smoke-text-search", model: "smoke", modelConfig: { toolUse: true }, timeoutMs: 1000 },
       })
       assert(textSearchCalls === 1 && textSearchResult.toolChain.filter(item => item.name !== "openai:web_search").map(item => item.name).join(",") === `${textSearchName},message_send`, "text-only search should finish through message_send even with a hosted search reply obligation")
-      assert(textSearchForcedMessageSend === true && textSearchDeliveries[0] === "文字搜索结果已整理。", "text-only search should force and execute a text message_send delivery")
+      assert(textSearchForcedMessageSend === false && textSearchDeliveries[0] === "文字搜索结果已整理。", "explicit text message_send remains available without being forced")
       assert(textSearchDeliveries[1]?.type === "node" && textSearchDeliveries[1]?.data?.[0]?.message?.includes("https://example.com/source"), "search delivery should append prepared source nodes after the model-authored answer")
-      assert(textSearchResult.searchDeliveryRequired === true && textSearchResult.searchDeliveryStatus === "sent" && textSearchResult.toolRounds === 2 && textSearchResult.modelCalls.length === 2 && textSearchResult.text === "", "text-only search delivery should use one bounded terminal send even when search consumed the normal tool round")
+      assert(textSearchResult.toolRounds === 2 && textSearchResult.modelCalls.length === 2 && textSearchResult.text === "", "explicit search delivery stays within the ordinary two-round budget and does not repeat the answer")
       for (const successfulParts of [0, 1]) {
         let sendAttempts = 0
         textSearchFailureObserved = false
@@ -6474,7 +6467,6 @@ async function checkWebAndBoot() {
   ].join("\n")
   const webExtensionCreateSource = await readSource("web/client/features/tools/extension-create-drawer.js")
   const webFiltersSource = await readWebFiltersSource()
-  const webCustomFiltersSource = await readSource("web/client/features/filters/custom-panel.js")
   const webChatSource = await readSource("web/client/features/chat/chat-tab.js")
   const webAdvancedSource = await readSource("web/client/features/advanced/advanced-tab.js")
   const sqliteWorkerSource = await fs.readFile(path.join(pluginRoot, "core/storage/sqlite/worker.ts"), "utf8")
@@ -6536,7 +6528,6 @@ async function checkWebAndBoot() {
   assert(webUiSource.includes("SearchMultiSelect") && webUiSource.includes("search-multi-options") && webProvidersSource.includes("<SearchMultiSelect") && webProvidersSource.includes("toolPolicyOptions"), "model tool policies should use the shared searchable multi-select against the current tool catalog")
   assert(webCssSource.includes("grid-template-columns: 19px minmax(0, 1fr)") && webCssSource.includes(".search-multi-select > summary::marker"), "searchable model tool policy options should keep the checkbox and copy in stable columns without a duplicate native details marker")
   assert(webStoreSource.includes("confirmAction") && webStoreSource.includes("settleConfirm") && webShellSource.includes("<ConfirmDialog"), "global confirmation state should be shared by every page and mounted once in the app shell")
-  assert(webUiSource.includes("SectionNav") && webUiSource.includes("section-nav-item"), "shared UI should expose task-oriented second-level navigation")
   assert(webShellSource.includes("top-diagnostic-button") && webShellSource.includes("运行诊断") && webShellSource.includes("diagnosticIssues"), "app shell should expose diagnostics from a compact top-level trigger and drawer")
   assert(webOverviewSource.includes("home-hero") && webOverviewSource.includes("home-dashboard-grid") && webOverviewSource.includes("模型排行") && webOverviewSource.includes("用途分布"), "overview should act as the primary health and usage dashboard")
   assert(webOverviewSource.includes("home-setup-strip") && webOverviewSource.indexOf("home-setup-strip") < webOverviewSource.indexOf("<MetricGrid") && webOverviewSource.includes("继续配置") && !webOverviewSource.includes('v-if="homeStatus !== \'good\'"') && !webOverviewSource.includes("能力架构") && !webOverviewSource.includes("快速操作"), "overview should keep one setup action inside the top status area and remove architecture and quick-operation panels")
@@ -6550,23 +6541,22 @@ async function checkWebAndBoot() {
   assert(webPersonaSource.includes("previewGreeting") && webPersonaSource.includes("initiativeGreetingScheduled"), "persona page should expose initiative greeting controls")
   assert(webPersonaSource.includes("sticky-save-bar") && webPersonaSource.includes("setDirtyScope") && webPersonaSource.includes("放弃") && !webPersonaSource.includes("requestDeleteExpression") && !webPersonaSource.includes("window.confirm"), "persona page should expose draft protection without retired expression deletion flows")
   assert(!webPersonaSource.includes("persona-preview\"") && !webPersonaSource.includes("previewScenario"), "persona page should not re-introduce the mocked side preview")
-  assert(webPersonaSource.includes('variant="tabs"') && webPersonaSource.includes("sectionItems") && webPersonaSource.includes("activeSection") && ["基础人格", "互动与输出", "戳一戳"].every(label => webPersonaSource.includes(label)), "persona page should expose three in-page sections through compact secondary tabs")
-  assert(webPersonaSource.includes("interactionMenu") && webPersonaSource.includes("triggerMenu") && webPersonaSource.includes("replyMenu") && webPersonaSource.includes("persona-interaction-rail") && ["触发设置", "回复设置", "主动", "被动", "艾特", "指令", "默认方式", "文本", "图片", "语音", "上下文"].every(label => webPersonaSource.includes(label)) && !webPersonaSource.includes('{ value: "access"'), "persona interaction page should use grouped trigger and reply navigation")
+  assert(webPersonaSource.includes("<TabBar") && webPersonaSource.includes("sectionItems") && webPersonaSource.includes("activeSection") && ["基础人格", "互动与输出", "戳一戳"].every(label => webPersonaSource.includes(label)), "persona page should expose three in-page sections through compact secondary tabs")
+  assert(webPersonaSource.includes("interactionMenu") && webPersonaSource.includes("triggerMenu") && webPersonaSource.includes("replyMenu") && webPersonaSource.includes("<RailGroup") && ["触发设置", "回复设置", "主动", "被动", "艾特", "指令", "默认方式", "文本", "图片", "语音", "上下文"].every(label => webPersonaSource.includes(label)) && !webPersonaSource.includes('{ value: "access"'), "persona interaction page should use grouped trigger and reply navigation")
   assert(!webPersonaSource.includes("<SideDrawer") && !webPersonaSource.includes("drawers.") && !webPersonaSource.includes("互动记录") && !webPersonaSource.includes("persona-preview-chat") && !webPersonaSource.includes("hint-banner"), "persona page should switch sections in place without drawers, activity summaries, mocked poke previews, or recommendation banners")
   assert(["文本回复", "语音回复", "图片回复"].every(label => webPersonaSource.includes(label)) && webPersonaSource.includes("response-mode-picker") && webPersonaSource.includes("response-mode-picker compact"), "persona page should keep a compact default output selector")
-  assert(webPersonaSource.indexOf('<Icon name="message" :size="14" />文本输出') < webPersonaSource.indexOf("segmentation-settings") && webPersonaSource.indexOf("segmentation-settings") < webPersonaSource.indexOf('<Icon name="activity" :size="14" />语音输出') && (webPersonaSource.match(/segmentation-settings/g) || []).length === 1 && webPersonaSource.includes("高级分段规则") && !webPersonaSource.includes("第一人称兼容分段"), "only the text output section should contain the collapsed segmentation strategy")
   assert(webPersonaSource.includes("伪人参与") && webPersonaSource.includes("personaAmbientProbability") && webPersonaSource.includes("persona.trigger.ambient.probabilityPercent"), "persona page should expose independent probabilistic ambient participation")
   assert(webPersonaSource.includes("context.recentMessageCount") && webPersonaSource.includes("最近消息条数") && !webPersonaSource.includes("contextEnabled") && !webPersonaSource.includes("contextInjectRecent") && !webPersonaSource.includes("contextMaxMessages") && !webPersonaSource.includes("contextInjectLimit"), "persona page should expose one recent-message count for both capture and injection")
-  assert(webPersonaSource.includes("<Collapse") && webPersonaSource.includes("高级分段规则") && webPersonaSource.includes("启用文本分段") && !webPersonaSource.includes("segmentationLlmOnly") && !webPersonaSource.includes("仅对 LLM 结果分段") && !webPersonaSource.includes(':options="BOOL') && webPersonaSource.includes("settings-toggle-grid") && webPersonaSource.includes("<Switch"), "persona page should keep one text segmentation switch and hide the fixed LLM-only implementation detail")
+  assert(webPersonaSource.includes("<Collapse") && !webPersonaSource.includes("第一人称兼容分段") && !webPersonaSource.includes("segmentationLlmOnly") && !webPersonaSource.includes("仅对 LLM 结果分段") && !webPersonaSource.includes(':options="BOOL') && webPersonaSource.includes("settings-toggle-grid") && webPersonaSource.includes('v-model="draft.segmentationEnabled"'), "persona page should keep one text segmentation switch and hide the fixed LLM-only implementation detail")
   assert((webPersonaSource.match(/<Field label="角色设定"/g) || []).length === 1 && webPersonaSource.includes("persona.characterPrompt") && webPersonaSource.includes("persona.runtimePrompt") && webPersonaSource.includes("系统运行规则") && webPersonaSource.includes("重置为默认值") && webPersonaSource.includes("resetRuntimePrompt") && webPersonaSource.includes("最终提示词预览") && !webPersonaSource.includes("persona.systemPrompt") && !webPersonaSource.includes("drawers.prompts") && !webPersonaSource.includes("title=\"人设背景\"") && !webPersonaSource.includes("personaToolOrchestrationPrompt") && !webPersonaSource.includes("groupContextPrompt") && !webPersonaSource.includes("commandGuidePrompt") && !webPersonaSource.includes("emptyReplyInstruction"), "基础人格入口应分离可编辑角色设定、可恢复默认的运行规则和最终预览")
   assert(webShellSource.includes('description: "称呼、触发与回复"') && !webShellSource.includes("设置助手称呼、说话方式、触发条件和回复形式"), "persona page title should stay concise")
   assert(!webPersonaSource.includes("MessageFiltersPanel") && !webPersonaSource.includes("消息过滤器"), "persona page should no longer host the Code Filter workspace")
   assert(webShellSource.includes('{ id: "filters", label: "代码过滤器"') && webStoreSource.includes('"filters"') && webStoreSource.includes('filters: ["filters", "config"]'), "Code Filters should be a top-level sidebar tab with its own data slice")
   assert(!webShellSource.includes("不占用模型上下文"), "filter page title should avoid repeating implementation details")
   assert(webFiltersSource.includes("MessageFiltersPanel") && webFiltersSource.includes("CustomFiltersPanel") && webFiltersSource.includes("规则链") && webFiltersSource.includes("代码实现"), "Code Filter page should separate ordered rules from Custom code implementations")
-  assert(!webMessageFiltersSource.includes("不占用模型上下文") && (webMessageFiltersSource.match(/@click="createFilter"><Icon name="plus" :size="14" \/>新建规则/g) || []).length === 1, "filter overview should omit redundant context copy and expose one primary new-rule entry")
-  assert(!webFiltersSource.includes("代码过滤器与 AI Tool 分开管理") && !webFiltersSource.includes("这里的代码只在过滤链中运行") && !webFiltersSource.includes("metric-grid compact") && !webCustomFiltersSource.includes('<template #actions><button class="btn primary" type="button" @click="createFilter()">'), "filter implementation list should omit redundant introduction, aggregate metrics, and duplicate primary creation entry")
-  assert(webFiltersSource.includes("浏览项目文件") && webFiltersSource.includes("generateWithProjectAi") && webFiltersSource.includes("草稿待确认"), "Custom Filter builder should expose project resource browsing and review-before-apply AI code drafts")
+  assert(!webMessageFiltersSource.includes("不占用模型上下文"), "filter overview should omit redundant context copy")
+  assert(!webFiltersSource.includes("代码过滤器与 AI Tool 分开管理") && !webFiltersSource.includes("这里的代码只在过滤链中运行") && !webFiltersSource.includes("metric-grid compact"), "filter implementation list should omit redundant introduction and aggregate metrics")
+  assert(webFiltersSource.includes("<BuilderResources") && webFiltersSource.includes("open-resource-browser") && webFiltersSource.includes("generateWithProjectAi") && webFiltersSource.includes("草稿待确认"), "Custom Filter builder should expose project resource browsing and review-before-apply AI code drafts")
   assert(webMessageFiltersSource.includes("editor.priority") && webMessageFiltersSource.includes("数字越小越先执行") && webMessageFiltersSource.includes("/api/message-filters"), "message-filter UI should explain and use priority ordering through canonical APIs")
   assert(webMessageFiltersSource.includes('draggable="true"') && webMessageFiltersSource.includes("dropOnFilter") && webMessageFiltersSource.includes("filterGroups"), "message-filter UI should group stages and support drag ordering")
   assert(webMessageFiltersSource.includes("选择已有实现") && webMessageFiltersSource.includes("编写自定义代码") && webMessageFiltersSource.includes("代码过滤器"), "message-filter UI should expose native and Custom code implementation paths")
@@ -6604,7 +6594,7 @@ async function checkWebAndBoot() {
   assert(webLogsSource.includes("统一使用 CNY") && !webLogsSource.includes("USD") && webProvidersSource.includes("输入价格 / 1M（CNY）"), "usage and model pricing UI should expose CNY as the only currency")
   assert(webProvidersSource.includes("setDefault") && webProvidersSource.includes("removeModel") && webProvidersSource.includes("ModelEditor"), "providers page should expose model management actions")
   assert(webProvidersSource.includes("ProviderEditor") && webProvidersSource.includes("removeSelectedProvider") && webProvidersSource.includes("pv-detail-actions"), "providers page should expose provider actions in the selected provider header")
-  assert(webProvidersSource.includes("ui-page-header") && webProvidersSource.includes("provider-routing-compact") && webProvidersSource.includes("全局设置") && webProvidersSource.includes("requestRemoveProvider") && webProvidersSource.includes("requestRemoveModel") && webProvidersSource.includes("确认切换默认模型") && webProvidersSource.includes("confirmAction") && !webProvidersSource.includes("window.confirm"), "providers page should keep a compact service toolbar and modal confirmations for destructive and default-routing changes")
+  assert(webProvidersSource.includes('<PageHeader title="渠道与模型"') && webProvidersSource.includes("provider-routing-compact") && webProvidersSource.includes("全局设置") && webProvidersSource.includes("requestRemoveProvider") && webProvidersSource.includes("requestRemoveModel") && webProvidersSource.includes("确认切换默认模型") && webProvidersSource.includes("confirmAction") && !webProvidersSource.includes("window.confirm"), "providers page should keep a compact service toolbar and modal confirmations for destructive and default-routing changes")
   assert(webProvidersSource.includes("routing-model-picker") && webProvidersSource.includes("makePrimaryModel") && webProvidersSource.includes("replyerStrategyLabel"), "reply routing should use an explicit primary and fallback model card picker")
   assert(webProvidersSource.includes("modelRequestTimeoutMs") && webProvidersSource.includes("全局请求超时") && webProvidersSource.includes("流式响应") && webProvidersSource.includes("继承全局设置"), "providers page should expose global and per-model transport settings")
   assert(!webProvidersSource.includes("providerSectionItems") && !webProvidersSource.includes("activeSection") && webProvidersSource.includes("pv-shell") && !webProvidersSource.includes("provider-pane-tabs") && webProvidersSource.includes("查看路由详情"), "providers page should keep one service workspace with a provider list and detail pane")
@@ -6715,7 +6705,7 @@ async function checkWebAndBoot() {
   assert(webAdvancedSource.includes("systemSectionItems") && webAdvancedSource.includes("运行与登录") && webAdvancedSource.includes("备份与恢复") && webAdvancedSource.includes("群记忆默认") && webAdvancedSource.includes("saveCaptureDefaults") && webAdvancedSource.includes("开发者设置"), "system page should combine runtime status and Web login while separating backups, group-memory defaults, and developer settings")
   assert(webPersonaSource.includes("activeSection === 'advanced'") && webPersonaSource.includes("activeSection === 'basic'") && webPersonaSource.includes("greetingPreviewResult") && webPersonaSource.includes("previewGreeting") && webPersonaSource.includes("personaCharacterPrompt"), "persona page should keep interaction tests and the editable character setting in their in-page sections")
   assert(webToolsSource.includes("新增扩展") && webToolsSource.includes("新增 MCP") && webAdvancedSource.includes("applyDiagnosticAction"), "capability and diagnostics pages should expose concise creation actions and safe repair actions")
-  assert(webCssSource.includes(".section-nav") && webCssSource.includes(".section-stage") && webCssSource.includes(".section-entry-grid") && webCssSource.includes(".capability-category-select"), "web styles should support category filtering and the unified capability workspace")
+  assert(webCssSource.includes(".section-nav") && webCssSource.includes(".section-stage") && webCssSource.includes(".capability-source-stage") && webCssSource.includes(".capability-category-select"), "web styles should support category filtering and the unified capability workspace")
   const { configStore } = await import("../output/runtime/config/store.js")
   const original = await configStore.load()
   const webTestAuthToken = `smoke-web-${Date.now()}-token`

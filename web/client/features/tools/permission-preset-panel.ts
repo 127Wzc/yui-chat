@@ -1,3 +1,4 @@
+import { PermissionRow } from "./settings-controls.js"
 import { computed, inject, onMounted, ref } from "vue"
 import { confirmAction, request, store, toast } from "../../app/store/store.js"
 import { asRecord, asRecords, errorMessage } from "../../shared/data.js"
@@ -6,6 +7,7 @@ import { toolDisplayName } from "./shared.js"
 
 type Recommendation = { group: string; description: string; roles: Record<string, string> }
 export const PermissionPresetPanel = {
+  components: { PermissionRow },
   props: { editingBlocked: Boolean },
   setup(props: { editingBlocked: boolean }) {
     const recommendations = ref<Record<string, Recommendation>>({})
@@ -42,10 +44,13 @@ export const PermissionPresetPanel = {
       <p class="muted small">内置工具按下表作为默认角色范围：允许项默认开放，按需项默认不开放。禁言、群名片和头衔：开启后默认允许本人操作，明确禁止可关闭。每个角色独立配置；未单独设置时遵循下表；应用方案会写入明确的角色规则。保存权限立即生效，具体操作仍受功能开关、对象身份和平台权限限制。</p>
       <Field label="预览角色" type="select" :options="BOUNDARY_ROLE_OPTIONS" v-model="role" />
       <PagedList :rows="rows" :page-size="40" label="内置工具" empty="正在加载推荐方案" v-slot="{item}">
-        <div class="permission-edit-item"><div><strong>{{item.title}} · {{item.choice}}</strong><small>{{item.group}} · {{item.name}}</small><p class="muted small">{{item.description}}</p></div></div>
+        <PermissionRow :title="item.title + ' · ' + item.choice"
+          :subtitle="item.group + ' · ' + item.name">
+          <template #details><p class="muted small">{{item.description}}</p></template>
+        </PermissionRow>
       </PagedList>
       <p v-if="editingBlocked" class="danger small">请先保存角色编辑中的更改，再应用推荐方案。</p>
-      <button class="btn primary small" :disabled="busy || editingBlocked || !rows.length" @click="apply">{{busy ? '处理中…' : '应用此角色推荐方案'}}</button>
+      <UiButton variant="primary" small :disabled="busy || editingBlocked || !rows.length" @click="apply">{{busy ? '处理中…' : '应用此角色推荐方案'}}</UiButton>
     </Collapse>
   `,
 }

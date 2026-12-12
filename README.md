@@ -6,9 +6,9 @@
 
 - **对话与模型**：多渠道接入、任务选模、失败回退、流式响应和上下文压缩。
 - **人格与互动**：自定义人设、文字/图片/语音回复、日常定格。
-- **记忆与知识**：个人及群记忆、独立模型混合召回、按需全量查看、按日增量提炼、[AI 整理与逐项审核](docs/architecture.md#ai-记忆整理)、月度聊天画像、知识检索和机器人指令推荐。
-- **工具与扩展**：内置工具、Custom、Markdown Skill、MCP，以及动作快捷指令。
-- **Web 管理台**：配置、角色与用户权限、[流式对话与工具测试](docs/architecture.md#web-对话)、调用日志和用量统计；实时观察注入工具、执行过程和模型可见思考，支持 Markdown 表格、图片及转发内容。[检索评测](docs/command-retrieval-benchmark.md#管理台题库与评测)支持维护题目及预期答案、查看历史成绩和手动运行三策略对比。
+- **记忆与知识**：个人与群记忆、每日提炼、[AI 整理](docs/memory.md#ai-记忆整理)、聊天画像、知识检索和指令推荐。
+- **工具与扩展**：内置工具、Custom、Markdown Skill、MCP，以及动作快捷指令；可授权[自然语言执行宿主指令](docs/builtin-tools.md#宿主指令执行)，由真实请求者身份触发原插件。
+- **Web 管理台**：配置与权限、[对话和工具测试](docs/operations.md#web-对话)、日志与用量、[指令检索评测](docs/command-retrieval-benchmark.md)。
 
 <details>
 <summary>运行预览（点击展开）</summary>
@@ -73,15 +73,12 @@ pnpm i
 | `#yui我的记忆` | 查看自己的记忆及管理用法 |
 | `#yui他的记忆 @成员或QQ号` | 主人查看指定成员记忆，也支持“她的记忆” |
 | `#yui管理记忆 @成员或QQ号` | 主人管理指定成员记忆 |
-| `#yui我的画像 [类型] [发言条数]` | 采集群内生成画像，默认正画像、200 条，可指定 50–2000 条；每种类型每人每群每月一次，已有副本直接返回 |
-| `#yui画像` / `#yui正画像` / `#yui负画像` / `#yui找对象` / `#yui克隆人格` | 为自己生成对应类型的画像；克隆人格提供可复制模板 |
-| `#yui查看画像 [类型]` | 查看自己的本群对应类型副本，不调用模型 |
-| `#yui查看画像 @成员或QQ号 [类型]` / `#yui重提炼画像 @成员或QQ号 [类型] [发言条数]` | 主人查看或重提炼指定成员的本群画像 |
+| `#yui我的画像 [类型] [发言条数]` | 生成本人本群画像，详细类型与管理命令见[记忆文档](docs/memory.md#月度聊天画像) |
 | `#yui文本模式` / `#yui图片模式` / `#yui语音模式` | 切换个人回复模式 |
 | `#yui定时任务` | 查看自己的提醒 |
 | `#yui诊断` | 主人查看运行状态 |
 
-指令知识支持页面即时采集已加载指令，再通过[外部整理与导入流程](docs/command-knowledge.md)在外部整理后增量维护。 仓库提供三框架的[采集示例数据](resources/command-examples/README.md)，可按需导入或用于离线回归。
+指令知识支持页面即时采集已加载指令，再通过[外部整理与导入流程](docs/command-knowledge.md)增量维护。仓库提供三框架的[采集示例数据](resources/command-examples/README.md)，可按需导入或用于离线回归。
 
 配置通过管理台维护。运行数据统一位于 Yunzai 的 `data/yui-chat/`，其中 `cache/` 保存可清理缓存，`cache/temp/` 保存临时媒体与渲染文件；配置包不包含聊天、记忆和日志正文。
 
@@ -115,6 +112,7 @@ flowchart LR
 ## 文档
 
 - [内置工具与权限](docs/builtin-tools.md) · [指令知识与 RAG](docs/command-knowledge.md)
+- [记忆、提炼与画像](docs/memory.md) · [管理台与运行维护](docs/operations.md)
 - [扩展安装](docs/extension-installation.md)
 - [架构与数据流](docs/architecture.md) · [Responses 与上下文压缩](docs/responses-api.md)
 - [工具开发](docs/tool-authoring-guide.md) · [Custom 框架资源](docs/custom-framework-resources.md)

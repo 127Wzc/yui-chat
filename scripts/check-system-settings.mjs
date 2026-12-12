@@ -1,9 +1,10 @@
 import assert from "node:assert/strict"
+import { buttonsWithText } from "./rendered-buttons.mjs"
 import fs from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { once } from "node:events"
-import { createRenderer, createSSRApp, nextTick, reactive } from "vue"
+import { createRenderer, createSSRApp, h, nextTick, reactive } from "vue"
 import { renderToString } from "vue/server-renderer"
 import { defaults } from "../output/runtime/config/defaults.js"
 
@@ -60,7 +61,12 @@ const concurrent = apiCalls.length
 await Promise.all([refreshSlices(["config"]), refreshSlices(["config"])])
 assert.equal(apiCalls.length - concurrent, 1)
 
-const renderer = createRenderer({ createElement: () => ({}), createText: () => ({}), createComment: () => ({}), insert() {}, remove() {}, setText() {}, setElementText() {}, patchProp() {}, parentNode: () => null, nextSibling: () => null })
+const renderer = createRenderer({
+  createElement: tag => ({ tag, children: [] }), createText: () => ({}), createComment: () => ({}),
+  insert(child, parent) { parent.children?.push(child) },
+  patchProp(el, key, previous, value) { el[key] = value },
+  remove() {}, setText() {}, setElementText() {}, parentNode: () => null, nextSibling: () => null,
+})
 let state
 const langfuseProps = reactive({ section: "sampling" })
 const mounted = renderer.createApp({ setup() { state = LangfusePanel.setup(langfuseProps); return () => null } })
@@ -119,7 +125,49 @@ const render = async (component, props = {}) => {
   for (const [name, value] of Object.entries(components)) app.component(name, value)
   return renderToString(app)
 }
+// 公共控件必须把语义和约束传给真正的原生控件。
+const action = await render(components.UiButton, { small: true, variant: "outline", icon: "plus", "aria-label": "新增" })
+assert.match(action, /<button[^>]*type="button"[^>]*aria-label="新增"/)
+assert(action.includes("btn outline small") && action.includes("<svg") && !action.includes("disabled"))
+assert.match(await render(components.UiButton, { type: "submit" }), /<button[^>]*type="submit"/)
+const countInput = await render(components.Field, { type: "number", required: true, min: 1, max: 100, step: 1 })
+assert.match(countInput, /<input[^>]*min="1"[^>]*max="100"[^>]*step="1"[^>]*required/)
+const choices = await render(components.Field, { type: "select", options: ["默认", { value: "skip", label: "跳过", disabled: true }], disabled: true })
+assert.match(choices, /<select[^>]*disabled/)
+assert.match(choices, /<option value="默认">默认<\/option>/)
+assert.match(choices, /<option value="skip" disabled>跳过<\/option>/)
+const tabs = await render(components.TabBar, {
+  class: "section-nav", label: "分区", modelValue: 0,
+  items: [{ value: 0, label: "内容", badge: 0 }, { value: 1, label: "设置", badge: "开启", tone: "on" }],
+})
+assert.match(tabs, /role="tablist"[^>]*aria-label="分区"[^>]*class="section-nav"/)
+assert.match(buttonsWithText(tabs, "内容0")[0], /role="tab"[^>]*aria-selected="true"[^>]*tabindex="0"/)
+const settingsTab = buttonsWithText(tabs, "设置开启")[0]
+assert.match(settingsTab, /role="tab"[^>]*aria-selected="false"[^>]*tabindex="-1"/)
+assert(settingsTab.includes('<b class="on">开启</b>'))
+let focused = 0
+const buttons = [0, 1, 2].map(index => ({ focus() { focused = index } }))
+for (const [key, expected] of [["ArrowLeft", 2], ["ArrowRight", 0], ["End", 2], ["Home", 0], ["Enter", 0]]) {
+  let prevented = false
+  components.TabBar.methods.onTabKeydown({
+    key, target: buttons[focused], currentTarget: { querySelectorAll: () => buttons },
+    preventDefault() { prevented = true },
+  })
+  assert.equal(focused, expected, key)
+  assert.equal(prevented, key !== "Enter", key)
+}
+const table = rows => render({
+  setup: () => ({ rows }),
+  template: '<DataTable :rows="rows" row-key="id"><template #head><th>项目</th></template><template #default="{ item }"><tr><td>{{ item.title }}</td></tr></template><template #empty>没有记录</template></DataTable>',
+})
+const populated = await table([{ id: "a", title: "<测试>" }, { id: "b", title: "工具" }])
+assert(populated.includes("<th>项目</th>") && populated.includes("<td>&lt;测试&gt;</td>") && populated.includes("<td>工具</td>"))
+assert(!populated.includes("没有记录") && (await table([])).includes("没有记录"))
+const savingBar = await render(components.SaveBar, { dirty: true, saving: true })
+assert(savingBar.includes("有未保存的更改") && savingBar.includes("保存中…"))
+assert.match(savingBar, /<button[^>]*disabled[^>]*aria-busy="true"/)
 const connection = await render(LangfusePanel, { section: "connection" })
+assert(connection.includes("设置已同步") && connection.includes("保存设置"))
 assert(connection.includes("连接与凭证") && connection.includes("已配置，留空保留"))
 assert(connection.includes("高级连接设置") && !connection.includes('<details class="config-details" open'))
 assert(connection.includes('type="url"') && connection.includes("服务地址") && !connection.includes("Cloud 快捷地址") && connection.includes('value="http://127.0.0.1:3000/telemetry/"'))
@@ -130,6 +178,7 @@ const status = await render(LangfusePanel, { section: "status" })
 assert(status.includes("3,200") && status.includes('aria-label="本月已预留额度比例"') && !status.includes('type="password"'))
 store.systemSettingsSection = "langfuse"
 const advanced = await render(AdvancedTab)
+assert.doesNotMatch(advanced, /<svg[^>]*>\s*<\/svg>/, "系统设置图标应有可见图形")
 assert(advanced.includes('aria-label="系统设置导航"') && advanced.includes('aria-label="Langfuse 观测分区"'))
 assert.match(advanced, /class="[^"]*settings-rail-subitem[^"]*"[^>]*aria-current="page"/)
 assert(!advanced.includes('label="系统与诊断分区"'))
@@ -336,6 +385,9 @@ let persona
 const personaApp = renderer.createApp({ setup() { persona = PersonaTab.setup(); return () => null } })
 personaApp.mount({})
 try {
+  const renderPersona = () => render({ ...PersonaTab, setup: () => persona })
+  const basicHtml = await renderPersona()
+  assert(basicHtml.includes("<h2>助手人设</h2>") && basicHtml.includes('aria-label="基础人格"'))
   persona.draft.personaFirstPerson = "fixture-persona"
   persona.draft.ttsVoice = "pending-voice"
   const calls = apiCalls.length
@@ -347,6 +399,13 @@ try {
   assert.equal(persona.isDirty.value, true)
   persona.activeSection.value = "advanced"
   persona.interactionMenu.value = "reply"
+  for (const mode of ["text", "picture", "voice", "context"]) {
+    persona.replyMenu.value = mode
+    const html = await renderPersona()
+    assert.equal(html.includes("高级分段规则"), mode === "text")
+    assert.equal((html.match(/class="segmentation-settings"/g) || []).length, mode === "text" ? 1 : 0)
+    assert.equal((html.match(/启用文本分段/g) || []).length, mode === "text" ? 1 : 0)
+  }
   persona.replyMenu.value = "voice"
   await persona.save()
   await settleUi()
@@ -445,14 +504,18 @@ global.fetch = nativeFetch
 
 // Both filter panels share the entry loader's reads rather than re-fetching on mount.
 const filterReads = []
-let filterVersion = 1, filterGate = null, submittedFilters
+let filterVersion = 1, filterGate = null, submittedFilters, failFilterSave = false
 const filterResponse = () => ({ filtering: { enabled: true, filters: [{ id: `rule-${filterVersion}`, name: "fixture", enabled: true, stage: "output", priority: 0, implementation: { type: "filter", id: "fixture", arguments: {} } }] }, implementations: [{ id: "fixture", source: "builtin", stages: ["output"], parameters: { type: "object", properties: {} } }], stages: [], templates: [] })
 global.fetch = async (url, options = {}) => {
   filterReads.push(String(url))
   if (String(url).endsWith("/message-filters") && filterGate) await filterGate
   const response = String(url).endsWith("/custom-filters") ? { custom: { catalog: [{ id: `custom-${filterVersion}` }] }, implementations: [] }
     : filterResponse()
-  if (options.method === "PUT") { submittedFilters = JSON.parse(options.body); response.filtering = submittedFilters }
+  if (options.method === "PUT") {
+    submittedFilters = JSON.parse(options.body)
+    if (failFilterSave) return { ok: false, status: 500, json: async () => ({ error: "fixture write failure" }) }
+    response.filtering = submittedFilters
+  }
   return { ok: true, status: 200, json: async () => response }
 }
 store.filters = null
@@ -479,6 +542,13 @@ await reentryRead
 await settleUi()
 assert.equal(rulesPanel.filters.value[0].id, "rule-2")
 assert.equal(customPanel.catalog.value[0].id, "custom-2")
+const ruleOverview = await render({ ...MessageFiltersPanel, setup: () => rulesPanel })
+const implementationOverview = await render({ ...CustomFiltersPanel, setup: () => customPanel })
+const newRules = buttonsWithText(ruleOverview, "新建规则")
+assert.equal(newRules.length, 1, "规则链仅保留一个新建规则入口")
+assert.match(newRules[0], /class="[^"]*\bprimary\b/)
+assert(newRules[0].includes("<svg") && !newRules[0].includes("disabled"))
+assert.equal(buttonsWithText(implementationOverview, "新建代码过滤器").length, 0, "已有实现时不重复显示新建按钮")
 filterGate = null
 filterVersion = 3
 await refreshSlices(["filters"])
@@ -492,9 +562,54 @@ rulesPanel.editFilter(rulesPanel.filters.value[0], 0)
 rulesPanel.editor.name = "edited-rule"
 store.filters = { ...store.filters, filtering: { enabled: true, filters: [{ ...rulesPanel.filters.value[0], id: "inserted-rule" }, rulesPanel.filters.value[0]] } }
 await settleUi()
+failFilterSave = true
 await rulesPanel.saveFilter()
+assert.equal(rulesPanel.editorOpen.value, true, "failed saves keep the draft open")
+assert.equal(rulesPanel.editor.name, "edited-rule")
+assert.equal(store.filters.filtering.filters[1].name, "fixture")
+failFilterSave = false
+await rulesPanel.saveFilter()
+assert.equal(rulesPanel.editorOpen.value, false)
 assert.deepEqual(submittedFilters.filters.map(rule => rule.id), ["inserted-rule", "rule-3"], "refreshing order during editing must not replace a different rule")
 assert.equal(submittedFilters.filters[1].name, "edited-rule")
+// An unsuccessful write must never leak into a later, unrelated full-chain PUT.
+failFilterSave = true
+await rulesPanel.toggleFilter(0, true)
+assert.equal(rulesPanel.filters.value[0].enabled, false)
+assert.equal(store.filters.filtering.filters[0].enabled, false)
+await rulesPanel.persist(rulesPanel.filters.value, false)
+assert.equal(rulesPanel.enabled.value, true)
+const failedRemoval = rulesPanel.removeFilter(0)
+settleConfirm(true)
+await failedRemoval
+assert.equal(rulesPanel.filters.value.length, 2)
+await rulesPanel.moveFilter(rulesPanel.filters.value[1], -1)
+assert.deepEqual(rulesPanel.filters.value.map(row => row.priority), [0, 0])
+failFilterSave = false
+filterGate = new Promise(resolve => { releaseFilters = resolve })
+const readsBeforeWrite = filterReads.length
+const pendingWrite = rulesPanel.toggleFilter(1, true)
+assert.equal(rulesPanel.busy.value, true)
+assert.equal(rulesPanel.filters.value[1].enabled, false, "wait for the server before changing the list")
+const repeatedToggle = rulesPanel.toggleFilter(0, true)
+const repeatedGlobalToggle = rulesPanel.persist(rulesPanel.filters.value, false)
+assert.equal(filterReads.length, readsBeforeWrite + 1, "only one full-chain request can be in flight")
+releaseFilters()
+await Promise.all([pendingWrite, repeatedToggle, repeatedGlobalToggle])
+filterGate = null
+assert.equal(rulesPanel.busy.value, false)
+assert.deepEqual(submittedFilters.filters.map(row => row.enabled), [false, true])
+assert.equal(submittedFilters.enabled, true)
+assert.equal(rulesPanel.filters.value[1].enabled, true)
+await rulesPanel.moveFilter(rulesPanel.filters.value[1], -1)
+assert.deepEqual(submittedFilters.filters.map(row => [row.id, row.priority]), [["rule-3", 100], ["inserted-rule", 200]])
+store.filters.implementations[0].stages = ["input", "output"]
+rulesPanel.editFilter(rulesPanel.filters.value[0], 0)
+rulesPanel.setStage("input")
+await rulesPanel.saveFilter()
+assert.deepEqual(submittedFilters.filters.map(row => [row.stage, row.id, row.priority]), [
+  ["input", "rule-3", 100], ["output", "inserted-rule", 100],
+])
 cachedFiltersApp.unmount()
 global.fetch = nativeFetch
 
@@ -538,8 +653,13 @@ applyConfigResponse({ config: enabledConfig })
 mcpEnabledFixture = true
 let releaseMcp
 mcpGate = new Promise(resolve => { releaseMcp = resolve })
-const mcpApp = renderer.createApp({ setup() { mcpPanel = McpPanel.setup(); return () => null } })
-mcpApp.mount({})
+const mcpApp = renderer.createApp({
+  setup() {
+    mcpPanel = McpPanel.setup()
+    return () => h(components.Switch, { modelValue: mcpPanel.draft.mcpEnabled === "true", "onUpdate:modelValue": mcpPanel.toggleGlobal })
+  },
+})
+const switchRoot = mcpApp.mount({}).$el
 assert.equal(mcpPanel.draft.mcpEnabled, "false", "the old cache exists before the remote response")
 releaseMcp()
 await settleUi()
@@ -561,9 +681,14 @@ await mcpPanel.toggleGlobal(true)
 await settleUi()
 assert.equal(mcpPanel.draft.mcpEnabled, "true")
 const readsBeforeCancel = lazyReads.length
-const cancelToggle = mcpPanel.toggleGlobal(false)
+const switchInput = switchRoot.children.find(child => child.tag === "input")
+assert.equal(switchInput.checked, true)
+switchInput.checked = false
+switchInput.onChange({ target: switchInput })
+assert.equal(confirmState.open, true)
 settleConfirm(false)
-await cancelToggle
+await settleUi()
+assert.equal(switchInput.checked, true, "canceling must restore the native checkbox as well as the model")
 assert.equal(lazyReads.length, readsBeforeCancel)
 assert.equal(mcpPanel.draft.mcpEnabled, "true", "canceling a disable preserves the saved switch")
 mcpApp.unmount()

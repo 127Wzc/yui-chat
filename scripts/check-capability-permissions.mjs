@@ -534,9 +534,13 @@ try {
   assert(html.includes('单独设置 2 个工具'))
   assert(html.includes('普通用户') && html.includes('管理员') && html.includes('群主') && html.includes('主人'))
   const { PermissionOverview } = await import('../output/runtime/web/client/features/tools/permission-overview.js')
-  const overviewView = createSSRApp({ render: () => h(PermissionOverview) })
-  const sharedUi = (await import('../output/runtime/web/client/ui/components.js')).components
-  for (const [name, component] of Object.entries(sharedUi)) overviewView.component(name, component)
+  const { components } = await import('../output/runtime/web/client/ui/components.js')
+  function createUiView(render) {
+    const app = createSSRApp({ render })
+    for (const [name, component] of Object.entries(components)) app.component(name, component)
+    return app
+  }
+  const overviewView = createUiView(() => h(PermissionOverview))
   overviewView.provide('capabilityAccessMatrix', matrix)
   overviewView.provide('capabilityAccessSaving', ref(false))
   overviewView.provide('reloadCapabilityAccess', async () => {})
@@ -577,31 +581,34 @@ try {
     assert.equal(selection.value,'allow','dirty role draft blocks inline edits')
   } finally {global.fetch = originalFetch}
   const { CapabilityFilterBar } = await import('../output/runtime/web/client/features/tools/capability-filter-bar.js')
-  const filterView = createSSRApp({ render: () => h(CapabilityFilterBar, { query: '天气', status: 'disabled', category: 'custom', categoryOptions: [['all', '全部类型'], ['custom', 'Custom']], count: 1, total: 12 }, { extra: () => h('select', { 'aria-label': '分类' }), summary: () => h('span', '词元统计') }) })
-  filterView.component('Icon', { render: () => null })
+  const filterView = createUiView(() => h(CapabilityFilterBar, { query: '天气', status: 'disabled', category: 'custom', categoryOptions: [['all', '全部类型'], ['custom', 'Custom']], count: 1, total: 12 }, { extra: () => h('select', { 'aria-label': '分类' }), summary: () => h('span', '词元统计') }))
   const filterHtml = await renderToString(filterView)
-  assert(filterHtml.includes('value="天气"') && filterHtml.includes('aria-pressed="true">未启用'))
-  assert(filterHtml.indexOf('capability-category-select') < filterHtml.indexOf('filter-search'))
+  assert(filterHtml.includes('value="天气"') && filterHtml.includes('aria-label="清空搜索"'))
+  assert.match(filterHtml.replaceAll('<!---->', ''), /aria-pressed="true">\s*未启用\s*<\/button>/)
+  assert(filterHtml.indexOf('capability-category-select') < filterHtml.indexOf('ui-search'))
   assert(filterHtml.includes('value="custom"') && filterHtml.includes('Custom</option>'))
   assert(filterHtml.includes('清空筛选') && filterHtml.includes('1/12') && filterHtml.includes('词元统计') && filterHtml.includes('aria-label="分类"'))
   const { CapabilityList, CapabilityRisk, capabilityRisk } = await import('../output/runtime/web/client/features/tools/capability-list.js')
   assert.equal(capabilityRisk({}).label, '待确认')
   assert.equal(capabilityRisk({ common: { risk: 'low', policy: { highRisk: true } } }).tone, 'risk-high')
   assert.equal(capabilityRisk({ risk: 'external' }).label, '外网访问')
-  const listView = createSSRApp({ render: () => h(CapabilityList, { rows: Array.from({ length: 12 }, (_, i) => ({ name: `tool-${i}`, risk: 'high' })) }, {
+  const listView = createUiView(() => h(CapabilityList, { rows: Array.from({ length: 12 }, (_, i) => ({ name: `tool-${i}`, risk: 'high' })) }, {
     identity: ({ item }) => h('strong', item.name),
     risk: ({ item }) => h(CapabilityRisk, { tool: item }),
     actions: () => h('button', '配置'),
     roles: () => h('span', '角色操作'),
-  }) })
-  const { components } = await import('../output/runtime/web/client/ui/components.js')
-  for (const [name, component] of Object.entries(components)) listView.component(name, component)
+  }))
   const listHtml = await renderToString(listView)
   assert(listHtml.includes('风险等级') && listHtml.includes('高风险') && listHtml.includes('角色操作'))
   assert(listHtml.includes('tool-9') && !listHtml.includes('tool-10'), 'shared list paginates actual rows')
   assert(listHtml.indexOf('class="pager"') > listHtml.indexOf('tool-9'), 'pagination follows the list content')
-  const emptyHtml = await renderToString(createSSRApp({ render: () => h(CapabilityList, { rows: [], empty: '空列表提示' }) }))
+  const emptyHtml = await renderToString(createUiView(() => h(CapabilityList, { rows: [], empty: '空列表提示' })))
   assert(emptyHtml.includes('空列表提示') && !emptyHtml.includes('capability-list-row'))
+  const customEmpty = createUiView(() => h(CapabilityList, { rows: [] }, {
+    empty: () => h(components.EmptyState, { title: '新建第一个扩展' }),
+  }))
+  const customHtml = await renderToString(customEmpty)
+  assert(customHtml.includes('新建第一个扩展') && !customHtml.includes('没有匹配的能力'))
   for (const [file, name] of [['permission-preset-panel', 'PermissionPresetPanel'], ['permission-overview', 'PermissionOverview'], ['tools-list-panel', 'ToolListPanel'], ['extension-library-panel', 'ExtensionLibraryPanel'], ['mcp-panel', 'McpPanel'], ['mcp-tools-panel', 'McpToolsPanel'], ['permission-panel', 'BoundaryAccessPanel'], ['permission-role-drawer', 'PermissionRoleDrawer'], ['permission-user-panel', 'PermissionUserPanel'], ['builtin-category-panel','BuiltinCategorySettingsPanel']]) {
     const component = (await import(`../output/runtime/web/client/features/tools/${file}.js`))[name]
     compile(component.template, { onError(error) { throw error } })

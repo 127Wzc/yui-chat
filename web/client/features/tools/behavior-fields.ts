@@ -80,7 +80,7 @@ export const BehaviorFields = {
             <Field v-if="field.min === undefined" :label="field.label" type="select" :options="options(field)" :model-value="controlValue(field)" @update:model-value="change(field, $event)" :tip="field.tip" />
             <template v-else>
               <Field :label="field.label + (field.unit ? '（' + field.unit + '）' : '')" type="number" :description="'范围：' + field.min + '–' + field.max + (field.unit || '')" :placeholder="'各工具原有设置'" :model-value="numberValue(field)" @update:model-value="change(field, $event)" :tip="field.tip" />
-              <div class="row"><span class="muted tiny">{{ values[field.key] === undefined ? batch ? '保持各自设置' : '继承默认：' + labelValue(field, inherited[field.key]) : values[field.key] === null ? '将恢复各自默认' : '已单独设置' }}</span><button v-if="batch" class="btn small outline" type="button" @click="$emit('change', field.key, null)">恢复各自默认</button><button v-if="values[field.key] !== undefined" class="btn small outline" type="button" @click="$emit('change', field.key, batch ? undefined : null)">{{ batch ? '不修改' : '恢复默认' }}</button></div>
+              <div class="row"><span class="muted tiny">{{ values[field.key] === undefined ? batch ? '保持各自设置' : '继承默认：' + labelValue(field, inherited[field.key]) : values[field.key] === null ? '将恢复各自默认' : '已单独设置' }}</span><UiButton v-if="batch" variant="outline" small @click="$emit('change', field.key, null)">恢复各自默认</UiButton><UiButton v-if="values[field.key] !== undefined" variant="outline" small @click="$emit('change', field.key, batch ? undefined : null)">{{ batch ? '不修改' : '恢复默认' }}</UiButton></div>
             </template>
           </div>
         </div>

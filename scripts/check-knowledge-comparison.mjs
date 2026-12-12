@@ -1,5 +1,7 @@
 import assert from "node:assert/strict"
 import * as vue from "vue"
+import { TabBar } from "../output/runtime/web/client/ui/page-controls.js"
+import { Checkbox, EmptyState } from "../output/runtime/web/client/ui/primitives.js"
 import { renderToString } from "vue/server-renderer"
 import { KnowledgeRetrievalResults } from "../output/runtime/web/client/features/knowledge/knowledge-retrieval-results.js"
 
@@ -49,10 +51,16 @@ try {
 async function render(testTrace, diagnostics, configure=()=>{}) {
   const component={...KnowledgeRetrievalResults,setup(props,context){const state=KnowledgeRetrievalResults.setup(props,context);configure(state);return state}}
   const app=vue.createSSRApp(component,{trace:testTrace,diagnostics})
+  app.component("TabBar", TabBar)
+  app.component("EmptyState", EmptyState)
+  app.component("Checkbox", Checkbox)
   app.component("Icon",{template:"<span />"})
   return renderToString(app)
 }
 const html=await render(trace,{rerank:"applied",mode:"hybrid"},state=>state.toggleExpanded("a"))
+assert.match(html, /role="tab"[^>]*id="knowledge-recall-overview"[^>]*aria-selected="true"[^>]*tabindex="0"/)
+assert.equal((html.match(/aria-controls="knowledge-recall-panel"/g)||[]).length, 3)
+assert.equal((html.match(/tabindex="-1"/g)||[]).length, 2)
 assert.equal((html.match(/<th /g)||[]).length,8)
 assert.equal((html.match(/aria-sort="descending"/g)||[]).length,1)
 assert(!html.includes("<select"),"sorting is controlled by column headers")

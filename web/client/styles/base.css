@@ -19,7 +19,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button, summary, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 
 /* 全局交互过渡与统一焦点环 */
-button, input, select, textarea, .section-nav-item, .pill {
+button, input, select, textarea, .pill {
   transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease, color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
 }
 :is(button, input, select, textarea, a, [tabindex]):focus-visible {
@@ -38,15 +38,12 @@ h1 { font-size: 15px; font-weight: 600; line-height: 1.2; }
 h2 { font-size: 13px; font-weight: 600; }
 h3 { font-size: 12px; font-weight: 700; color: var(--foreground); }
 a { color: var(--primary); text-decoration: none; }
-code, kbd { font-family: "SFMono-Regular", Consolas, "Liberation Mono", monospace; font-size: 12px; }
+code, kbd { font-family: var(--mono); font-size: 12px; }
 kbd { padding: 1px 5px; border: 1px solid var(--border); border-radius: 5px; background: var(--muted); }
 
 .muted { color: var(--muted-foreground); }
-.soft { color: var(--foreground); }
 .small { font-size: 12px; }
 .tiny { font-size: 11px; }
-.mono { font-family: "SFMono-Regular", Consolas, monospace; }
-.nowrap { white-space: nowrap; }
 .grow { flex: 1 1 auto; min-width: 0; }
 .spacer { flex: 1 1 auto; }
 .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

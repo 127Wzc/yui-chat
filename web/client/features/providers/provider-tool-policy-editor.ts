@@ -137,6 +137,6 @@ export const MODEL_TOOL_POLICY_EDITOR_TEMPLATE = `
     </Collapse>
     <SearchMultiSelect v-if="draft.toolPolicyMode === 'allowlist'" label="工具白名单" :options="toolPolicyOptions" v-model="draft.toolPolicyAllow" placeholder="搜索能力或工具名称" tip="只允许选中的能力或工具；同一能力的托管和本地实现不再重复列出。" />
     <SearchMultiSelect v-if="draft.toolPolicyMode === 'denylist'" label="工具黑名单" :options="toolPolicyOptions" v-model="draft.toolPolicyDeny" placeholder="搜索名称、工具 ID、来源或说明" tip="从当前模型可用工具中排除选中项；全局停用和角色权限仍优先。" />
-    <div class="hint-banner"><Icon name="info" :size="14" /><span>最终可用集合 = 全局启用与角色权限 ∩ 当前模型策略 ∩ 协议支持。工具管理处的停用优先级最高；明确选择“OpenAI 原生”但协议不支持时不会静默改用本地工具。</span></div>
+    <HintBanner icon="info">最终可用集合 = 全局启用与角色权限 ∩ 当前模型策略 ∩ 协议支持。工具管理处的停用优先级最高；明确选择“OpenAI 原生”但协议不支持时不会静默改用本地工具。</HintBanner>
   </Collapse>
 `

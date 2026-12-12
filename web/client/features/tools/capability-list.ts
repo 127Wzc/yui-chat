@@ -17,7 +17,8 @@ export const CapabilityList = {
       <div v-if="rows.length" class="capability-list-head" aria-hidden="true">
         <span>{{ label }}</span><span>风险等级</span><span>状态与标记</span><span>操作</span><span>使用角色</span>
       </div>
-      <PagedList :rows="rows" :page-size="10" :label="label" :empty="empty" list-class="capability-list-items">
+      <slot v-if="!rows.length && $slots.empty" name="empty" />
+      <PagedList v-else :rows="rows" :page-size="10" :label="label" :empty="empty" list-class="capability-list-items">
         <template #default="{ item }">
           <div class="capability-list-entry">
             <div class="capability-list-row">

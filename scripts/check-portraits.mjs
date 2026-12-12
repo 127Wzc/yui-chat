@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { buttonsWithText } from "./rendered-buttons.mjs"
 import { createHash } from "node:crypto"
 import fs from "node:fs/promises"
 import os from "node:os"
@@ -604,7 +605,9 @@ try {
   assert(evidenceView.includes(cleanReport.uncertainties) && evidenceView.includes(cleanReport.backfillNote), "management evidence view retains missing-data notes")
   const generateView = await renderWorkspace(cleanReport, false, { showGenerate: true, historyCount: 2000 })
   assert(generateView.includes("50–2000 条") && generateView.includes('value="2000"'))
-  assert(!/<button[^>]+disabled[^>]*>[^<]*生成画像/.test(generateView), "2000 条必须能够在管理端提交")
+  assert.doesNotMatch(buttonsWithText(generateView, "生成画像")[0], /\bdisabled\b/, "2000 条必须能够在管理端提交")
+  const overLimit = await renderWorkspace(cleanReport, false, { showGenerate: true, historyCount: 2001 })
+  assert.match(buttonsWithText(overLimit, "生成画像")[0], /\bdisabled\b/, "超过 2000 条必须禁止提交")
   const settingsApp = createSSRApp({ template: templates[2], setup: () => ({ settings: { ...defaults.memory.portrait, inputTokenLimit: 0 }, types: [], dirty: false, busy: false, error: "", typeOptions: [], modelOptions: [], fixedPrompt: "", save() {} }) })
   for (const [name, component] of Object.entries(components)) settingsApp.component(name, component)
   const settingsHtml = await renderToString(settingsApp)

@@ -119,7 +119,7 @@ const SubAgentConfig = {
       <div class="item subtle">
         <div class="item-head">
           <div class="item-title">子代理 · 让 AI 自主派生干活（实验）</div>
-          <button class="btn small outline" type="button" @click="showDrawer = true"><Icon name="sliders" :size="14" />编辑</button>
+          <UiButton variant="outline" small icon="sliders" @click="showDrawer = true">编辑</UiButton>
         </div>
         <PillList :items="[
           { label: draft.enabled === 'true' ? '已启用' : '未启用', active: draft.enabled === 'true' },
@@ -137,10 +137,7 @@ const SubAgentConfig = {
         width="620px"
         @close="showDrawer = false"
       >
-      <div class="hint-banner" :class="draft.enabled === 'true' ? 'ok' : 'warn'">
-        <Icon :name="draft.enabled === 'true' ? 'check' : 'info'" :size="14" />
-        <span>{{ draft.enabled === "true" ? "已启用：仅主人对话可调用 dispatch_subagent 派生子代理，用独立工具集干活后回灌结论" : "开启后，主人在对话中可自主派生子代理去完成子任务（查资料 / 分析 / 整理）" }}</span>
-      </div>
+      <HintBanner :tone="draft.enabled === 'true' ? 'ok' : 'warn'" :icon="draft.enabled === 'true' ? 'check' : 'info'">{{ draft.enabled === "true" ? "已启用：仅主人对话可调用 dispatch_subagent 派生子代理，用独立工具集干活后回灌结论" : "开启后，主人在对话中可自主派生子代理去完成子任务（查资料 / 分析 / 整理）" }}</HintBanner>
       <div class="form-grid">
         <Field label="启用子代理" type="select" :options="BOOL_OFF_OPTIONS" v-model="draft.enabled" tip="开启后，主人对话里才可以派生子代理处理子任务。" />
         <Field label="子代理任务" type="select" :options="taskNames" v-model="draft.task" tip="子代理用哪个模型任务执行" />
@@ -154,25 +151,23 @@ const SubAgentConfig = {
       <Field label="子代理可用工具" hint="逗号分隔；独立于主对话，默认只读 / 检索类，不含发消息 / 再派生" v-model="draft.allowedTools" tip="这里是子代理自己的白名单；不写就按默认安全集合执行。" />
       <Field label="子代理系统提示词" type="textarea" v-model="draft.systemPrompt" tip="只写对子代理有效的补充要求，比如更偏分析、整理或审阅。" />
         <template #actions>
-          <button class="btn outline" type="button" @click="showDrawer = false"><Icon name="x" :size="14" />取消</button>
-          <button class="btn primary small" type="button" :disabled="saving" @click="save"><Icon name="save" :size="14" :class="{ 'icon-spin': saving }" />{{ saving ? "保存中..." : "保存子代理设置" }}</button>
+          <UiButton variant="outline" icon="x" @click="showDrawer = false">取消</UiButton>
+          <UiButton variant="primary" small icon="save" :busy="saving" @click="save">{{ saving ? "保存中..." : "保存子代理设置" }}</UiButton>
         </template>
       </SideDrawer>
       <div class="section-title" style="margin-top:4px"><Icon name="activity" :size="13" />最近调用</div>
-      <div v-if="runs.length" class="table-wrap" style="max-height:220px">
-        <table class="data-table">
-          <thead><tr><th>子任务</th><th>调用者</th><th>工具</th><th class="num">轮</th><th>状态</th></tr></thead>
-          <tbody>
-            <tr v-for="(r, i) in runs" :key="i" :data-tip="(r.error ? r.error + ' · ' : '') + (r.channel || '-') + ' · ' + (r.chars || 0) + ' 字 · ' + (r.startedAt || '')">
-              <td class="cell-title truncate" style="max-width:200px">{{ r.task }}</td>
-              <td class="muted tiny">{{ r.caller || "-" }}</td>
-              <td class="muted tiny truncate" style="max-width:160px">{{ (r.tools && r.tools.length) ? r.tools.join(", ") : "—" }}</td>
-              <td class="num">{{ r.toolRounds }}</td>
-              <td><span class="badge" :class="r.ok ? 'on' : 'risk-high'">{{ r.ok ? "完成" : "失败" }}</span></td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <DataTable v-if="runs.length" style="max-height:220px" :rows="runs">
+        <template #head><th>子任务</th><th>调用者</th><th>工具</th><th class="num">轮</th><th>状态</th></template>
+        <template #default="{ item: r }">
+          <tr :data-tip="(r.error ? r.error + ' · ' : '') + (r.channel || '-') + ' · ' + (r.chars || 0) + ' 字 · ' + (r.startedAt || '')">
+            <td class="cell-title truncate" style="max-width:200px">{{ r.task }}</td>
+            <td class="muted tiny">{{ r.caller || "-" }}</td>
+            <td class="muted tiny truncate" style="max-width:160px">{{ (r.tools && r.tools.length) ? r.tools.join(", ") : "—" }}</td>
+            <td class="num">{{ r.toolRounds }}</td>
+            <td><span class="badge" :class="r.ok ? 'on' : 'risk-high'">{{ r.ok ? "完成" : "失败" }}</span></td>
+          </tr>
+        </template>
+      </DataTable>
       <p v-else class="muted tiny">暂无子代理调用记录；启用后，AI 派生子代理的轨迹会显示在这里。</p>
     </div>
   `,
@@ -318,12 +313,12 @@ export const ModelRoutingBuilder = {
             { label: draft.modelStream === 'true' ? '默认流式' : '默认非流式', tone: draft.modelStream === 'true' ? 'accent' : '' }
           ]" />
         </div>
-        <button class="btn small outline" type="button" @click="showDrawer = true"><Icon name="sliders" :size="14" />全局设置</button>
+        <UiButton variant="outline" small icon="sliders" @click="showDrawer = true">全局设置</UiButton>
       </section>
 
       <Panel v-else title="回复方案" icon="sparkles">
         <template #actions>
-          <button class="btn small outline" type="button" @click="showDrawer = true"><Icon name="sliders" :size="14" />全局设置</button>
+          <UiButton variant="outline" small icon="sliders" @click="showDrawer = true">全局设置</UiButton>
         </template>
         <PillList :items="[
           { label: '回复模型 ' + replyerModelList.length, active: true },
@@ -354,18 +349,16 @@ export const ModelRoutingBuilder = {
 
         <SubAgentConfig v-if="store.developerMode" :cfg="cfg" />
 
-        <div v-if="diagIssues.length" class="table-wrap" style="max-height:180px">
-          <table class="data-table">
-            <thead><tr><th>区域</th><th>级别</th><th>说明</th></tr></thead>
-            <tbody>
-              <tr v-for="(it, i) in diagIssues" :key="i">
-                <td class="cell-title">{{ it.area || "config" }}<span v-if="it.id" class="muted">/{{ it.id }}</span></td>
-                <td><span class="badge" :class="it.level === 'error' ? 'risk-high' : 'risk-medium'">{{ it.level }}</span></td>
-                <td class="muted">{{ it.message || "" }}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+        <DataTable v-if="diagIssues.length" style="max-height:180px" :rows="diagIssues">
+          <template #head><th>区域</th><th>级别</th><th>说明</th></template>
+          <template #default="{ item: it }">
+            <tr>
+              <td class="cell-title">{{ it.area || "config" }}<span v-if="it.id" class="muted">/{{ it.id }}</span></td>
+              <td><span class="badge" :class="it.level === 'error' ? 'risk-high' : 'risk-medium'">{{ it.level }}</span></td>
+              <td class="muted">{{ it.message || "" }}</td>
+            </tr>
+          </template>
+        </DataTable>
       </Panel>
 
       <Dialog
@@ -404,16 +397,13 @@ export const ModelRoutingBuilder = {
           <Field label="默认流式响应" type="select" :options="BOOL_OFF_OPTIONS" v-model="draft.modelStream" tip="OpenAI Compatible、Responses、Qwen、ChatGLM、Gemini、Claude 会使用各自的 SSE；具体模型仍以供应商能力为准。" />
           </div>
           <Field label="媒体识别增强模型" type="select" :options="modelOptions" v-model="draft.recognitionModel" tip="主模型不识图时，recognize_media 工具优先使用这个模型；留空则自动选择视觉模型或回复模型" />
-          <div class="hint-banner" :class="visionOk ? 'ok' : 'warn'">
-            <Icon :name="visionOk ? 'check' : 'alert'" :size="14" />
-            <span>{{ visionOk ? "回复模型支持图像识别，图片会随主对话直接发送给模型" : "回复模型不支持图像识别，可启用 recognize_media 工具让模型按需识别媒体" }}</span>
-          </div>
+          <HintBanner :tone="visionOk ? 'ok' : 'warn'" :icon="visionOk ? 'check' : 'alert'">{{ visionOk ? "回复模型支持图像识别，图片会随主对话直接发送给模型" : "回复模型不支持图像识别，可启用 recognize_media 工具让模型按需识别媒体" }}</HintBanner>
           <p class="muted tiny">常规聊天只使用默认回复任务：主回复模型负责对话、工具调用和媒体上下文；多个回复模型请把策略设为 fallback 做失败回退。</p>
         </div>
         <template #footer>
-          <button class="btn outline" type="button" :disabled="saving" @click="closeSettings">取消</button>
-          <button class="btn primary" type="button" :disabled="saving" @click="saveSimple"><Icon name="save" :size="14" :class="{ 'icon-spin': saving }" />{{ saving ? "保存中..." : "保存回复方案" }}</button>
-          <button class="btn outline" type="button" :disabled="previewing" @click="runPreview()"><Icon name="eye" :size="14" :class="{ 'icon-spin': previewing }" />{{ previewing ? "刷新中..." : "刷新预览" }}</button>
+          <UiButton variant="outline" :disabled="saving" @click="closeSettings">取消</UiButton>
+          <UiButton variant="primary" icon="save" :busy="saving" @click="saveSimple">{{ saving ? "保存中..." : "保存回复方案" }}</UiButton>
+          <UiButton variant="outline" icon="eye" :busy="previewing" @click="runPreview()">{{ previewing ? "刷新中..." : "刷新预览" }}</UiButton>
         </template>
       </Dialog>
     </div>

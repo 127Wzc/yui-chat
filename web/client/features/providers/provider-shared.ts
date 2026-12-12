@@ -83,19 +83,6 @@ export async function runLocked<T>(flagRef: MutableBooleanRef, task: () => Promi
   }
 }
 
-// 供应商页统一的搜索框（.list-filter 内的 filter-search 片段，原样重复 3 次后沉淀）。
-export const ProviderFilterSearch = {
-  name: "ProviderFilterSearch",
-  props: { modelValue: { type: String, default: "" }, placeholder: { type: String, default: "" } },
-  emits: ["update:modelValue"],
-  template: `
-    <label class="filter-search">
-      <Icon name="search" :size="14" />
-      <input :value="modelValue" type="text" :placeholder="placeholder" @input="$emit('update:modelValue', $event.target.value)" />
-    </label>
-  `,
-}
-
 export { modelDisplayName } from "../../shared/model-display.js"
 
 /** 各类连接测试共用同一可读名称，不显示测试接口返回的内部关联键。 */

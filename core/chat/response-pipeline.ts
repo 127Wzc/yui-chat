@@ -56,6 +56,7 @@ export function isEmptyResponse(value: unknown = ""): boolean {
 /** 对话入口的第一道门：权限、关键词、限流和并发锁全部在模型调用前完成。 */
 export async function preflight(event: unknown, prompt: unknown, config: unknown): Promise<PreflightResult> {
   const e = record(event)
+  if (hostRuntime.isCommandEvent(e)) return { ok: false, silent: true, message: "派生指令不再次进入 Yui Chat。" }
   const root = record(config)
   const chat = record(root.chat)
   const response = record(root.response)

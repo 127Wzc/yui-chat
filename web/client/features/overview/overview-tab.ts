@@ -358,7 +358,7 @@ export const OverviewTab = {
           <h2>{{ homeTitle }}</h2>
           <p>{{ homeDescription }}</p>
           <div class="home-hero-actions">
-            <button class="btn" type="button" @click="setTab('chat')"><Icon name="message" :size="15" />测试对话</button>
+            <UiButton icon="message" :icon-size="15" @click="setTab('chat')">测试对话</UiButton>
           </div>
         </div>
         <div class="home-health-summary">
@@ -372,8 +372,8 @@ export const OverviewTab = {
             <div><b>{{ Number(guideSummary.percent || 0) >= 100 ? '主要配置已就绪' : ('下一步 · ' + (nextStep?.title || '继续配置')) }}</b><span>{{ guideSummary.ready || 0 }} / {{ guideSummary.total || 8 }} 项完成</span></div>
             <p>{{ Number(guideSummary.percent || 0) >= 100 ? '需要调整模型、人格或输出方式时，可以随时重新打开配置引导。' : (nextStep?.detail || '按推荐设置完成剩余项目。') }}</p>
           </div>
-          <div class="home-setup-progress"><span :style="{ width: (guideSummary.percent || 0) + '%' }"></span></div>
-          <button class="btn" :class="{ outline: Number(guideSummary.percent || 0) >= 100 }" type="button" @click="openGuide(nextStep?.id || '')">{{ Number(guideSummary.percent || 0) >= 100 ? '查看配置' : '继续配置' }}<Icon name="chevron-right" :size="14" /></button>
+          <ProgressBar class="home-setup-progress" label="配置完成度" :value="Number(guideSummary.percent || 0)" />
+          <UiButton :class="{ outline: Number(guideSummary.percent || 0) >= 100 }" @click="openGuide(nextStep?.id || '')">{{ Number(guideSummary.percent || 0) >= 100 ? '查看配置' : '继续配置' }}<Icon name="chevron-right" :size="14" /></UiButton>
         </section>
       </section>
 
@@ -381,7 +381,7 @@ export const OverviewTab = {
 
       <section class="home-dashboard-grid">
         <Panel title="近 7 天 Token 趋势" icon="chart" class="home-trend-panel">
-          <template #actions><button class="btn small outline" type="button" @click="setTab('logs')">查看模型日志<Icon name="chevron-right" :size="13" /></button></template>
+          <template #actions><UiButton variant="outline" small @click="setTab('logs')">查看模型日志<Icon name="chevron-right" :size="13" /></UiButton></template>
           <div v-if="daily.length" class="logs-bars home-logs-bars">
             <div v-for="row in daily" :key="row.day" class="logs-bar-row">
               <span class="logs-bar-label">{{ row.day.slice(5) }}</span>
@@ -390,17 +390,17 @@ export const OverviewTab = {
               <div class="logs-bar-values"><span>输入 {{ number(row.input) }}</span><span>输出 {{ number(row.output) }}</span><span v-if="row.cached">缓存 {{ number(row.cached) }}</span></div>
             </div>
           </div>
-          <div v-else class="dashboard-empty"><Icon name="chart" :size="22" /><span>最近 7 天还没有模型用量。</span></div>
+          <EmptyState v-else icon="chart" description="最近 7 天还没有模型用量。" />
         </Panel>
 
         <div class="home-ranking-stack">
           <Panel title="模型排行" icon="server">
             <div v-if="modelRows.length" class="rank-list"><div v-for="(row, index) in modelRows.slice(0, 6)" :key="row.name" class="rank-row"><span class="rank-index">{{ index + 1 }}</span><span class="grow truncate">{{ row.name }}</span><b>{{ number(row.total) }}</b><small>{{ number(row.calls) }} 次</small></div></div>
-            <p v-else class="muted small">暂无模型用量。</p>
+            <EmptyHint v-else text="暂无模型用量。" />
           </Panel>
           <Panel title="用途分布" icon="layers">
             <div v-if="purposeRows.length" class="rank-list"><div v-for="row in purposeRows.slice(0, 6)" :key="row.name" class="rank-row"><span class="grow truncate">{{ row.name }}</span><b>{{ number(row.total) }}</b><small>{{ number(row.calls) }} 次</small></div></div>
-            <p v-else class="muted small">暂无用途数据。</p>
+            <EmptyHint v-else text="暂无用途数据。" />
           </Panel>
         </div>
       </section>
@@ -421,7 +421,7 @@ export const OverviewTab = {
               {{ statusText[currentGuideStep.status] || "待处理" }}
             </span>
           </div>
-          <div class="wizard-progress-track"><span :style="{ width: ((guideIndex + 1) / Math.max(guideSteps.length, 1) * 100) + '%' }"></span></div>
+          <ProgressBar label="向导进度" :value="(guideIndex + 1) / Math.max(guideSteps.length, 1) * 100" />
 
           <div class="wizard-step-nav" aria-label="配置步骤">
             <button
@@ -461,7 +461,7 @@ export const OverviewTab = {
 
             <div v-if="currentGuideId === 'web-auth'" class="wizard-inline-body">
               <div class="wizard-success-note"><Icon name="check" :size="18" /><div><strong>你已进入受保护的管理页面</strong><p>以后可由主人在机器人聊天中发送 <code>#yui面板</code> 获取 3 分钟有效的一次性快捷链接；需要固定入口时再配置 <code>web.authToken</code>。</p></div></div>
-              <div class="wizard-inline-actions"><button class="btn outline" type="button" @click="copyPanelCommand"><Icon name="copy" :size="14" />复制 #yui面板</button></div>
+              <div class="wizard-inline-actions"><UiButton variant="outline" icon="copy" @click="copyPanelCommand">复制 #yui面板</UiButton></div>
             </div>
 
             <div v-else-if="currentGuideId === 'provider-model'" class="wizard-inline-body">
@@ -473,8 +473,8 @@ export const OverviewTab = {
               </div>
               <Field label="模型 ID" v-model="wizard.providerModel" placeholder="gpt-4o-mini" hint="填写服务商控制台中的模型 ID。" />
               <div class="wizard-inline-actions">
-                <button class="btn outline" type="button" :disabled="wizardBusy" @click="saveProvider"><Icon name="save" :size="14" />仅保存</button>
-                <button class="btn primary" type="button" :disabled="wizardBusy" @click="saveProviderAndTest"><Icon :name="wizardBusy ? 'activity' : 'play'" :class="{ 'icon-spin': wizardBusy }" :size="14" />保存并测试</button>
+                <UiButton variant="outline" icon="save" :disabled="wizardBusy" @click="saveProvider">仅保存</UiButton>
+                <UiButton variant="primary" :icon="wizardBusy ? 'activity' : 'play'" :busy="wizardBusy" @click="saveProviderAndTest">保存并测试</UiButton>
               </div>
             </div>
 
@@ -485,7 +485,7 @@ export const OverviewTab = {
               </div>
               <div v-else class="wizard-empty-note"><Icon name="info" :size="17" /><span>还没有真实模型，请先返回上一步添加模型服务。</span></div>
               <div class="wizard-reference-line"><span>推荐策略</span><strong>主模型失败后切换备用模型</strong></div>
-              <div class="wizard-inline-actions"><button class="btn primary" type="button" :disabled="wizardBusy || !modelOptions.length" @click="saveRouting"><Icon name="save" :size="14" />保存回复方案</button></div>
+              <div class="wizard-inline-actions"><UiButton variant="primary" icon="save" :disabled="wizardBusy || !modelOptions.length" @click="saveRouting">保存回复方案</UiButton></div>
             </div>
 
             <div v-else-if="currentGuideId === 'persona'" class="wizard-inline-body">
@@ -495,20 +495,20 @@ export const OverviewTab = {
               </div>
               <Field label="角色设定" type="textarea" :rows="4" v-model="wizard.personaPrompt" hint="只定义身份、关系和表达方式；系统会自动保留工具与安全运行规则。" />
               <div class="wizard-persona-sample"><span class="avatar-mini">{{ wizard.firstPerson.slice(0, 1) || 'AI' }}</span><div><strong>{{ wizard.firstPerson || '助手' }}</strong><p>你好，我会先给你结论，再用简单步骤解释。遇到不确定的信息，我会明确说明。</p></div></div>
-              <div class="wizard-inline-actions"><button class="btn primary" type="button" :disabled="wizardBusy" @click="savePersona"><Icon name="save" :size="14" />保存人设</button></div>
+              <div class="wizard-inline-actions"><UiButton variant="primary" icon="save" :disabled="wizardBusy" @click="savePersona">保存人设</UiButton></div>
             </div>
 
             <div v-else-if="currentGuideId === 'tools'" class="wizard-inline-body">
               <div class="form-grid">
                 <Field label="能力场景" type="select" :options="TOOL_PRESET_OPTIONS" v-model="wizard.toolPreset" tip="首次使用推荐基础助手；这些能力只会追加，不会关闭现有能力。" />
               </div>
-              <div class="wizard-inline-actions"><button class="btn primary" type="button" :disabled="wizardBusy" @click="saveTools"><Icon name="zap" :size="14" />应用能力并保存权限</button></div>
+              <div class="wizard-inline-actions"><UiButton variant="primary" icon="zap" :disabled="wizardBusy" @click="saveTools">应用能力并保存权限</UiButton></div>
             </div>
 
             <div v-else-if="currentGuideId === 'knowledge'" class="wizard-inline-body">
               <Field label="指令知识库" type="select" :options="BOOL_OPTIONS" v-model="wizard.knowledgeEnabled" hint="推荐开启。保存时会自动执行首次扫描，让 AI 认识现有机器人指令。" />
               <div class="wizard-reference-line"><span>首次扫描</span><strong>自动执行，无需离开向导</strong></div>
-              <div class="wizard-inline-actions"><button class="btn primary" type="button" :disabled="wizardBusy" @click="saveKnowledge"><Icon name="refresh" :size="14" />保存并扫描</button></div>
+              <div class="wizard-inline-actions"><UiButton variant="primary" icon="refresh" :disabled="wizardBusy" @click="saveKnowledge">保存并扫描</UiButton></div>
             </div>
 
             <div v-else-if="currentGuideId === 'output-cache'" class="wizard-inline-body">
@@ -518,12 +518,12 @@ export const OverviewTab = {
                 <Field label="转图片阈值" type="number" v-model="wizard.pictureThreshold" hint="推荐 1200 字；群聊可在 1000～1600 之间调整。" />
               </div>
               <div class="wizard-success-note compact"><Icon name="key" :size="16" /><div><strong>安全默认值</strong><p>HTML/URL 截图保持关闭，私网地址保持拦截。</p></div></div>
-              <div class="wizard-inline-actions"><button class="btn primary" type="button" :disabled="wizardBusy" @click="saveOutput"><Icon name="save" :size="14" />保存输出方式</button></div>
+              <div class="wizard-inline-actions"><UiButton variant="primary" icon="save" :disabled="wizardBusy" @click="saveOutput">保存输出方式</UiButton></div>
             </div>
 
             <div v-else-if="currentGuideId === 'web-chat-test'" class="wizard-inline-body">
               <Field label="测试问题" type="textarea" :rows="3" v-model="wizard.testPrompt" hint="测试对话不会调用工具、不会写入长期记忆，也不会向真实群聊发送消息。" />
-              <div class="wizard-inline-actions"><button class="btn primary" type="button" :disabled="wizardBusy" @click="sendWizardTest"><Icon :name="wizardBusy ? 'activity' : 'message'" :class="{ 'icon-spin': wizardBusy }" :size="14" />{{ wizardBusy ? '正在等待回复…' : '发送测试' }}</button></div>
+              <div class="wizard-inline-actions"><UiButton variant="primary" :icon="wizardBusy ? 'activity' : 'message'" :busy="wizardBusy" @click="sendWizardTest">{{ wizardBusy ? '正在等待回复…' : '发送测试' }}</UiButton></div>
               <div v-if="wizardTestResult" class="wizard-test-result">
                 <div class="wizard-test-meta"><span class="dot on"></span><strong>回复成功</strong><span>{{ wizardTestResult.channel || '默认模型' }}</span></div>
                 <p>{{ wizardTestResult.text || '模型没有返回文本。' }}</p>
@@ -533,13 +533,13 @@ export const OverviewTab = {
 
           <div class="wizard-more-settings">
             <span>需要更细的参数？</span>
-            <button class="btn small outline" type="button" @click="openGuideAction()">打开“{{ currentGuideStep.action?.label || '更多设置' }}”<Icon name="chevron-right" :size="14" /></button>
+            <UiButton variant="outline" small @click="openGuideAction()">打开“{{ currentGuideStep.action?.label || '更多设置' }}”<Icon name="chevron-right" :size="14" /></UiButton>
           </div>
         </div>
         <template #actions>
-          <button class="btn outline" type="button" :disabled="guideIndex <= 0" @click="moveGuide(-1)"><Icon name="chevron-left" :size="14" />上一步</button>
-          <button v-if="guideIndex < guideSteps.length - 1" class="btn primary" type="button" @click="moveGuide(1)">下一步<Icon name="chevron-right" :size="14" /></button>
-          <button v-else class="btn primary" type="button" @click="showGuide = false"><Icon name="check" :size="14" />完成</button>
+          <UiButton variant="outline" icon="chevron-left" :disabled="guideIndex <= 0" @click="moveGuide(-1)">上一步</UiButton>
+          <UiButton v-if="guideIndex < guideSteps.length - 1" variant="primary" @click="moveGuide(1)">下一步<Icon name="chevron-right" :size="14" /></UiButton>
+          <UiButton v-else variant="primary" icon="check" @click="showGuide = false">完成</UiButton>
         </template>
       </SideDrawer>
     </div>

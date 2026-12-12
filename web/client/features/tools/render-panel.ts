@@ -122,7 +122,7 @@ export const RenderPanel = {
   template: `
     <Panel title="图片渲染" icon="sparkles">
       <template #actions>
-        <button class="btn small outline" type="button" :disabled="saving" @click="showPreviewDrawer = true"><Icon name="eye" :size="14" />渲染预览</button>
+        <UiButton variant="outline" small icon="eye" :disabled="saving" @click="showPreviewDrawer = true">渲染预览</UiButton>
       </template>
       <SideDrawer :open="showPreviewDrawer" title="渲染预览" subtitle="HTML、Markdown、思维导图与文本卡片。" icon="sparkles" width="620px" @close="showPreviewDrawer = false">
         <div class="render-template-gallery">
@@ -134,7 +134,7 @@ export const RenderPanel = {
         </div>
         <Field label="格式" type="select" :options="templates.length ? templates : ['markdown']" v-model="draft.format" />
         <Field label="内容数据 JSON" type="textarea" v-model="draft.input" />
-        <div class="action-bar"><button class="btn small outline" type="button" @click="loadSample"><Icon name="download" :size="14" />载入示例</button><button class="btn primary small" type="button" @click="preview"><Icon name="eye" :size="14" />生成预览</button></div>
+        <div class="action-bar"><UiButton variant="outline" small icon="download" @click="loadSample">载入示例</UiButton><UiButton variant="primary" small icon="eye" @click="preview">生成预览</UiButton></div>
         <div v-if="previewImage" class="render-preview" style="margin-top:12px"><img :src="previewImage" alt="render preview" /><PillList :items="[{ label: previewMeta.format || draft.format, active: true }, { label: previewMeta.fallback ? ((previewMeta.requestedEngine || 'HTML').toUpperCase() + ' → SVG 回退') : (previewMeta.engine || 'default') }, { label: (previewMeta.bytes || 0) + ' bytes' }]" /></div>
       </SideDrawer>
       <p class="muted tiny">支持的格式</p>
@@ -148,7 +148,7 @@ export const RenderPanel = {
       <div class="render-settings">
         <SystemRenderStrategyPanel ref="systemRenderPanel" embedded :show-save="false" />
       </div>
-      <div class="action-bar"><button class="btn primary small" type="button" :disabled="saving || !dirty" @click="saveSettings"><Icon name="save" :size="14" />{{ saving ? '正在保存…' : '保存渲染策略' }}</button></div>
+      <div class="action-bar"><UiButton variant="primary" small icon="save" :disabled="saving || !dirty" @click="saveSettings">{{ saving ? '正在保存…' : '保存渲染策略' }}</UiButton></div>
       </fieldset>
       <p class="muted tiny">图片按需生成，不保存渲染文件。</p>
     </Panel>

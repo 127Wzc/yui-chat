@@ -18,12 +18,12 @@ export const PermissionPreviewResult = {
         <span><Icon name="eye" :size="14" />{{ roleName }}</span>
         <strong>权限验证结果</strong>
         <small>基于当前已保存的权限配置</small>
-        <button class="icon-btn permission-preview-close" type="button" :aria-label="'收起' + roleName + '验证结果'" data-tip="收起结果" @click="$emit('close')"><Icon name="x" :size="14" /></button>
+        <IconButton icon="x" :size="14" class="permission-preview-close" :aria-label="'收起' + roleName + '验证结果'" tip="收起结果" @click="$emit('close')" />
       </div>
       <div class="permission-preview-stat allowed"><strong>{{ allowedRows.length }}</strong><span>项能力可用</span></div>
       <div class="permission-preview-stat blocked"><strong>{{ blockedRows.length }}</strong><span>项已启用能力被拦截</span></div>
       <Collapse title="查看拦截原因" :hint="blockedRows.length + ' 项'" :open="blockedRows.length > 0">
-        <p v-if="!blockedRows.length" class="muted small">当前没有被拦截的已启用能力。</p>
+        <EmptyHint v-if="!blockedRows.length" text="当前没有被拦截的已启用能力。" />
         <div v-else class="permission-block-list">
           <div v-for="item in blockedRows" :key="item.name"><strong>{{ item.label }}</strong><span>{{ item.reason || '当前角色没有使用权限' }}</span></div>
         </div>
@@ -48,8 +48,8 @@ export const PermissionMatrixTable = {
     return { roleLabel, sourceLabel, sourceTechLabel, toolSource, riskLabel, toolDisplayName, toolEnglishName }
   },
   template: `
-    <div v-if="matrix" class="matrix-table drawer-permission-matrix">
-      <table>
+    <div v-if="matrix" class="table-wrap drawer-permission-matrix">
+      <table class="permission-table">
         <thead><tr><th>工具</th><th>来源</th><th>风险</th><th v-for="role in matrix.roles" :key="role">{{ roleLabel(role) }}</th></tr></thead>
         <tbody>
           <tr v-for="row in rows" :key="row.tool.name">

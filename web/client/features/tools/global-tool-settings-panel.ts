@@ -1,3 +1,4 @@
+import { CapabilitySection } from "./settings-controls.js"
 import { reactive, computed, onBeforeUnmount, ref, watch } from "vue"
 import { confirmAction, store, toast, saveConfigPatch, setDirtyScope } from "../../app/store/store.js"
 import { asRecord, changedConfigPatch, errorMessage, sameJsonValue } from "../../shared/data.js"
@@ -5,6 +6,7 @@ import { BOOL_OPTIONS, integerValue, type ToolConfigRoot } from "./shared.js"
 
 // 真正跨工具生效的设置：执行预算、工具总开关和安全兜底只在这里出现一次。
 export const GlobalToolSettingsPanel = {
+  components: { CapabilitySection },
   name: "GlobalToolSettingsPanel",
   props: { open: Boolean },
   emits: ["close"],
@@ -127,23 +129,21 @@ export const GlobalToolSettingsPanel = {
       <fieldset :disabled="saving" class="behavior-form">
       <PillList :items="pills" />
       <p class="muted small">这里只放所有工具共享的执行边界和安全总开关。网页读取、定时任务等具体参数请在内置能力对应分类旁设置；密钥和超时等工具运行变量请在列表行内配置。</p>
-      <div class="capability-settings-section">
-        <div class="capability-settings-section-head"><Icon name="power" :size="15" /><strong>工具系统与来源开关</strong><span>全局安全底线</span></div>
+      <CapabilitySection icon="power" title="工具系统与来源开关" hint="全局安全底线">
         <div class="form-grid">
           <Field label="启用工具调用" type="select" :options="BOOL_OPTIONS" v-model="draft.toolsEnabled" tip="关闭后所有工具都会从模型请求中移除。" />
           <Field label="允许外部网络工具" type="select" :options="BOOL_OPTIONS" v-model="draft.allowExternalNetwork" tip="关闭后联网工具不可用；具体工具仍需通过权限检查。" />
           <Field label="允许自定义工具" type="select" :options="BOOL_OPTIONS" v-model="draft.allowCustomTools" />
           <Field label="允许 MCP 来源（安全底线）" type="select" :options="BOOL_OPTIONS" v-model="draft.allowMcpTools" tip="这是全局安全底线；MCP 分类页的总开关另负责连接和加载服务。" />
         </div>
-      </div>
-      <div class="capability-settings-section">
-        <div class="capability-settings-section-head"><Icon name="sparkles" :size="15" /><strong>OpenAI 托管工具</strong><span>Responses API 全局上限</span></div>
+      </CapabilitySection>
+      <CapabilitySection icon="sparkles" title="OpenAI 托管工具" hint="Responses API 全局上限">
         <div class="form-grid">
           <Field label="允许 OpenAI 托管工具" type="select" :options="BOOL_OPTIONS" v-model="draft.openaiHostedTools" tip="关闭后所有 Responses 模型都不会收到 OpenAI 内置工具。" />
           <Field v-if="draft.openaiHostedTools === 'true'" label="允许 File Search" type="select" :options="BOOL_OPTIONS" v-model="draft.openaiFileSearch" tip="模型仍需配置有效的 Vector Store IDs。" />
           <p class="muted small">Web Search 与 Tool Search 的托管实现已合并到对应能力的“配置”抽屉中，和本地渠道一起管理。</p>
         </div>
-      </div>
+      </CapabilitySection>
       <details class="capability-settings-section">
         <summary><strong>后台队列默认设置</strong><span class="muted small">按需展开 · 各队列共享的默认值</span></summary>
         <Field label="允许后台工具执行" type="select" :options="BOOL_OPTIONS" v-model="draft.backgroundEnabled" />
@@ -174,8 +174,8 @@ export const GlobalToolSettingsPanel = {
       </details>
       </fieldset>
       <template #actions>
-        <button class="btn outline" type="button" :disabled="saving" @click="close"><Icon name="x" :size="14" />关闭</button>
-        <button class="btn primary small" type="button" :disabled="saving || !isDirty()" @click="save"><Icon name="save" :size="14" />保存全局设置</button>
+        <UiButton variant="outline" icon="x" :disabled="saving" @click="close">关闭</UiButton>
+        <UiButton variant="primary" small icon="save" :disabled="saving || !isDirty()" @click="save">保存全局设置</UiButton>
       </template>
     </SideDrawer>
   `,

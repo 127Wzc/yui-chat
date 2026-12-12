@@ -15,6 +15,7 @@ const { GlobalToolSettingsPanel } = await import("../output/runtime/web/client/f
 const { ToolConfigurationPanel } = await import("../output/runtime/web/client/features/tools/tool-configuration-panel.js")
 const { ToolsTab } = await import("../output/runtime/web/client/features/tools/tools-tab.js")
 const { ToolDetailModal } = await import("../output/runtime/web/client/features/tools/tool-detail-modal.js")
+const { BuiltinCategorySettingsPanel } = await import("../output/runtime/web/client/features/tools/builtin-category-panel.js")
 const clone = value => JSON.parse(JSON.stringify(value))
 const calls = []
 let holdPatch = false, releasePatch
@@ -80,6 +81,8 @@ try {
   const snapshotApp = createSSRApp({ ...RenderPanel, setup: () => renderView })
   snapshotApp.component("Panel", { template: '<section><slot name="actions"/><slot/></section>' })
   snapshotApp.component("Field", { props: ["label"], template: '<label>{{label}}<input /></label>' })
+  const { UiButton } = await import("../output/runtime/web/client/ui/primitives.js")
+  snapshotApp.component("UiButton", UiButton)
   snapshotApp.component("Icon", { template: "<span/>" })
   snapshotApp.component("PillList", { template: "<span/>" })
   snapshotApp.component("SideDrawer", { template: "<span/>" })
@@ -209,9 +212,10 @@ const pageApp = pageRenderer.createApp({
   },
   setup(...args) { page = ToolsTab.setup(...args); return page },
 })
+pageApp.component("TabBar", (await import("../output/runtime/web/client/ui/page-controls.js")).TabBar)
 pageApp.component("SideDrawer", popup)
 pageApp.component("Panel", { setup(_props, { slots }) { return () => h("section", [slots.actions?.(), slots.default?.()]) } })
-for (const name of ["Icon", "Field", "Switch", "PillList", "JsonBlock"]) pageApp.component(name, empty)
+for (const name of ["Icon", "UiButton", "Checkbox", "Field", "Switch", "PillList", "JsonBlock", "IconButton", "EmptyState", "EmptyHint", "PaginationBar"]) pageApp.component(name, empty)
 const flushPage = async () => { await nextTick(); await new Promise(resolve => setImmediate(resolve)); await nextTick() }
 const matrixCalls = start => calls.slice(start).filter(call => call.url.endsWith("/access-matrix"))
 pageApp.mount({})
@@ -302,4 +306,29 @@ try {
   assert.equal(page.behaviorOpen.value, false)
 } finally { pageApp.unmount(); global.fetch = previousFetch; holdPatch = false }
 compile(RenderPanel.template, { onError(error) { throw error } })
+let commandView
+const commandApp = renderer.createApp({ setup() { commandView = BuiltinCategorySettingsPanel.setup({ selectedCategory: "command" }, { emit() {} }); return () => null } })
+commandApp.mount({})
+try {
+  assert.equal("commandAllowedCommands" in commandView.draft, false)
+  commandView.draft.commandAllowSend = "false"
+  await nextTick()
+  assert.equal(store.dirtyScopes["builtin-category"], true)
+  const before = calls.length
+  await commandView.save()
+  assert.deepEqual(calls.slice(before).map(call => call.method), ["PATCH"])
+  assert.deepEqual(calls.at(-1).body.patch, {
+    "tools.builtin.commandHandoff.allowSend": false,
+  }, "saving command settings no longer submits an execution whitelist")
+  await nextTick()
+  assert.equal(Boolean(store.dirtyScopes["builtin-category"]), false)
+  commandView.draft.commandAllowSend = "true"
+  holdPatch = true
+  const failed = commandView.save()
+  releasePatch(false)
+  await failed
+  assert.equal(commandView.draft.commandAllowSend, "true")
+  assert.equal(store.dirtyScopes["builtin-category"], true, "failed command settings saves preserve the draft")
+  compile(BuiltinCategorySettingsPanel.template, { onError(error) { throw error } })
+} finally { commandApp.unmount(); holdPatch = false }
 console.log("ok tool saves: rendering save lock, failed drafts, unified entry, mounted outer-page request counts, permission change/dedup/retry, conditional catalog refresh and no-op saves")

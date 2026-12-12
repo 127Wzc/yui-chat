@@ -166,17 +166,12 @@ export const DailyStillTab = {
   },
   template: `
     <div class="ds-page">
-      <header class="ui-page-header">
-        <div class="ds-header-title">
-          <h2>日常定格</h2>
-          <Switch :model-value="draft.enabled" tip="总开关" @update:model-value="draft.enabled = $event" />
-        </div>
-        <div class="ds-header-actions">
-          <button class="btn ghost small" type="button" @click="historyOpen = true"><Icon name="activity" :size="14" />历史记录</button>
-          <span v-if="isDirty" class="muted tiny">未保存</span>
-          <button class="btn primary small" type="button" :disabled="busy || !isDirty" @click="save"><Icon name="save" :size="14" />{{ busy ? '保存中' : '保存' }}</button>
-        </div>
-      </header>
+      <PageHeader title="日常定格">
+        <template #title-extra><Switch :model-value="draft.enabled" tip="总开关" @update:model-value="draft.enabled = $event" /></template>
+        <UiButton variant="ghost" small icon="activity" @click="historyOpen = true">历史记录</UiButton>
+        <span v-if="isDirty" class="muted tiny">未保存</span>
+        <UiButton variant="primary" small icon="save" :disabled="busy || !isDirty" @click="save">{{ busy ? '保存中' : '保存' }}</UiButton>
+      </PageHeader>
 
       <DailyStillTriggers :draft="draft" :mood-names="moodNames" :decision-ready="!!draft.decisionModel" />
 
@@ -186,10 +181,10 @@ export const DailyStillTab = {
           <div class="field">
             <span class="field-label">决策模型</span>
             <div class="ds-inline">
-              <select v-model="draft.decisionModel"><option v-for="o in decisionOptions" :key="o.value" :value="o.value">{{ o.label }}</option></select>
-              <button v-if="suggestedModel" class="btn outline small" type="button" @click="draft.decisionModel = suggestedModel">启用 {{ suggestedModel }}</button>
-              <button v-else-if="draft.decisionModel" class="btn ghost small" type="button" @click="testDecisionModel">测试</button>
-              <button v-else-if="!decisionModels.length" class="btn ghost small" type="button" @click="openProviders">去添加</button>
+              <SelectInput v-model="draft.decisionModel" :options="decisionOptions" />
+              <UiButton v-if="suggestedModel" variant="outline" small @click="draft.decisionModel = suggestedModel">启用 {{ suggestedModel }}</UiButton>
+              <UiButton v-else-if="draft.decisionModel" variant="ghost" small @click="testDecisionModel">测试</UiButton>
+              <UiButton v-else-if="!decisionModels.length" variant="ghost" small @click="openProviders">去添加</UiButton>
             </div>
             <span v-if="decisionTest" class="field-description">{{ decisionTest }}</span>
           </div>
@@ -213,7 +208,7 @@ export const DailyStillTab = {
           <Field v-if="test.mode === 'conversation'" v-model="test.reply" label="机器人回复" type="textarea" :rows="3" />
         </div>
         <div class="row">
-          <button class="btn small" type="button" :disabled="test.busy" @click="runTest"><Icon name="play" :size="13" />{{ test.busy ? '运行中' : '运行' }}</button>
+          <UiButton small icon="play" :icon-size="13" :disabled="test.busy" @click="runTest">{{ test.busy ? '运行中' : '运行' }}</UiButton>
           <span class="muted tiny">用未保存的设置，不发送</span>
         </div>
         <div v-if="testResult" class="ds-result">
@@ -269,13 +264,13 @@ export const DailyStillTab = {
         <StatusDot :state="scheduler.lastError ? 'bad' : draft.enabled ? 'on' : 'off'" :label="draft.enabled ? '运行中' : '未启用'" />
         <span>判断 {{ scheduler.attempts || 0 }} 次 · 发送 {{ scheduler.sent || 0 }} 张</span>
         <span v-if="lastOutcome.at">{{ time(lastOutcome.at) }} {{ MODE_LABELS[lastOutcome.mode] || '' }}：{{ lastOutcome.sent ? '已发送' : reasonLabel(lastOutcome.reason) }}<template v-if="lastOutcome.mood">（{{ lastOutcome.mood }}）</template></span>
-        <button v-if="scheduler.lastError" class="btn ghost small ds-error" type="button" @click="statusOpen = true"><Icon name="alert" :size="13" />最近一次异常 · 查看详情</button>
+        <UiButton v-if="scheduler.lastError" variant="ghost" small class="ds-error" icon="alert" :icon-size="13" @click="statusOpen = true">最近一次异常 · 查看详情</UiButton>
         <span class="grow"></span>
-        <button class="btn ghost small" type="button" @click="statusOpen = true">状态详情</button>
+        <UiButton variant="ghost" small @click="statusOpen = true">状态详情</UiButton>
         <IconButton icon="refresh" tip="刷新状态" tip-dir="tip-left" @click="refresh" />
       </footer>
       <SideDrawer :open="statusOpen" title="最近运行状态" subtitle="当前进程的统计与最近一次结果" icon="activity" width="640px" @close="statusOpen = false">
-        <div class="stack"><dl class="ds-facts"><dt>判断次数</dt><dd>{{ scheduler.attempts || 0 }}</dd><dt>发送图片</dt><dd>{{ scheduler.sent || 0 }}</dd><dt>最近结果</dt><dd>{{ lastOutcome.sent ? '已发送' : reasonLabel(lastOutcome.reason) || '暂无记录' }}</dd></dl><section v-if="scheduler.lastError" class="ds-status-error"><h3>最近异常</h3><p>{{ scheduler.lastError }}</p></section><JsonBlock v-if="Object.keys(lastOutcome).length" title="最近结果详情" :value="lastOutcome" :open="true" /><button class="btn outline small" type="button" @click="statusOpen = false; historyOpen = true">查看历史模型日志<Icon name="chevron-right" :size="14" /></button></div>
+        <div class="stack"><dl class="ds-facts"><dt>判断次数</dt><dd>{{ scheduler.attempts || 0 }}</dd><dt>发送图片</dt><dd>{{ scheduler.sent || 0 }}</dd><dt>最近结果</dt><dd>{{ lastOutcome.sent ? '已发送' : reasonLabel(lastOutcome.reason) || '暂无记录' }}</dd></dl><section v-if="scheduler.lastError" class="ds-status-error"><h3>最近异常</h3><p>{{ scheduler.lastError }}</p></section><JsonBlock v-if="Object.keys(lastOutcome).length" title="最近结果详情" :value="lastOutcome" :open="true" /><UiButton variant="outline" small @click="statusOpen = false; historyOpen = true">查看历史模型日志<Icon name="chevron-right" :size="14" /></UiButton></div>
       </SideDrawer>
       <SideDrawer :open="historyOpen" title="日常定格 · 历史记录" subtitle="按日期、状态与会话筛选，点击记录查看详情" icon="activity" width="1200px" @close="historyOpen = false">
         <LogsTab v-if="historyOpen" embedded source-scope="dailyStill.decision" />

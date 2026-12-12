@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { buttonsWithText } from './rendered-buttons.mjs'
 import fs from 'node:fs/promises'
 import { createRenderer, createSSRApp, nextTick, reactive } from 'vue'
 import { renderToString } from 'vue/server-renderer'
@@ -214,12 +215,26 @@ try {
     rendered.component('SideDrawer', { props: ['open'], template: '<section v-if="open"><slot/><slot name="actions"/></section>' })
     return renderToString(rendered)
   }
+  const pager = props => render({ template: '<PaginationBar v-bind="pager" />' }, { pager: { label: '记录', page: 1, pageSize: 10, sizes: [10, 20], ...props } })
+  const empty = await pager({ total: 0 })
+  assert.match(empty, /aria-label="上一页记录"[^>]*disabled/)
+  assert.match(empty, /aria-label="下一页记录"[^>]*disabled/)
+  assert.match(await pager({ page: 3, total: 23 }), /aria-label="下一页记录"[^>]*disabled/)
+  assert.doesNotMatch(await pager({ page: 2, total: 23 }), /<button[^>]*disabled/)
+  assert.doesNotMatch(await pager({ page: 2, hasNext: true }), /<button[^>]*disabled/)
+  assert.match(await pager({ page: 2, hasNext: false }), /aria-label="下一页记录"[^>]*disabled/)
+  const busy = await pager({ page: 2, hasNext: true, loading: true })
+  assert.equal((busy.match(/<(?:select|button)[^>]*disabled/g) || []).length, 3)
   const listHtml = await render(KnowledgeEvaluationHistory, { ...history, presentation: vm.presentation })
+  assert(listHtml.includes('aria-label="历史记录每页条数"'))
+  assert.match(listHtml, /type="file"[^>]*accept="application\/json,\.json"/)
+  assert.equal(buttonsWithText(listHtml, '导入结果').length, 1)
   assert(listHtml.includes('历史评测总览') && listHtml.includes('123.0 ms'))
-  assert.equal((listHtml.match(/>查看详情<\/button>/g) || []).length, 3, 'each strategy row owns its detail button')
+  assert.equal(buttonsWithText(listHtml, '查看详情').length, 3, 'each strategy row owns its detail button')
   assert(!listHtml.includes(dataset.cases[0].query), 'summary rendering does not include hidden question details')
   await history.openRun('new', 'lexical')
   const detailHtml = await render(KnowledgeEvaluationHistory, { ...history, presentation: vm.presentation })
+  assert(detailHtml.includes('aria-label="题目每页题数"'))
   assert(detailHtml.includes('搜索题目'))
   assert(!detailHtml.includes('核对方式'), 'the diagnostic scoring selector is absent from normal details')
   const html = await render(KnowledgeEvaluation, { ...vm, open: true })

@@ -177,7 +177,7 @@ export const BehaviorDrawer = {
     <SideDrawer :open="open" :title="title" subtitle="全局限制 → 服务或扩展默认 → 单工具 → 动作。仅保存明确修改的项。" icon="sliders" width="1100px" :modal="true" @close="close">
       <div class="tool-detail-modal tool-behavior-modal">
         <p v-if="loading" class="tool-detail-page muted">正在读取当前设置…</p>
-        <div v-else-if="loadError" class="tool-config-empty"><p>读取当前设置失败：{{ loadError }}</p><button class="btn outline" @click="reload">重新读取</button></div>
+        <EmptyState v-else-if="loadError" outlined compact><p>读取当前设置失败：{{ loadError }}</p><UiButton variant="outline" @click="reload">重新读取</UiButton></EmptyState>
         <section v-else-if="isSkill" class="tool-detail-page">
           <p class="muted small">Skill 提供工作流指令，这里配置已声明的运行变量；工具执行策略由各工具管理。</p>
           <fieldset class="behavior-form form-grid tool-runtime-grid" :disabled="saving"><RuntimeVariableFields v-if="skillRows.length" :rows="skillRows" :draft="skillDraft" /><p v-else class="muted">该 Skill 没有声明运行变量。可通过“编辑”维护指令正文。</p></fieldset>
@@ -185,14 +185,12 @@ export const BehaviorDrawer = {
         <section v-else-if="stage === 1" class="tool-detail-page">
           <p class="muted small">先选择工具，再分类修改配置项。未选择的项保持各工具原值。</p>
           <div class="form-grid"><Field label="工具来源" type="select" :options="[{value:'all',label:'全部'},{value:'builtin',label:'内置'},{value:'custom',label:'Custom'},{value:'mcp',label:'MCP'}]" v-model="filter.source" /><Field label="搜索工具" v-model="filter.query" /></div>
-          <div class="row"><button class="btn small outline" @click="visible.forEach(tool => toggle(tool.name, true))">选择筛选结果</button><button class="btn small outline" @click="selected = []">清空选择</button><span>已选择 {{ selected.length }} 个</span></div>
-          <PagedList :rows="visible" :page-size="10" label="工具" empty="当前目录没有匹配工具。"><template #default="{ item }"><label class="behavior-target"><input type="checkbox" :checked="selected.includes(item.name)" @change="toggle(item.name, $event.target.checked)" /><span>{{ item.label }} <small class="muted">{{ item.name }}</small></span></label></template></PagedList>
+          <div class="row"><UiButton variant="outline" small @click="visible.forEach(tool => toggle(tool.name, true))">选择筛选结果</UiButton><UiButton variant="outline" small @click="selected = []">清空选择</UiButton><span>已选择 {{ selected.length }} 个</span></div>
+          <PagedList :rows="visible" :page-size="10" label="工具" empty="当前目录没有匹配工具。"><template #default="{ item }"><Checkbox class="behavior-target" :model-value="selected.includes(item.name)" @update:model-value="toggle(item.name, $event)"><span>{{ item.label }} <small class="muted">{{ item.name }}</small></span></Checkbox></template></PagedList>
         </section>
-        <div v-else-if="target?.scope === 'tools' && !single" class="tool-config-empty"><p>该工具不在当前可配置目录中，或工具名称与其他扩展冲突。请先检查扩展加载状态。</p></div>
+        <EmptyState v-else-if="target?.scope === 'tools' && !single" outlined compact><p>该工具不在当前可配置目录中，或工具名称与其他扩展冲突。请先检查扩展加载状态。</p></EmptyState>
         <template v-else>
-          <nav class="tool-detail-tabs" role="tablist" aria-label="工具配置分类">
-            <button v-for="section in sections" :key="section.id" type="button" role="tab" :aria-selected="activeSection === section.id" :class="{active: activeSection === section.id}" :disabled="busy" @click="selectSection(section.id)">{{ section.label }}</button>
-          </nav>
+          <TabBar class="tool-detail-tabs" label="工具配置分类" :items="sections" value-key="id" :model-value="activeSection" :disabled="busy" @update:model-value="selectSection" />
           <section v-show="activeSection === 'specific'" class="tool-detail-page">
             <template v-if="specificMounted && hasRuntime"><ToolConfigurationPanel ref="runtimePanel" :tool="runtimeTool" @dirty="runtimeDirty = $event" @saving="runtimeSaving = $event" /></template>
             <RenderPanel v-if="specificMounted && single?.name === 'render_image'" @dirty="renderDirty = $event" @saving="renderSaving = $event" />
@@ -204,16 +202,16 @@ export const BehaviorDrawer = {
             <p v-if="activeSection === 'common' && backgroundEnabled === false" class="muted small">后台执行总开关已关闭，可在“全局配置”中启用。</p>
             <Field v-if="actionOptions.length > 1" label="配置层级" type="select" :options="actionOptions" :disabled="busy" v-model="action" />
             <fieldset :disabled="busy" class="behavior-form"><BehaviorFields :values="values" :inherited="inherited" :capabilities="capabilities" :action="Boolean(action)" :batch="!target" :section="activeSection" @change="change" /></fieldset>
-            <button v-if="target" class="btn small outline" :disabled="busy" @click="resetCurrent">恢复{{ action ? '当前动作' : '整个工具或范围' }}执行默认</button>
+            <UiButton v-if="target" variant="outline" small :disabled="busy" @click="resetCurrent">恢复{{ action ? '当前动作' : '整个工具或范围' }}执行默认</UiButton>
           </section>
         </template>
       </div>
       <template #actions>
-        <button v-if="stage === 2 && !target" class="btn outline" :disabled="busy" @click="back">重新选择工具</button>
-        <button v-if="stage === 1" class="btn primary" :disabled="!selected.length || loading" @click="stage = 2">下一步：分类配置</button>
-        <button v-else-if="activeSection === 'specific' && hasRuntime" class="btn primary" :disabled="busy || !runtimeDirty" @click="runtimePanel?.saveAll()">保存专属设置</button>
-        <button v-else-if="activeSection !== 'specific'" class="btn primary" :disabled="!dirty || busy || loading || Boolean(loadError)" @click="save">{{ saving ? '正在保存…' : isSkill ? '保存运行变量' : '保存执行设置' }}</button>
-        <button class="btn outline" :disabled="busy" @click="close">关闭</button>
+        <UiButton v-if="stage === 2 && !target" variant="outline" :disabled="busy" @click="back">重新选择工具</UiButton>
+        <UiButton v-if="stage === 1" variant="primary" :disabled="!selected.length || loading" @click="stage = 2">下一步：分类配置</UiButton>
+        <UiButton v-else-if="activeSection === 'specific' && hasRuntime" variant="primary" :disabled="busy || !runtimeDirty" @click="runtimePanel?.saveAll()">保存专属设置</UiButton>
+        <UiButton v-else-if="activeSection !== 'specific'" variant="primary" :disabled="!dirty || busy || loading || Boolean(loadError)" @click="save">{{ saving ? '正在保存…' : isSkill ? '保存运行变量' : '保存执行设置' }}</UiButton>
+        <UiButton variant="outline" :disabled="busy" @click="close">关闭</UiButton>
       </template>
     </SideDrawer>
   `,

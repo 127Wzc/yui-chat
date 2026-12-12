@@ -71,7 +71,7 @@ export const KnowledgeCommandWorkbench = {
     const pluginFilter = ref(""), statusFilter = ref(""), expanded = ref<Set<string>>(new Set())
     const expandedEntries = ref<Set<string>>(new Set())
     const payload = ref(""), fileName = ref(""), pasteOpen = ref(false), policy = ref("skip"), preview = ref<Row | null>(null)
-    const fileInput = ref<HTMLInputElement | null>(null), collected = ref<Row | null>(null), updates = ref<Row>({ pending: 0, failed: 0 })
+    const collected = ref<Row | null>(null), updates = ref<Row>({ pending: 0, failed: 0 })
     const logs = ref<Row[]>([]), logPage = ref(1), logTotal = ref(0), changes = ref<Row[]>([]), openLog = ref("")
     let revision = 0, importRevision = 0, disposed = false, polling = false
     let timer: ReturnType<typeof setInterval> | undefined
@@ -101,8 +101,18 @@ export const KnowledgeCommandWorkbench = {
       const purpose = lines.find(line => /^用途\s*[:：]/.test(line))
       return purpose?.replace(/^用途\s*[:：]\s*/, "") || lines.filter(line => !/^(框架|插件名称|插件标识)\s*[:：]/.test(line)).join(" · ") || "暂无指令说明，点击标题查看详情。"
     }
-    function groupSelected(group:Row):boolean { return group.commands.every((row:Row)=>selected.value.includes(row.id)) }
-    function selectGroup(group:Row):void { const ids=new Set<string>(group.commands.map((row:Row)=>row.id));selected.value=groupSelected(group)?selected.value.filter(id=>!ids.has(id)):[...new Set([...selected.value,...ids])] }
+    const selectedIds = computed(() => new Set(selected.value))
+    function selectRows(rows: Row[], checked: boolean): void {
+      const next = new Set(selectedIds.value)
+      for (const row of rows) {
+        if (checked) next.add(row.id)
+        else next.delete(row.id)
+      }
+      selected.value = [...next]
+    }
+    function groupSelected(group: Row): boolean {
+      return group.commands.every((row: Row) => selectedIds.value.has(row.id))
+    }
     async function setAvailability(kind:"plugin"|"command",ids:string[],enabled:boolean):Promise<void>{
       if(busy.value || !ids.length)return
       busy.value=true;error.value=""
@@ -114,7 +124,7 @@ export const KnowledgeCommandWorkbench = {
         toast(enabled && kind === "command" && result.availability.some((row:Row)=>!row.pluginEnabled) ? "已保存启用选择；仍受插件总开关控制" : enabled?"已启用；检索状态即时更新":"已停用；正文和向量继续保留")
       }catch(cause){error.value=errorMessage(cause)}finally{busy.value=false}
     }
-    const allSelected = computed(() => visible.value.length > 0 && visible.value.every(row => selected.value.includes(row.id)))
+    const allSelected = computed(() => visible.value.length > 0 && visible.value.every(row => selectedIds.value.has(row.id)))
     const inputInfo = computed(() => { try { const data = JSON.parse(payload.value); return { count: Array.isArray(data.documents) ? data.documents.length : 0, source: data.sourceId || "未声明来源" } } catch { return null } })
     const titles: Record<View, string> = { library: "指令列表", collect: "采集结果", import: "导入文档", guide: "使用指南", logs: "操作记录" }
 
@@ -208,10 +218,9 @@ export const KnowledgeCommandWorkbench = {
       busy.value = true
       try { const text = await file.text(); if (disposed) return; payload.value = text; fileName.value = file.name; pasteOpen.value = false }
       catch (cause) { error.value = errorMessage(cause); return }
-      finally { busy.value = false; if (fileInput.value) fileInput.value.value = "" }
+      finally { busy.value = false }
       await inspect()
     }
-    function readFile(event: Event): void { void acceptFile((event.target as HTMLInputElement).files?.[0]) }
     function dropFile(event: DragEvent): void { void acceptFile(event.dataTransfer?.files?.[0]) }
     async function applyImport(): Promise<void> {
       if (busy.value || !preview.value) return
@@ -250,7 +259,6 @@ export const KnowledgeCommandWorkbench = {
       } catch (cause) { error.value = errorMessage(cause) }
       finally { busy.value = false }
     }
-    function selectVisible(event: Event): void { selected.value = (event.target as HTMLInputElement).checked ? [...new Set([...selected.value, ...visible.value.map(row => row.id)])] : selected.value.filter(id => !visible.value.some(row => row.id === id)) }
     function create(): void { emit("edit", { id: "cmd-" + crypto.randomUUID(), sourceId: sourceId.value || "yunzai", isNew: true }) }
     function downloadGuide(): void {
       download("# 指令知识库使用指南\n\n1. 点击立即采集，读取机器人所在服务器当前已加载的指令。\n2. 下载指令文档，连同以下提示词交给外部模型整理。\n3. 回到导入文档，选择整理后的 JSON，核对预览后导入。\n\n采集本身不调用模型，也不更改知识库。相同内容不增加版本或重建向量；导入默认跳过已有 ID，更新需主动选择。导入不会删除缺失项，每个 ID 含当前最多保留 3 个版本。\n\n## 整理提示词\n\n" + preparationPrompt.value + "\n\n## 离线备用脚本\n\n在 Yunzai 根目录执行：\n\n" + offlineCommand + "\n\n此脚本静态读取源码，不等于当前已加载目录；机器人正常运行时请优先使用页面立即采集。\n", "指令知识库使用指南.md", "text/markdown")
@@ -273,19 +281,19 @@ export const KnowledgeCommandWorkbench = {
       }, 2500)
     })
     onUnmounted(() => { disposed = true; revision++; importRevision++; clearInterval(timer); setDirtyScope("knowledge-command-workbench", false) })
-    return { collectSource, collectSources, collectOptions, currentSource, collectFields, loadCollectSources, pluginFilter, statusFilter, pluginOptions, sourceCommands, groups, expanded, toggleGroup, expandedEntries, toggleEntry, commandPreview, selectGroup, groupSelected, setAvailability, view, titles, navigate, busy, loading, error, commands, query, sourceId, selected, sources, visible, allSelected, selectVisible, payload, fileName, fileInput, pasteOpen, policy, inputInfo, preview, inspect, readFile, dropFile, applyImport, collected, collect, downloadCollected, copy, preparationPrompt, offlineCommand, downloadGuide, exportSource, create, refresh, updates, retryVectors, logs, logPage, logTotal, changes, openLog, loadLogs, showLog, deleteSelected, operationLabel, edit: (row: Row) => emit("edit", row) }
+    return { collectSource, collectSources, collectOptions, currentSource, collectFields, loadCollectSources, pluginFilter, statusFilter, pluginOptions, sourceCommands, groups, expanded, toggleGroup, expandedEntries, toggleEntry, commandPreview, selectRows, groupSelected, setAvailability, view, titles, navigate, busy, loading, error, commands, query, sourceId, selected, sources, visible, allSelected, selectedIds, payload, fileName, pasteOpen, policy, inputInfo, preview, inspect, acceptFile, dropFile, applyImport, collected, collect, downloadCollected, copy, preparationPrompt, offlineCommand, downloadGuide, exportSource, create, refresh, updates, retryVectors, logs, logPage, logTotal, changes, openLog, loadLogs, showLog, deleteSelected, operationLabel, edit: (row: Row) => emit("edit", row) }
   },
   template: `<div class="command-workbench">
     <header class="command-library-toolbar">
-      <div class="command-library-title"><button v-if="view!=='library'" type="button" class="btn small ghost" :disabled="busy" @click="navigate('library')"><Icon name="chevron-left" :size="15"/>返回列表</button><strong>{{titles[view]}}</strong><span v-if="view==='library'" class="muted tiny">{{sourceCommands.length}} 条已收录 · {{sourceCommands.filter(row=>row.enabled !== false).length}} 条可检索</span></div>
+      <div class="command-library-title"><UiButton v-if="view!=='library'" variant="ghost" small icon="chevron-left" :icon-size="15" :disabled="busy" @click="navigate('library')">返回列表</UiButton><strong>{{titles[view]}}</strong><span v-if="view==='library'" class="muted tiny">{{sourceCommands.length}} 条已收录 · {{sourceCommands.filter(row=>row.enabled !== false).length}} 条可检索</span></div>
       <div class="command-toolbar-actions">
-        <button type="button" class="btn small ghost" :class="{active:view==='guide'}" :disabled="busy" @click="navigate('guide')"><Icon name="help" :size="15"/>使用指南</button>
-        <button type="button" class="btn small outline" :disabled="busy" @click="navigate('import')"><Icon name="upload" :size="15"/>导入文档</button>
-        <button type="button" class="btn small primary" :disabled="busy" @click="collect"><Icon :name="busy ? 'refresh' : 'play'" :class="{'icon-spin':busy}" :size="14"/>{{busy && view==='library' ? '正在处理…' : '立即采集'}}</button>
+        <UiButton variant="ghost" small icon="help" :icon-size="15" :class="{active:view==='guide'}" :disabled="busy" @click="navigate('guide')">使用指南</UiButton>
+        <UiButton variant="outline" small icon="upload" :icon-size="15" :disabled="busy" @click="navigate('import')">导入文档</UiButton>
+        <UiButton variant="primary" small :icon="busy ? 'refresh' : 'play'" :busy="busy" @click="collect">{{busy && view==='library' ? '正在处理…' : '立即采集'}}</UiButton>
       </div>
     </header>
-    <p v-if="error" role="alert" class="hint-banner warn command-inline-error"><Icon name="alert" :size="16"/>{{error}}</p>
-    <div v-if="updates.pending" class="command-vector-notice" role="status"><Icon name="activity" :size="14"/><span>{{updates.pending}} 条向量正在等待更新<span v-if="updates.failed">，其中 {{updates.failed}} 条失败</span>。<span v-if="!updates.configured">请先在设置中选择向量模型。</span><span v-else>期间可使用关键词检索。</span></span><button v-if="updates.failed" type="button" class="btn small ghost" :disabled="busy" @click="retryVectors">重试</button><details v-if="updates.failures?.length"><summary>查看原因</summary><p v-for="failure in updates.failures" :key="failure.owner_id">{{failure.error}}</p></details></div>
+    <HintBanner v-if="error" role="alert" tone="warn" class="command-inline-error" icon="alert">{{error}}</HintBanner>
+    <div v-if="updates.pending" class="command-vector-notice" role="status"><Icon name="activity" :size="14"/><span>{{updates.pending}} 条向量正在等待更新<span v-if="updates.failed">，其中 {{updates.failed}} 条失败</span>。<span v-if="!updates.configured">请先在设置中选择向量模型。</span><span v-else>期间可使用关键词检索。</span></span><UiButton v-if="updates.failed" variant="ghost" small :disabled="busy" @click="retryVectors">重试</UiButton><details v-if="updates.failures?.length"><summary>查看原因</summary><p v-for="failure in updates.failures" :key="failure.owner_id">{{failure.error}}</p></details></div>
 
     <template v-if="view==='library'">
       <div v-if="commands.length" class="command-framework-filter"><span class="muted tiny">框架</span><RadioGroup label="按框架筛选" :options="sources" v-model="sourceId" :disabled="busy"/></div>
@@ -294,7 +302,7 @@ export const KnowledgeCommandWorkbench = {
         <Field label="插件" aria-label="按插件筛选" type="select" :options="pluginOptions" v-model="pluginFilter" :disabled="busy"/>
         <Field label="状态" aria-label="按启停状态筛选" type="select" :options="[{value:'',label:'全部状态'},{value:'enabled',label:'仅启用'},{value:'disabled',label:'仅停用'}]" v-model="statusFilter" :disabled="busy"/>
         <div class="command-filter-actions">
-        <button type="button" class="btn small ghost" :disabled="busy || loading" @click="refresh"><Icon name="refresh" :size="14"/>刷新</button>
+        <UiButton variant="ghost" small icon="refresh" :disabled="busy || loading" @click="refresh">刷新</UiButton>
         <details class="command-more"><summary class="btn small ghost">更多<Icon name="chevron-down" :size="13"/></summary><div class="command-more-menu"><button type="button" :disabled="busy" @click="exportSource">导出已收录文档</button><button type="button" :disabled="busy" @click="create">手动新增</button><button type="button" :disabled="busy" @click="navigate('logs')">操作记录</button></div></details>
         </div>
       </div>
@@ -302,29 +310,29 @@ export const KnowledgeCommandWorkbench = {
       <section v-else-if="!commands.length" class="command-library-empty">
         <span class="command-empty-icon"><Icon name="book" :size="28"/></span><h3>让机器人知道自己有哪些指令</h3><p>从当前已加载的指令开始，整理成更容易检索的说明。</p>
         <ol class="command-flow"><li><span>1</span><div><strong>采集指令</strong><small>直接读取当前机器人的已加载目录</small></div></li><li><span>2</span><div><strong>整理说明</strong><small>下载文档，交给外部模型完善用途</small></div></li><li><span>3</span><div><strong>导入使用</strong><small>选择整理后的文件，预览后生效</small></div></li></ol>
-        <div class="row"><button type="button" class="btn primary" :disabled="busy" @click="collect"><Icon name="play" :size="15"/>{{busy ? '正在采集…' : '立即采集已加载指令'}}</button><button type="button" class="btn outline" :disabled="busy" @click="navigate('import')">已有文档，直接导入</button></div>
-        <p class="command-empty-note">采集在机器人所在服务器执行，无需运行命令，也不会调用模型。</p><div class="row"><button type="button" class="btn small ghost" @click="navigate('guide')">查看完整指南与脚本</button><button type="button" class="btn small ghost" @click="navigate('logs')">操作记录与删除恢复</button><button type="button" class="btn small ghost" :disabled="busy" @click="create">手动新增</button></div>
+        <div class="row"><UiButton variant="primary" icon="play" :icon-size="15" :disabled="busy" @click="collect">{{busy ? '正在采集…' : '立即采集已加载指令'}}</UiButton><UiButton variant="outline" :disabled="busy" @click="navigate('import')">已有文档，直接导入</UiButton></div>
+        <p class="command-empty-note">采集在机器人所在服务器执行，无需运行命令，也不会调用模型。</p><div class="row"><UiButton variant="ghost" small @click="navigate('guide')">查看完整指南与脚本</UiButton><UiButton variant="ghost" small @click="navigate('logs')">操作记录与删除恢复</UiButton><UiButton variant="ghost" small :disabled="busy" @click="create">手动新增</UiButton></div>
       </section>
       <template v-else>
-        <div class="command-selection-bar"><label class="ui-check command-workbench-check"><input class="ui-check-box" type="checkbox" :checked="allSelected" :indeterminate="selected.length>0 && !allSelected" :disabled="busy || !visible.length" @change="selectVisible"/><span>全选筛选结果</span></label><span class="muted tiny">{{visible.length}} 条指令</span><div class="command-selection-count" v-if="selected.length" role="group" aria-label="批量操作"><span aria-live="polite">已选 {{selected.length}} 条</span><button type="button" class="btn small ghost" :disabled="busy" @click="selected=[]">取消选择</button><button type="button" class="btn small outline" :disabled="busy" @click="setAvailability('command',selected,true)">启用所选</button><button type="button" class="btn small outline" :disabled="busy" @click="setAvailability('command',selected,false)">停用所选</button><button type="button" class="btn small danger" :disabled="busy" @click="deleteSelected">删除所选</button></div></div>
+        <div class="command-selection-bar"><Checkbox class="command-workbench-check" :model-value="allSelected" :indeterminate="selected.length>0 && !allSelected" :disabled="busy || !visible.length" @update:model-value="selectRows(visible, $event)" label="全选筛选结果" /><span class="muted tiny">{{visible.length}} 条指令</span><div class="command-selection-count" v-if="selected.length" role="group" aria-label="批量操作"><span aria-live="polite">已选 {{selected.length}} 条</span><UiButton variant="ghost" small :disabled="busy" @click="selected=[]">取消选择</UiButton><UiButton variant="outline" small :disabled="busy" @click="setAvailability('command',selected,true)">启用所选</UiButton><UiButton variant="outline" small :disabled="busy" @click="setAvailability('command',selected,false)">停用所选</UiButton><UiButton variant="danger" small :disabled="busy" @click="deleteSelected">删除所选</UiButton></div></div>
         <div class="command-workbench-list"><PagedList :rows="groups" :page-size="12" label="插件" empty="没有匹配的指令，试试其他筛选条件。" v-slot="{item: group}">
           <section class="command-plugin-group" :class="{'is-disabled':!group.pluginEnabled}">
             <header class="command-plugin-head">
-              <label class="ui-check"><input type="checkbox" class="ui-check-box" :aria-label="'选择插件 '+group.label" :checked="groupSelected(group)" :indeterminate="!groupSelected(group) && group.commands.some(row=>selected.includes(row.id))" :disabled="busy" @change="selectGroup(group)"/></label>
+              <Checkbox :input-label="'选择插件 '+group.label" :model-value="groupSelected(group)" :indeterminate="!groupSelected(group) && group.commands.some(row=>selectedIds.has(row.id))" :disabled="busy" @update:model-value="selectRows(group.commands, $event)" />
               <button type="button" class="command-plugin-expand" :aria-expanded="expanded.has(group.id)" @click="toggleGroup(group.id)"><Icon :name="expanded.has(group.id) ? 'chevron-down' : 'chevron-right'" :size="14"/><strong>{{group.label}}</strong></button>
               <span class="muted tiny">{{group.commands.length}} 条 · 可检索 {{group.commands.filter(row=>row.enabled !== false).length}}</span>
               <Field class="command-availability-switch" label="插件推荐" type="switch" :model-value="group.pluginEnabled" :disabled="busy" @update:model-value="setAvailability('plugin',[group.id],$event)" tip="控制整个插件的知识推荐；重新开启会保留各条指令的启停选择，不影响宿主执行。"/>
             </header>
             <div v-if="expanded.has(group.id)" class="command-plugin-commands"><PagedList :rows="group.commands" :page-size="20" label="指令" v-slot="{item: command}">
-              <article class="command-workbench-entry" :class="{'is-selected':selected.includes(command.id),'is-disabled':command.enabled === false,'is-expanded':expandedEntries.has(command.id)}">
-                <label class="ui-check command-entry-select"><input type="checkbox" class="ui-check-box" :aria-label="'选择 '+command.title" :value="command.id" v-model="selected" :disabled="busy"/></label>
+              <article class="command-workbench-entry" :class="{'is-selected':selectedIds.has(command.id),'is-disabled':command.enabled === false,'is-expanded':expandedEntries.has(command.id)}">
+                <Checkbox class="command-entry-select" :input-label="'选择 '+command.title" :model-value="selectedIds.has(command.id)" :disabled="busy" @update:model-value="selectRows([command], $event)" />
                 <div class="command-entry-copy">
                   <button type="button" class="command-entry-title" :aria-expanded="expandedEntries.has(command.id)" :aria-label="(expandedEntries.has(command.id) ? '收起正文：' : '展开正文：')+command.title" @click="toggleEntry(command.id)"><strong>{{command.title}}</strong><Icon :name="expandedEntries.has(command.id) ? 'chevron-up' : 'chevron-down'" :size="13"/></button>
                   <p v-if="!expandedEntries.has(command.id)" class="command-entry-description">{{commandPreview(command)}}</p>
                   <p class="command-entry-meta muted tiny"><span>{{command.metadata?.pluginName || command.metadata?.pluginKey || '手动维护'}}<span v-if="command.metadata?.fnc"> · {{command.metadata.fnc}}</span></span><span v-if="command.enabled === false" class="command-entry-status">{{command.pluginEnabled === false ? '随插件停用' : '已停用推荐'}}</span></p>
                 </div>
                 <div class="command-entry-actions" role="group" :aria-label="command.title+'的操作'">
-                  <button type="button" class="btn small outline" :aria-label="'编辑与历史：'+command.title" :disabled="busy" @click="edit(command)"><Icon name="pencil" :size="13"/>编辑与历史</button>
+                  <UiButton variant="outline" small icon="pencil" :icon-size="13" :aria-label="'编辑与历史：'+command.title" :disabled="busy" @click="edit(command)">编辑与历史</UiButton>
                   <Field class="command-availability-switch" label="指令推荐" :aria-label="command.title+'的指令推荐'" type="switch" :model-value="command.commandEnabled !== false" :disabled="busy || command.pluginEnabled === false" @update:model-value="setAvailability('command',[command.id],$event)"/>
                 </div>
                 <div v-if="expandedEntries.has(command.id)" class="command-entry-detail"><p>{{command.retrievalText || '暂无指令说明。'}}</p></div>
@@ -332,7 +340,7 @@ export const KnowledgeCommandWorkbench = {
             </PagedList></div>
           </section>
         </PagedList></div>
-        <footer class="command-library-footnote">启停即时生效，仅影响知识推荐，不重建向量 · 相同内容复用向量 · 含当前最多保留 3 个版本 <button type="button" class="btn small ghost" @click="navigate('logs')">操作记录</button></footer>
+        <footer class="command-library-footnote">启停即时生效，仅影响知识推荐，不重建向量 · 相同内容复用向量 · 含当前最多保留 3 个版本 <UiButton variant="ghost" small @click="navigate('logs')">操作记录</UiButton></footer>
       </template>
     </template>
 
@@ -340,41 +348,41 @@ export const KnowledgeCommandWorkbench = {
       <div class="command-result-card">
         <Field label="采集框架" type="select" :options="collectOptions" v-model="collectSource" :disabled="busy"/>
         <template v-for="field in currentSource?.fields || []" :key="field.key">
-          <label v-if="field.type==='password'">{{field.label}} <input type="password" v-model="collectFields[field.key]" autocomplete="off" :disabled="busy"/></label>
-          <Field v-else :label="field.label" v-model="collectFields[field.key]" :disabled="busy"/>
+          <Field :type="field.type === 'password' ? 'password' : 'text'" :label="field.label" v-model="collectFields[field.key]" :disabled="busy"/>
         </template>
         <p v-if="collectSource==='gscore'">Token 留空时使用静态目录采集。</p>
-        <button type="button" class="btn primary" :disabled="busy || !currentSource" @click="collect">开始采集</button>
-        <button v-if="!collectSources.length" type="button" class="btn outline" @click="loadCollectSources">重试读取采集来源</button>
+        <UiButton variant="primary" :disabled="busy || !currentSource" @click="collect">开始采集</UiButton>
+        <UiButton v-if="!collectSources.length" variant="outline" @click="loadCollectSources">重试读取采集来源</UiButton>
       </div>
-      <div v-if="collected?.bundle.documents.length" class="command-result-card"><span class="command-result-icon"><Icon name="check" :size="23"/></span><h3>采集完成，接下来整理说明</h3><p>从 {{collected.bundle.sourceId}} 采集到 <strong>{{collected.bundle.documents.length}}</strong> 条规则，来自 {{collected.pluginCount}} 个插件。</p><p class="muted tiny">此时知识库还没有改变。下载文档后，连同整理提示词交给你常用的模型。</p><div class="row"><button type="button" class="btn primary" @click="downloadCollected"><Icon name="download" :size="15"/>下载指令文档</button><button type="button" class="btn outline" @click="copy(preparationPrompt)"><Icon name="copy" :size="15"/>复制整理提示词</button></div></div>
+      <div v-if="collected?.bundle.documents.length" class="command-result-card"><span class="command-result-icon"><Icon name="check" :size="23"/></span><h3>采集完成，接下来整理说明</h3><p>从 {{collected.bundle.sourceId}} 采集到 <strong>{{collected.bundle.documents.length}}</strong> 条规则，来自 {{collected.pluginCount}} 个插件。</p><p class="muted tiny">此时知识库还没有改变。下载文档后，连同整理提示词交给你常用的模型。</p><div class="row"><UiButton variant="primary" icon="download" :icon-size="15" @click="downloadCollected">下载指令文档</UiButton><UiButton variant="outline" icon="copy" :icon-size="15" @click="copy(preparationPrompt)">复制整理提示词</UiButton></div></div>
       <div v-else class="command-result-card"><Icon name="info" :size="24"/><h3>当前没有可采集的指令</h3><p>请确认机器人已完成启动、所需插件已成功加载，再点击立即采集。</p></div>
       <details v-if="collected?.bundle.warnings.length" class="command-guide-details"><summary>有 {{collected.bundle.warnings.length}} 项需要核对</summary><ul><li v-for="(warning,index) in collected.bundle.warnings" :key="index">{{warning}}</li></ul></details>
-      <div class="command-next-step"><div><strong>说明整理好了？</strong><p>回传完整 JSON 文件，并保留文档中的永久 ID。</p></div><button type="button" class="btn outline" @click="navigate('import')">导入整理后的文档<Icon name="chevron-right" :size="15"/></button></div>
+      <div class="command-next-step"><div><strong>说明整理好了？</strong><p>回传完整 JSON 文件，并保留文档中的永久 ID。</p></div><UiButton variant="outline" @click="navigate('import')">导入整理后的文档<Icon name="chevron-right" :size="15"/></UiButton></div>
     </section>
 
     <section v-else-if="view==='import'" class="command-flow-pane">
       <div class="command-pane-intro"><h3>导入整理好的指令文档</h3><p>选择 JSON 文件后会自动预览，确认后才写入知识库。</p></div>
-      <input ref="fileInput" class="command-file-input" type="file" accept=".json,application/json" :disabled="busy" @change="readFile"/>
-      <button type="button" class="command-file-drop" :class="{'has-file':inputInfo}" :disabled="busy" @click="fileInput?.click()" @dragover.prevent @drop.prevent="dropFile"><Icon :name="inputInfo ? 'check' : 'upload'" :size="25"/><strong>{{fileName || (inputInfo ? '已粘贴文档' : '点击选择文件，或拖放到这里')}}</strong><span>{{inputInfo ? inputInfo.count+' 条指令 · 来源 '+inputInfo.source : '支持 JSON 文件，最大 12 MiB'}}</span></button>
+      <FilePicker accept=".json,application/json" :disabled="busy" @select="acceptFile($event[0])" v-slot="{ open }">
+        <button type="button" class="command-file-drop" :class="{'has-file':inputInfo}" :disabled="busy" @click="open" @dragover.prevent @drop.prevent="dropFile"><Icon :name="inputInfo ? 'check' : 'upload'" :size="25"/><strong>{{fileName || (inputInfo ? '已粘贴文档' : '点击选择文件，或拖放到这里')}}</strong><span>{{inputInfo ? inputInfo.count+' 条指令 · 来源 '+inputInfo.source : '支持 JSON 文件，最大 12 MiB'}}</span></button>
+      </FilePicker>
       <fieldset class="command-import-policy" :disabled="busy"><legend>遇到已经收录的指令</legend><label :class="{'is-active':policy==='skip'}"><input type="radio" value="skip" v-model="policy"/><div><strong>只添加新指令 <small>默认</small></strong><span>已有 ID 保持原样，适合首次或补充导入。</span></div></label><label :class="{'is-active':policy==='overwrite'}"><input type="radio" value="overwrite" v-model="policy"/><div><strong>更新已有指令</strong><span>覆盖有变化的内容，保留历史；相同内容不重复处理。</span></div></label></fieldset>
       <div v-if="preview" class="command-import-preview" role="status"><div><span>新增</span><strong>{{preview.summary.inserted}}</strong></div><div><span>更新</span><strong>{{preview.summary.updated}}</strong></div><div><span>相同</span><strong>{{preview.summary.unchanged}}</strong></div><div><span>跳过</span><strong>{{preview.summary.skipped}}</strong></div></div>
       <p class="muted tiny">不会删除本次文件中缺少的指令。已有 ID 默认跳过；每个 ID 含当前最多保留 3 个版本。</p>
-      <div class="row"><button type="button" class="btn primary" :disabled="busy || !payload.trim()" @click="preview ? applyImport() : inspect()">{{busy ? '正在处理…' : preview ? '确认导入' : '预览变更'}}</button><button type="button" class="btn ghost" :disabled="busy" @click="navigate('library')">返回列表</button><button type="button" class="btn small ghost command-paste-toggle" :disabled="busy" @click="pasteOpen=!pasteOpen">{{pasteOpen ? '收起文本输入' : '改用粘贴 JSON'}}</button></div>
+      <div class="row"><UiButton variant="primary" :disabled="busy || !payload.trim()" @click="preview ? applyImport() : inspect()">{{busy ? '正在处理…' : preview ? '确认导入' : '预览变更'}}</UiButton><UiButton variant="ghost" :disabled="busy" @click="navigate('library')">返回列表</UiButton><UiButton variant="ghost" small class="command-paste-toggle" :disabled="busy" @click="pasteOpen=!pasteOpen">{{pasteOpen ? '收起文本输入' : '改用粘贴 JSON'}}</UiButton></div>
       <Field v-if="pasteOpen" label="粘贴完整 JSON 文档" type="textarea" :rows="7" v-model="payload" :disabled="busy"/>
     </section>
 
     <section v-else-if="view==='guide'" class="command-flow-pane command-guide">
       <div class="command-pane-intro"><h3>三步建立你的指令知识库</h3><p>先采集已加载的指令，再完善说明，最后导入使用。</p></div>
-      <ol class="command-guide-steps"><li><span>1</span><div><strong>在这里点击“立即采集”</strong><p>读取机器人所在服务器当前已加载的规则，包括动态注册的正则、声明权限和优先级。只采集外层注册信息。采集不会调用指令、重新加载插件或修改知识库。</p><button type="button" class="btn small outline" :disabled="busy" @click="collect">立即采集</button></div></li><li><span>2</span><div><strong>把下载的文档交给外部模型整理</strong><p>模型整理用途、参数和具体示例，已知的特殊条件按需简写。保留永久 ID 和采集事实；允许修正标题与建议指令，使用说明集中写入正文。</p><button type="button" class="btn small outline" @click="copy(preparationPrompt)"><Icon name="copy" :size="14"/>复制整理提示词</button><details class="command-guide-details"><summary>查看提示词</summary><pre>{{preparationPrompt}}</pre></details></div></li><li><span>3</span><div><strong>导入整理后的 JSON 文件</strong><p>选择文件会自动预览。默认只添加新指令；后续更新原有内容时，主动选择“更新已有指令”。缺少的条目不会删除，相同内容不重复生成向量。</p><button type="button" class="btn small outline" @click="navigate('import')">选择文档导入</button></div></li></ol>
-      <details class="command-guide-details"><summary>需要在终端采集？查看离线备用脚本</summary><p>脚本已随插件安装。在 Yunzai 根目录执行：</p><div class="command-script-line"><code>{{offlineCommand}}</code><button type="button" class="btn small ghost" @click="copy(offlineCommand)">复制</button></div><p>这是静态源码扫描，可能包含未加载插件，也可能漏掉动态规则。机器人正常运行时，优先使用页面的“立即采集”。</p></details>
-      <div class="row"><button type="button" class="btn small outline" @click="downloadGuide"><Icon name="download" :size="14"/>下载使用指南</button><span class="muted tiny">删除的指令可在操作记录中找回保留的历史版本。</span></div>
+      <ol class="command-guide-steps"><li><span>1</span><div><strong>在这里点击“立即采集”</strong><p>读取机器人所在服务器当前已加载的规则，包括动态注册的正则、声明权限和优先级。只采集外层注册信息。采集不会调用指令、重新加载插件或修改知识库。</p><UiButton variant="outline" small :disabled="busy" @click="collect">立即采集</UiButton></div></li><li><span>2</span><div><strong>把下载的文档交给外部模型整理</strong><p>模型整理用途、参数和具体示例，已知的特殊条件按需简写。保留永久 ID 和采集事实；允许修正标题与建议指令，使用说明集中写入正文。</p><UiButton variant="outline" small icon="copy" @click="copy(preparationPrompt)">复制整理提示词</UiButton><details class="command-guide-details"><summary>查看提示词</summary><pre>{{preparationPrompt}}</pre></details></div></li><li><span>3</span><div><strong>导入整理后的 JSON 文件</strong><p>选择文件会自动预览。默认只添加新指令；后续更新原有内容时，主动选择“更新已有指令”。缺少的条目不会删除，相同内容不重复生成向量。</p><UiButton variant="outline" small @click="navigate('import')">选择文档导入</UiButton></div></li></ol>
+      <details class="command-guide-details"><summary>需要在终端采集？查看离线备用脚本</summary><p>脚本已随插件安装。在 Yunzai 根目录执行：</p><div class="command-script-line"><code>{{offlineCommand}}</code><UiButton variant="ghost" small @click="copy(offlineCommand)">复制</UiButton></div><p>这是静态源码扫描，可能包含未加载插件，也可能漏掉动态规则。机器人正常运行时，优先使用页面的“立即采集”。</p></details>
+      <div class="row"><UiButton variant="outline" small icon="download" @click="downloadGuide">下载使用指南</UiButton><span class="muted tiny">删除的指令可在操作记录中找回保留的历史版本。</span></div>
     </section>
 
     <section v-else class="command-flow-pane">
       <div class="command-pane-intro"><h3>操作记录 <span class="muted tiny">{{logTotal}} 次</span></h3><p>查看每次新增、更新和删除；删除的指令可从这里恢复。</p></div>
-      <div v-for="run in logs" :key="run.id" class="command-log-card"><button type="button" class="command-log-head" @click="showLog(run.id)"><strong>{{operationLabel(run.operation)}}</strong><span>{{new Date(run.created_at).toLocaleString()}}</span><Icon name="chevron-down" :size="14"/></button><p>新增 {{run.summary.inserted}} · 更新 {{run.summary.updated}} · 删除 {{run.summary.deleted}} · 相同 {{run.summary.unchanged}} · 跳过 {{run.summary.skipped}}</p><div v-if="openLog===run.id" class="command-log-changes"><div v-for="change in changes" :key="change.document_key"><span>{{operationLabel(change.operation)}}</span><code>{{change.document_key}}</code><button type="button" class="btn small ghost" @click="edit({id:change.document_key})">查看历史 / 恢复</button></div><span v-if="!changes.length" class="muted tiny">本次没有实际内容变更。</span></div></div>
-      <p v-if="!logs.length" class="muted">暂时没有操作记录。首次导入后会记录在这里。</p><div v-if="logTotal>20" class="row"><button type="button" class="btn small outline" :disabled="logPage<=1" @click="logPage--;loadLogs()">上一页</button><span>{{logPage}}</span><button type="button" class="btn small outline" :disabled="logPage*20>=logTotal" @click="logPage++;loadLogs()">下一页</button></div>
+      <div v-for="run in logs" :key="run.id" class="command-log-card"><button type="button" class="command-log-head" @click="showLog(run.id)"><strong>{{operationLabel(run.operation)}}</strong><span>{{new Date(run.created_at).toLocaleString()}}</span><Icon name="chevron-down" :size="14"/></button><p>新增 {{run.summary.inserted}} · 更新 {{run.summary.updated}} · 删除 {{run.summary.deleted}} · 相同 {{run.summary.unchanged}} · 跳过 {{run.summary.skipped}}</p><div v-if="openLog===run.id" class="command-log-changes"><div v-for="change in changes" :key="change.document_key"><span>{{operationLabel(change.operation)}}</span><code>{{change.document_key}}</code><UiButton variant="ghost" small @click="edit({id:change.document_key})">查看历史 / 恢复</UiButton></div><span v-if="!changes.length" class="muted tiny">本次没有实际内容变更。</span></div></div>
+      <p v-if="!logs.length" class="muted">暂时没有操作记录。首次导入后会记录在这里。</p><div v-if="logTotal>20" class="row"><UiButton variant="outline" small :disabled="logPage<=1" @click="logPage--;loadLogs()">上一页</UiButton><span>{{logPage}}</span><UiButton variant="outline" small :disabled="logPage*20>=logTotal" @click="logPage++;loadLogs()">下一页</UiButton></div>
     </section>
   </div>`,
 }

@@ -4,10 +4,9 @@
 
 ## 工作方式
 
-- 回答、解释、审查、诊断或规划：检查相关材料并报告有证据的结论；未要求修改时不要实现。
-- 修改、构建或修复：直接完成范围内的本地编辑和相称的非破坏性验证；读取、编辑目标代码和运行测试无需确认。
+- 分析类任务先检查材料、据证报告，未要求修改不实现；修改类任务直接完成本地编辑和相称的非破坏性验证，读取、编辑、测试无需确认。
 - 仅在外部写入、破坏性或付费操作、扩大范围，或关键歧义会改变实现时确认；能从仓库确定的内容不要反问。
-- 先明确目标、硬约束和完成条件，再定位现有实现、调用方与测试，做最小完整改动。不得覆盖用户改动；无关问题只报告。
+- 明确目标、硬约束和完成条件后定位实现、调用方与测试，做最小完整改动；保留用户改动，无关问题只报告。
 - 交付时先说结果，再列验证、重要风险或下一步；不得声称运行过未实际运行的检查。
 
 ## 事实与边界
@@ -17,7 +16,7 @@
 - 当前模型配置为 `apiProviders → models → modelTasks`。`workflows` 会在配置归一化时删除，禁止恢复旧 workflow 说明或入口。
 - SQLite 是必需的状态存储，用户配置和 Web Token 位于 `state.sqlite3/runtime_config`，完整默认值只在 `config/defaults.ts`。运行数据在 `data/yui-chat/`，运行缓存与临时文件分别在其 `cache/`、`cache/temp/`。路径统一从 `config/store.ts` 导入。
 - Web 挂载到 `/yui-chat`（可配置），宿主会跳过其鉴权；敏感 API 和 WebSocket 必须自行鉴权。管理 Token 只从请求头读取，浏览器使用 HttpOnly 短会话；凭证不得进入日志、浏览器存储或 URL。
-- 私网 URL 与 URL 截图域名策略统一由 `security.linkSafety` 配置，默认允许私网、可信资源私网 DNS 与全部截图域名；管理员可收紧为精确域名或 `*.example.com`。HTML/URL 截图功能本身、主动问候和子代理仍是独立功能开关；本机只签发一次性登录码，不得恢复整站免鉴权。
+- 私网 URL 与 URL 截图域名策略统一由 `security.linkSafety` 配置，默认允许私网、可信资源私网 DNS 与全部截图域名；管理员可收紧为精确域名或 `*.example.com`。HTML、Markdown 等内容渲染共用 `render_image` 的启停与权限；URL 截图另受工具权限及 `response.render.url.enabled` 控制，主动问候和子代理各有独立开关。本机只签发一次性登录码，不得恢复整站免鉴权。
 - 业务源码以 TypeScript 为唯一实现；根目录 `index.js` 只接入 Yunzai，Custom 扩展和第三方静态资源是受控动态边界。不得新增同名 JS/TS 业务实现或迁移阶段兼容桥，运行产物统一由 `npm run build:runtime` 生成到 `output/runtime/`。
 
 ## 模块职责
@@ -31,7 +30,7 @@
 | 配置 | `config/{defaults,validator,schema,store}.ts`；同步 Web、diagnostics、smoke |
 | 工具 | `tools/support/{contract,registry}.ts`、`tools/access/{policy,matrix,roles}.ts` 与 builtin/Custom/MCP、`extensions/` 共用能力 |
 | Markdown Skill | `skills/index.ts`；仅注入指令，不注册为可执行工具 |
-| 指令知识 | `knowledge/command-scanner.ts` 按需采集已加载规则与离线静态采集，`knowledge/command-import.ts` 导入/历史/审计，`knowledge/command-query-service.ts` 查询/推荐/报告，`knowledge/command-observer.ts` 加载目录与消息后置回调 |
+| 指令知识 | `knowledge/command-{scanner,import,query-service,observer}.ts`：采集、导入/历史/审计、查询/推荐/报告、加载目录与后置回调 |
 | Web 后端 | `web/http/app.ts` 只组装 `web/http/routes/`；鉴权、WebSocket、错误分别在 `web/http/{auth,websocket,route-handler}.ts` |
 | Web 工具页 | `web/client/features/tools/tools-tab.ts` 组合；扩展、MCP、权限、共享规则位于同目录的领域模块 |
 | Web 模型页 | `web/client/features/providers/providers-tab.ts` 组合；编辑器、路由、共享逻辑位于同目录的领域模块 |
@@ -76,21 +75,18 @@
 
 ## 重构尺度
 
-- 优先删除死状态、重复分支和失效兼容逻辑，再考虑抽象。
-- 文件长度不是拆分理由；仅在职责可独立复用/测试、频繁冲突或依赖不清时拆分。
-- 复用现有 Adapter/Strategy、Registry/Policy 和轻量 Store，不再叠加同义 Service、Manager、Repository 或事件总线。
-- 保持公开导出、配置格式和用户行为兼容；结构改动采用小批次，每批补充与风险对应的回归。
-- 兼容转发文件只用于既有外部导入；新模块、测试和文档一律引用规范目录中的实现文件。
+- 先删死状态、重复分支和失效兼容，再抽象。文件长度不是拆分理由；只按独立职责、复用/测试、冲突或依赖问题拆分。
+- 复用 Adapter/Strategy、Registry/Policy 和轻量 Store，不叠加同义 Service、Manager、Repository 或事件总线。
+- 保持公开导出、配置和用户行为兼容，小批次改动并补风险对应回归。兼容转发仅服务已有外部导入；新代码、测试、文档引用规范实现路径。
 
 ## 文档维护
 
-- `README.md` 只保留项目能力、安装、快速上手、常用指令、技术栈与架构概览、文档入口；详细模块边界和数据流集中在 `docs/architecture.md`。所有运行截图放在一个默认折叠的 `<details>` 中，按侧栏功能顺序排列，避免挤占正文；截图入库前遮挡凭证、服务地址和用户/群标识。
-- `docs/` 描述当前有效行为。一项规则只在对应专题详细说明，其他位置用链接引用；功能变更直接改写原章节并删除过时内容，不在文末追加“补充说明”、修复经过或重复段落。源码路径写 `.ts`，ESM 代码示例的导入后缀仍遵循项目约定。
-- `CHANGELOG.md` 是唯一历史更新记录，按日期倒序归纳用户可见的新增、变化、修复及必要迁移事项；同一批工作合并条目，不复制完整规格、对话过程或测试日志。未提交/未发布变更放在“未发布”，不得虚构版本、日期或验收结果。
-- 功能或行为变更同时更新原有用法和历史记录；纯排版、措辞、链接修正不逐项记流水账。历史记录不能替代当前文档，也不能被当作现行规范。
-- `TODOLIST.md` 只保留未完成或明确暂缓事项；完成后删除待办，将有价值的结果归入历史记录。未完成的部署验收不得因文档整理标为完成。
-- `AGENTS.md` 只保留工作方式、模块职责和长期约束。新约束合并进现有主题，不追加功能介绍、完成报告或临时任务背景；精简时不得删除仍有效的安全与数据一致性约束。
-- 第三方资源的说明、许可证与来源信息按原样保留。文档改动不得顺带修改业务逻辑或用户配置。
+- `README.md` 保留能力、安装、上手、常用指令、技术栈/架构概览和入口。截图统一置于默认折叠的 `<details>`，按侧栏排序，入库前遮挡凭证、服务地址及用户/群标识。
+- `docs/architecture.md` 说明模块与数据流；记忆细节归 [memory.md](docs/memory.md)，管理操作归 [operations.md](docs/operations.md)，其余专题只描述当前有效行为。一项规则只在所属专题详述，其他位置链接；直接重写现行章节，不追加修复经过或“补充说明”。源码路径写 `.ts`，ESM 示例导入后缀遵循项目约定。
+- `CHANGELOG.md` 唯一记录历史：倒序归纳用户可见变化与必要迁移，同批合并，不复制规格、对话或测试日志。未发布放“未发布”，不虚构版本、日期或验收；历史不替代现行规范。
+- 行为变更同步用法与日志；纯排版、措辞、链接不记流水账。`TODOLIST.md` 只留未完成/暂缓项，完成后移除并按价值归入历史；文档整理不得将部署验收标为完成。
+- `AGENTS.md` 只留工作方式、职责和长期约束，新约束合入现有主题，不追加功能介绍、完成报告或临时背景；精简不得丢失有效安全/一致性要求。
+- 第三方说明、许可证及来源原样保留；文档整理不改业务或用户配置。
 
 ## 完成与验证
 

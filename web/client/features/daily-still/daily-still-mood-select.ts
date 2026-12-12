@@ -39,15 +39,15 @@ export const DailyStillMoodSelect = {
   template: `
     <div class="ds-mood-select">
       <span class="ds-mood-select-value" :class="{ 'is-empty': !selected.length }">{{ selected.length ? summary : emptyLabel }}</span>
-      <button class="btn ghost small" type="button" @click="start">选择</button>
+      <UiButton variant="ghost" small @click="start">选择</UiButton>
       <Dialog :open="open" size="md" :title="title" @close="open = false">
         <div class="ds-chips">
           <button v-for="name in options" :key="name" type="button" class="ds-chip" :class="{ active: draft.includes(name) }" @click="toggle(name)">{{ name }}</button>
         </div>
         <template #footer>
-          <button class="btn ghost small ds-mood-select-clear" type="button" :disabled="!draft.length" @click="draft = []">清空（{{ emptyLabel }}）</button>
-          <button class="btn outline small" type="button" @click="open = false">取消</button>
-          <button class="btn small" type="button" @click="confirm">确定{{ draft.length ? '（' + draft.length + '）' : '' }}</button>
+          <UiButton variant="ghost" small class="ds-mood-select-clear" :disabled="!draft.length" @click="draft = []">清空（{{ emptyLabel }}）</UiButton>
+          <UiButton variant="outline" small @click="open = false">取消</UiButton>
+          <UiButton small @click="confirm">确定{{ draft.length ? '（' + draft.length + '）' : '' }}</UiButton>
         </template>
       </Dialog>
     </div>

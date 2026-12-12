@@ -1,3 +1,4 @@
+import { PermissionRow } from "./settings-controls.js"
 import { computed, inject, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue"
 import { confirmAction, request, setDirtyScope, store, toast } from "../../app/store/store.js"
 import { asRecord, asRecords, errorMessage } from "../../shared/data.js"
@@ -5,6 +6,7 @@ import { toolDisplayName } from "./shared.js"
 
 /** 用户例外只在使用权限页编辑，能力页继续只呈现角色。 */
 export const PermissionUserPanel = {
+  components: { PermissionRow },
   name: "PermissionUserPanel",
   setup() {
     const rules = ref<Record<string, unknown>[]>([])
@@ -63,9 +65,12 @@ export const PermissionUserPanel = {
         <Field label="能力" type="select" :options="[{value:'',label:'请选择能力'},...resources]" v-model="draft.resourceId" />
         <Field label="规则" type="select" :options="[{value:'allow',label:'允许此用户（覆盖角色）'},{value:'deny',label:'禁止此用户（优先）'},{value:'default',label:'删除例外，恢复角色规则'}]" v-model="draft.effect" />
       </div>
-      <button class="btn primary small" :disabled="busy" @click="save">保存用户权限</button>
+      <UiButton variant="primary" small :disabled="busy" @click="save">保存用户权限</UiButton>
       <PagedList :rows="rules" :page-size="8" label="用户规则" empty="尚无用户单独权限。" v-slot="{item}">
-        <div class="permission-edit-item"><div><strong>{{item.subject_id}} · {{item.group_id ? '群 ' + item.group_id : '所有会话'}}</strong><small>{{item.resource_type}} / {{item.resource_id}} · {{item.effect === 'allow' ? '允许' : '禁止'}}</small></div><button class="btn small outline" @click="edit(item)">编辑／恢复继承</button></div>
+        <PermissionRow :title="item.subject_id + ' · ' + (item.group_id ? '群 ' + item.group_id : '所有会话')"
+          :subtitle="item.resource_type + ' / ' + item.resource_id + ' · ' + (item.effect === 'allow' ? '允许' : '禁止')">
+          <UiButton variant="outline" small @click="edit(item)">编辑／恢复继承</UiButton>
+        </PermissionRow>
       </PagedList>
     </Collapse>
   `,

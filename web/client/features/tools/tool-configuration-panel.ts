@@ -452,11 +452,11 @@ export const ToolConfigurationPanel = {
                 <span v-if="channelEnabled(channel.id) && enabledOrderedChannels[0]?.id === channel.id" class="badge primary">默认</span>
                 <span class="tool-channel-state" :class="{ ready: channelReady(channel) }">{{ channelCredentialState(channel) }}</span>
                 <div class="tool-channel-order-actions">
-                  <button class="icon-btn" type="button" :disabled="!canMoveChannel(channel.id, -1)" title="上移" @click="moveChannel(channel.id, -1)"><Icon name="chevron-up" :size="14" /></button>
-                  <button class="icon-btn" type="button" :disabled="!canMoveChannel(channel.id, 1)" title="下移" @click="moveChannel(channel.id, 1)"><Icon name="chevron-down" :size="14" /></button>
+                  <IconButton icon="chevron-up" :size="14" :disabled="!canMoveChannel(channel.id, -1)" tip="上移" @click="moveChannel(channel.id, -1)" />
+                  <IconButton icon="chevron-down" :size="14" :disabled="!canMoveChannel(channel.id, 1)" tip="下移" @click="moveChannel(channel.id, 1)" />
                 </div>
                 <Switch :model-value="channelEnabled(channel.id)" @update:model-value="toggleChannel(channel.id, $event)" />
-                <button class="icon-btn tool-channel-expand" type="button" :aria-expanded="expandedChannel === channel.id" :title="expandedChannel === channel.id ? '收起参数' : '展开参数'" @click="toggleExpanded(channel.id)"><Icon :name="expandedChannel === channel.id ? 'chevron-up' : 'chevron-down'" :size="15" /></button>
+                <IconButton :icon="expandedChannel === channel.id ? 'chevron-up' : 'chevron-down'" :size="15" class="tool-channel-expand" :aria-expanded="expandedChannel === channel.id" :tip="expandedChannel === channel.id ? '收起参数' : '展开参数'" @click="toggleExpanded(channel.id)" />
               </div>
 
               <div v-if="expandedChannel === channel.id" class="tool-channel-editor">
@@ -496,7 +496,7 @@ export const ToolConfigurationPanel = {
         </div>
       </section>
 
-      <div v-if="!hasConfiguration" class="tool-config-empty"><Icon name="sliders" :size="22" /><strong>这个工具没有额外配置</strong><p>它直接使用调用参数和系统公共设置，不需要单独维护渠道或密钥。</p></div>
+      <EmptyState v-if="!hasConfiguration" outlined compact icon="sliders" title="这个工具没有额外配置"><p>它直接使用调用参数和系统公共设置，不需要单独维护渠道或密钥。</p></EmptyState>
     </fieldset>
   `,
 }

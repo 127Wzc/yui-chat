@@ -181,6 +181,7 @@ function configuredMessageCount(config: unknown): number {
 }
 
 function shouldRecord(event: unknown, config: unknown): boolean {
+  if (hostRuntime.isCommandEvent(event)) return false
   const e = record(event)
   const context = contextConfig(config)
   if (!configuredMessageCount(config)) return false

@@ -424,7 +424,7 @@ try {
   assert.equal(adapter.getDisplayContent().length, beforeCommands + 2, "suppression and denial never dispatch a command")
   const hostCommands = []
   const hostContext = { config: configStore.get(), e: { isMaster: true, reply: value => { hostCommands.push(value); return { message_id: "host-fixture" } } } }
-  assert.match(await toolRegistry.execute("command_handoff", handoffArgs, hostContext), /已转交执行指令/)
+  assert.match(await toolRegistry.execute("command_handoff", handoffArgs, hostContext), /已发送指令文本.*不代表宿主已执行/)
   assert.match(await toolRegistry.execute("draw_handoff", drawingArgs, hostContext), /已发送绘图命令/)
   assert.equal(hostCommands.length, 2, "existing QQ handoff still uses the host when no adapter is supplied")
 
@@ -591,38 +591,51 @@ try {
     for (const [name, component] of Object.entries(components)) app.component(name, component)
     return app
   }
+  function pickFile(file) {
+    const target = { files: [file], value: "selected" }
+    let upload
+    components.FilePicker.methods.choose.call({
+      $emit(event, files) {
+        assert.equal(event, "select")
+        assert.equal(target.value, "", "the same file can be reselected before upload completes")
+        upload = view.uploadFiles(files)
+      },
+    }, { target })
+    assert(upload, "the picker forwards files to the chat composer")
+    return upload
+  }
   try {
     assert.match(await renderToString(makeApp()), /启用工具/)
     assert.equal(view.enableTools.value, true, "Web chat enables tools by default")
     view.prompt.value = "原草稿"
     const textRead = deferred()
-    const readingText = view.uploadFiles({ target: { files: [{ name: "typing.txt", type: "text/plain", size: 10, text: () => textRead.promise }], value: "selected" } })
+    const readingText = pickFile({ name: "typing.txt", type: "text/plain", size: 10, text: () => textRead.promise })
     view.prompt.value = "读取期间继续输入的草稿"
     textRead.resolve("文件正文")
     await readingText
     assert.equal(view.prompt.value, "读取期间继续输入的草稿\n\n[文件：typing.txt]\n文件正文", "text reading preserves the latest edits")
     const overflowingRead = deferred()
-    const overflowingUpload = view.uploadFiles({ target: { files: [{ name: "limit.txt", type: "text/plain", size: 20, text: () => overflowingRead.promise }], value: "selected" } })
+    const overflowingUpload = pickFile({ name: "limit.txt", type: "text/plain", size: 20, text: () => overflowingRead.promise })
     view.prompt.value = "x".repeat(3990)
     overflowingRead.resolve("文件正文")
     await overflowingUpload
     assert.equal(view.prompt.value, "x".repeat(3990), "length validation uses the latest draft and preserves it when the file no longer fits")
     const failedTextRead = deferred()
-    const failedTextUpload = view.uploadFiles({ target: { files: [{ name: "failed.txt", type: "text/plain", size: 10, text: async () => { await failedTextRead.promise; throw new Error("fixture text read failure") } }], value: "selected" } })
+    const failedTextUpload = pickFile({ name: "failed.txt", type: "text/plain", size: 10, text: async () => { await failedTextRead.promise; throw new Error("fixture text read failure") } })
     view.prompt.value = "失败时也保留新输入"
     failedTextRead.resolve()
     await failedTextUpload
     assert.equal(view.prompt.value, "失败时也保留新输入")
     view.prompt.value = ""
-    await view.uploadFiles({ target: { files: [new File(["文本文件正文"], "notes.md", { type: "text/plain" })], value: "selected" } })
+    await pickFile(new File(["文本文件正文"], "notes.md", { type: "text/plain" }))
     assert(view.prompt.value.includes("notes.md") && view.prompt.value.includes("文本文件正文"), "text files are inserted into the editable prompt")
     const originalPrompt = view.prompt.value
-    await view.uploadFiles({ target: { files: [new File(["x".repeat(4100)], "large.txt", { type: "text/plain" })], value: "selected" } })
+    await pickFile(new File(["x".repeat(4100)], "large.txt", { type: "text/plain" }))
     assert.equal(view.prompt.value, originalPrompt, "oversized text uploads leave the existing draft intact")
     global.FileReader = class {
       readAsDataURL() { this.result = imageDataUrl; queueMicrotask(() => this.onload()) }
     }
-    await view.uploadFiles({ target: { files: [new File([image], "test.png", { type: "image/png" })], value: "selected" } })
+    await pickFile(new File([image], "test.png", { type: "image/png" }))
     assert.equal(view.attachments.value.length, 1)
     assert((await renderToString(makeApp())).includes("图片附件"))
     const uploadedFromClient = view.attachments.value[0].id

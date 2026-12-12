@@ -194,7 +194,7 @@ export const BoundaryAccessPanel = {
   template: `
     <Panel title="使用权限" icon="key">
       <template #actions>
-        <button class="btn small outline" type="button" @click="openRole(draft.previewRole)"><Icon name="sliders" :size="14" />配置角色权限</button>
+        <UiButton variant="outline" small icon="sliders" @click="openRole(draft.previewRole)">配置角色权限</UiButton>
       </template>
       <PermissionRoleDrawer
         :open="showDrawer"

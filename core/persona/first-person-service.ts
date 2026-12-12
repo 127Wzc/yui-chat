@@ -40,6 +40,7 @@ async function replyDirectTriggerFailure(event: UnknownRecord, config: unknown, 
 }
 
 export async function handleFirstPersonMessage(event: unknown, options: UnknownRecord = {}): Promise<boolean> {
+  if (hostRuntime.isCommandEvent(event)) return false
   const e = normalizeEventScope(record(event))
   if (e.__yuiChatReplied) return false
   const config = await configStore.load()

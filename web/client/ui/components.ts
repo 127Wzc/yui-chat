@@ -2,7 +2,8 @@ import { toJson, paginate } from "../shared/format.js"
 import { confirmState, settleConfirm, toastState } from "../app/store/store.js"
 import { defineComponent, nextTick, watch } from "vue"
 import { icons } from "../shared/icons.js"
-import { primitives, RadioGroup } from "./primitives.js"
+import { pageControls } from "./page-controls.js"
+import { primitives, RadioGroup, SelectInput } from "./primitives.js"
 
 const openDrawerStack: unknown[] = []
 let drawerSequence = 0
@@ -44,14 +45,26 @@ export const StatusDot = defineComponent({
   template: `<span class="status-cell" :data-tip="tip"><span class="dot" :class="state"></span><span v-if="label">{{ label }}</span></span>`,
 })
 
-// 开关。
+// 原生复选框先改变 checked 再触发 change。由父级确认后更新，取消或失败时保持原值。
+function readSwitchChange(event: Event, checked: boolean): boolean {
+  const input = event.target as HTMLInputElement
+  const next = input.checked
+  input.checked = checked
+  return next
+}
+
 export const Switch = defineComponent({
   name: "Switch",
-  props: { modelValue: Boolean, tip: String },
+  props: { modelValue: Boolean, tip: String, disabled: Boolean },
   emits: ["update:modelValue"],
+  methods: {
+    onToggle(event: Event) {
+      this.$emit("update:modelValue", readSwitchChange(event, this.modelValue))
+    },
+  },
   template: `
-    <label class="switch" :data-tip="tip">
-      <input type="checkbox" :aria-label="tip" :checked="modelValue" @change="$emit('update:modelValue', $event.target.checked)" />
+    <label class="switch" :class="{ 'is-disabled': disabled }" :data-tip="tip">
+      <input type="checkbox" :aria-label="tip" :checked="modelValue" :disabled="disabled" @change="onToggle" />
       <span class="track"></span>
     </label>
   `,
@@ -152,6 +165,10 @@ export const Field = defineComponent({
     hint: String,
     tip: String,
     rows: Number,
+    min: [Number, String],
+    max: [Number, String],
+    step: [Number, String],
+    required: Boolean,
     disabled: Boolean,
     inputId: String,
     name: String,
@@ -160,11 +177,8 @@ export const Field = defineComponent({
     description: String,
   },
   emits: ["update:modelValue", "enter"],
-  components: { RadioGroup },
+  components: { RadioGroup, SelectInput },
   computed: {
-    normOptions() {
-      return this.options.map((o: unknown) => (typeof o === "object" && o !== null ? o : { value: o, label: o }))
-    },
     // switch 同时兼容布尔值和旧配置里的 "true"/"false" 字符串。
     checked(): boolean {
       return this.modelValue === true || this.modelValue === "true"
@@ -172,14 +186,11 @@ export const Field = defineComponent({
   },
   methods: {
     onToggle(event: Event) {
-      const target = event.target instanceof HTMLInputElement ? event.target : null
-      const value = target?.checked || false
-      // 开关由 modelValue 控制；异步保存失败或父组件拒绝变更时，不能残留浏览器自行切换的状态。
-      if (target) target.checked = this.checked
+      const value = readSwitchChange(event, this.checked)
       this.$emit("update:modelValue", typeof this.modelValue === "string" ? String(value) : value)
     },
     onInput(event: Event) {
-      const raw = event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement || event.target instanceof HTMLTextAreaElement ? event.target.value : ""
+      const raw = event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement ? event.target.value : ""
       const value = this.type === "number" ? (raw === "" ? "" : Number(raw)) : raw
       this.$emit("update:modelValue", value)
     },
@@ -197,7 +208,7 @@ export const Field = defineComponent({
         <small v-if="hint" class="field-hint">{{ hint }}</small>
         <HelpTip v-if="tip" :tip="tip" />
       </span>
-      <RadioGroup :model-value="modelValue" :options="normOptions" :disabled="disabled" :label="label" @update:model-value="$emit('update:modelValue', $event)" />
+      <RadioGroup :model-value="modelValue" :options="options" :disabled="disabled" :label="label" @update:model-value="$emit('update:modelValue', $event)" />
       <span v-if="description" class="field-description">{{ description }}</span>
     </div>
     <label v-else class="field">
@@ -205,9 +216,8 @@ export const Field = defineComponent({
         <small v-if="hint" class="field-hint">{{ hint }}</small>
         <HelpTip v-if="tip" :tip="tip" />
       </span>
-      <select v-if="type === 'select'" :value="modelValue" :disabled="disabled" @change="onInput">
-        <option v-for="o in normOptions" :key="String(o.value)" :value="o.value">{{ o.label }}</option>
-      </select>
+      <SelectInput v-if="type === 'select'" :model-value="modelValue" :options="options" :disabled="disabled"
+        @update:model-value="$emit('update:modelValue', $event)" />
       <textarea
         v-else-if="type === 'textarea'"
         class="compact-textarea"
@@ -225,6 +235,7 @@ export const Field = defineComponent({
         :value="modelValue"
         :placeholder="placeholder"
         :autocomplete="autocomplete"
+        :min="min" :max="max" :step="step" :required="required"
         :disabled="disabled"
         @input="onInput"
         @keydown.enter="$emit('enter', $event)"
@@ -324,11 +335,8 @@ export const SearchMultiSelect = defineComponent({
         </summary>
         <div class="search-multi-menu">
           <div class="search-multi-toolbar">
-            <div class="filter-search">
-              <Icon name="search" :size="14" />
-              <input v-model="query" :placeholder="placeholder" :aria-label="placeholder" :disabled="disabled" autocomplete="off" @keydown="($event.key !== 'Escape') && $event.stopPropagation()" />
-            </div>
-            <button v-if="selectedValues.size" class="btn small outline" type="button" :disabled="disabled" @click="clearSelection">清空</button>
+            <SearchInput v-model="query" :placeholder="placeholder" :disabled="disabled" @keydown="($event.key !== 'Escape') && $event.stopPropagation()" />
+            <UiButton v-if="selectedValues.size" variant="outline" small :disabled="disabled" @click="clearSelection">清空</UiButton>
           </div>
           <div class="search-multi-options" role="group" :aria-label="label || '多选列表'">
             <label v-for="option in filteredOptions" :key="option.value" class="search-multi-option" :class="{ selected: isSelected(option.value), disabled: option.disabled }">
@@ -420,51 +428,6 @@ export const Collapse = defineComponent({
   `,
 })
 
-// 页面内二级导航：把同一配置域拆成可理解的小任务，避免所有面板同时铺开。
-export const SectionNav = defineComponent({
-  name: "SectionNav",
-  props: {
-    modelValue: { type: String, default: "" },
-    items: { type: Array, default: () => [] },
-    label: { type: String, default: "页面分区" },
-    variant: { type: String, default: "cards" },
-  },
-  emits: ["update:modelValue"],
-  methods: {
-    onTabKeydown(event: KeyboardEvent) {
-      if (this.variant !== "tabs" || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return
-      const tabs = Array.from((this.$el as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)'))
-      const index = tabs.indexOf(event.target as HTMLButtonElement)
-      if (index < 0 || !tabs.length) return
-      event.preventDefault()
-      const next = event.key === "Home" ? 0 : event.key === "End" ? tabs.length - 1 : (index + (event.key === "ArrowRight" ? 1 : -1) + tabs.length) % tabs.length
-      // 手动激活保留调用方的未保存确认；方向键仅移动焦点，Enter / 空格切换。
-      tabs[next]?.focus()
-    },
-  },
-  template: `
-    <nav class="section-nav" :class="{ 'section-nav-tabs': variant === 'tabs' }" :aria-label="label" :role="variant === 'tabs' ? 'tablist' : undefined" @keydown="onTabKeydown">
-      <button
-        v-for="item in items"
-        :key="item.value"
-        type="button"
-        class="section-nav-item"
-        :class="{ active: modelValue === item.value }"
-        :role="variant === 'tabs' ? 'tab' : undefined"
-        :aria-selected="variant === 'tabs' ? modelValue === item.value : undefined"
-        :aria-current="variant === 'tabs' ? undefined : (modelValue === item.value ? 'page' : undefined)"
-        :tabindex="variant === 'tabs' && modelValue !== item.value ? -1 : 0"
-        @click="$emit('update:modelValue', item.value)"
-      >
-        <span v-if="item.icon || variant !== 'tabs'" class="section-nav-icon"><Icon :name="item.icon || 'chevron-right'" :size="16" /></span>
-        <span class="section-nav-copy"><strong>{{ item.label }}</strong><small v-if="item.description">{{ item.description }}</small></span>
-        <span v-if="item.badge !== undefined && item.badge !== ''" class="section-nav-badge" :class="item.tone">{{ item.badge }}</span>
-        <Icon name="chevron-right" :size="14" class="section-nav-arrow" />
-      </button>
-    </nav>
-  `,
-})
-
 // 分页列表：scoped slot 提供 { item, index }；内置图标分页条与空态。
 export const PagedList = defineComponent({
   name: "PagedList",
@@ -500,18 +463,13 @@ export const PagedList = defineComponent({
   },
   template: `
     <div>
-      <p v-if="!rows.length" class="muted small">{{ empty }}</p>
+      <EmptyHint v-if="!rows.length" :text="empty" />
       <div v-else :class="listClass">
         <slot v-for="(item, i) in visible" :item="item" :index="info.start + i" :key="info.start + i" />
       </div>
-      <div v-if="rows.length > pageSize" class="pager">
-        <span class="pager-info">{{ label }} {{ info.start + 1 }}-{{ info.end }} / {{ rows.length }}</span>
-        <div class="pager-controls">
-          <button type="button" class="icon-btn sm" aria-label="上一页" title="上一页" :disabled="info.current <= 1" @click="go(info.current - 1)"><Icon name="chevron-left" :size="15" /></button>
-          <span class="pager-page">{{ info.current }}/{{ info.pages }}</span>
-          <button type="button" class="icon-btn sm" aria-label="下一页" title="下一页" :disabled="info.current >= info.pages" @click="go(info.current + 1)"><Icon name="chevron-right" :size="15" /></button>
-        </div>
-      </div>
+      <PaginationBar v-if="rows.length > pageSize" :label="label" :page="info.current" :page-size="pageSize" :total="rows.length" @page-change="go">
+        {{ label }} {{ info.start + 1 }}-{{ info.end }} / {{ rows.length }}
+      </PaginationBar>
     </div>
   `,
 })
@@ -630,7 +588,7 @@ export const SideDrawer = defineComponent({
               <span class="drawer-icon"><Icon :name="icon" :size="16" /></span>
               <div><h2 :id="drawerUid + '-title'">{{ title }}</h2><p v-if="subtitle">{{ subtitle }}</p></div>
             </div>
-            <button class="icon-btn" type="button" aria-label="关闭" data-tip="关闭" @click="$emit('close')"><Icon name="x" :size="16" /></button>
+            <IconButton icon="x" tip="关闭" @click="$emit('close')" />
           </header>
           <div class="drawer-body"><slot /></div>
           <footer v-if="$slots.actions" class="drawer-actions"><slot name="actions" /></footer>
@@ -707,10 +665,10 @@ export const ConfirmDialog = defineComponent({
             <p>{{ confirmState.message }}</p>
             <div v-if="confirmState.detail" class="confirm-detail">{{ confirmState.detail }}</div>
           </div>
-          <div class="confirm-actions">
-            <button class="btn outline" type="button" @click="settleConfirm(false)">{{ confirmState.cancelText }}</button>
-            <button class="btn" :class="confirmState.tone === 'warn' ? 'warn' : 'danger'" type="button" @click="settleConfirm(true)">{{ confirmState.confirmText }}</button>
-          </div>
+          <footer class="dialog-actions">
+            <UiButton variant="outline" @click="settleConfirm(false)">{{ confirmState.cancelText }}</UiButton>
+            <UiButton :variant="confirmState.tone === 'warn' ? 'warn' : 'danger'" @click="settleConfirm(true)">{{ confirmState.confirmText }}</UiButton>
+          </footer>
         </section>
       </div>
     </Teleport>
@@ -737,7 +695,6 @@ export const components = {
   PillList,
   MetricGrid,
   Collapse,
-  SectionNav,
   PagedList,
   JsonBlock,
   SideDrawer,
@@ -745,4 +702,5 @@ export const components = {
   ConfirmDialog,
   EmptyHint,
   ...primitives,
+  ...pageControls,
 }

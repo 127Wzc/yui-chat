@@ -53,7 +53,7 @@ class CommandObserver {
   qualityReport(options: UnknownRecord = {}): UnknownRecord { return buildCommandQualityReport(this.commands, options) }
   stats(): CommandObserverStats { return { commands: this.commands.length, excludedCommands: this.commands.length - this.searchableCommands().length, events: 0, initialized: this.initialized, patched: this.patched, afterHandlers: this.afterHandlers.length, plugins: new Set(this.commands.map(row => row.pluginKey)).size, observedCommands: 0, manualCommands: 0, exampleCoverageRatio: this.commands.length ? this.commands.filter(row => row.examples?.length).length / this.commands.length : 0 } }
   registerAfterHandler(handler: (event: UnknownRecord) => Promise<void> | void): void { if (!this.afterHandlers.includes(handler)) this.afterHandlers.push(handler) }
-  async runAfterHandlers(event: UnknownRecord): Promise<void> { for (const handler of this.afterHandlers) await handler(event) }
+  async runAfterHandlers(event: UnknownRecord): Promise<void> { if (hostRuntime.isCommandEvent(event)) return; for (const handler of this.afterHandlers) await handler(event) }
   patchDeal(): void {
     if (this.patched || pluginsLoader.__yuiChatObserved || typeof pluginsLoader.deal !== "function") return
     const original = pluginsLoader.deal.bind(pluginsLoader)

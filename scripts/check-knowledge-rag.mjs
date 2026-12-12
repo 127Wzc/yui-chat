@@ -646,10 +646,16 @@ try {
   await runtimeExports.updateConfigAndApply(config=>config);assert.equal(runtimeCalls,2)
   await runtimeExports.updateConfigAndApply(config=>({...config,knowledge:{enabled:false}}));assert.equal(runtimeCalls,3,"knowledge settings use the same scoped runtime application as other changes")
   // Render the real shared dialog and fields, including their teleported content.
-  const primitives={},components={}
-  vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/ui/primitives.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:primitives,require:()=>vue})
+  const primitives = await import("../output/runtime/web/client/ui/primitives.js")
+  const controls = await import("../output/runtime/web/client/ui/page-controls.js")
+  const components={}
   const clientFormat=await import("../output/runtime/web/client/shared/format.js")
-  vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/ui/components.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:components,require:spec=>spec==="vue"?vue:spec.includes("primitives")?primitives:spec.includes("shared/format")?clientFormat:{}})
+  vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/ui/components.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:components,require:spec=>spec==="vue"?vue:spec.includes("primitives")?primitives:spec.includes("page-controls")?controls:spec.includes("shared/format")?clientFormat:{}})
+  function registerUi(app) {
+    for (const [name, component] of Object.entries(components.components)) {
+      if (!app.component(name)) app.component(name, component)
+    }
+  }
   // Compile/render the management components and verify default policy and removed AI/exclusion controls.
   const comparisonComponents=await import("../output/runtime/web/client/features/knowledge/knowledge-retrieval-results.js")
   for(const file of ["knowledge-command-workbench","knowledge-command-editor","knowledge-command-maintenance","knowledge-base-workspace"]){
@@ -659,6 +665,7 @@ try {
       const app=vue.createSSRApp(component,{draft:{retrievalResultLimit:3},globalResultLimit:3,globalSettingsOpen:true,globalSettingsDirty:true,baseHealth:()=>({}),documentOrigin:()=>null,canEditBuiltinCommand:()=>false,jobLabel:String,jobProgress:()=>0,jobProgressTone:()=>"",jobProgressLabel:String,shortId:String})
       app.component("Icon",{template:"<span />"});app.component("HelpTip",{template:"<span />"});app.component("Field",components.Field);app.component("Dialog",primitives.Dialog);app.component("SideDrawer",components.SideDrawer);app.component("Panel",{template:"<section><slot /></section>"})
       for(const name of ["StatusDot","IconButton","PagedList"])app.component(name,{template:"<span />"})
+      registerUi(app)
       const context={};const pageHtml=await renderToString(app,context);const html=context.teleports.body
       assert(!pageHtml.includes("每次召回上限"),"global fields must be outside the workspace layout")
       assert(html.includes('role="dialog"'));assert(html.includes("ui-dialog"));assert(html.includes("每次召回上限"));assert(html.includes('value="3"'));assert(html.includes("无需重建索引"))
@@ -668,15 +675,17 @@ try {
       detailApp.component("Panel",{template:"<section><slot /></section>"})
       detailApp.component("Dialog",primitives.Dialog);detailApp.component("SideDrawer",components.SideDrawer)
       detailApp.component("PagedList",{props:["rows","pageSize","label"],setup(props,{slots}){return()=>props.rows.flatMap(item=>slots.default({item}))}})
+      registerUi(detailApp)
       const detailHtml=await renderToString(detailApp)
       assert(detailHtml.includes("扣分明细"));assert(detailHtml.includes(allQuality.at(-1).qualityDeductions[0].reason));assert(detailHtml.includes(allQuality.at(-1).qualityDeductions[0].suggestion))
       const healthFixture={id:base,name:"可用性测试",protected:true,config:{embeddingModel:"embedding"},stats:{documents:1},index:{status:"failed",error:"historical-rebuild-error"}}
       const renderHealthPane=async(activeBasePane,indexJobs=[])=>{
         const page=vue.createSSRApp(component,{draft:{},filteredBases:[healthFixture],selectedBase:healthFixture,selectedBaseId:base,activeBasePane,indexJobs,
           indexInspection:{state:"ready",total:1,indexed:1,missing:0},baseHealth:()=>({state:"on",label:"可检索",tip:"检索可用性说明"}),documentOrigin:()=>null,canEditBuiltinCommand:()=>false,jobLabel:String,jobProgress:()=>100,jobProgressTone:()=>"done",jobProgressLabel:String,shortId:String})
-        for(const name of ["Icon","IconButton","SearchInput","SectionNav","PagedList"])page.component(name,{template:"<span />"})
+        for(const name of ["Icon","IconButton","SearchInput","PagedList"])page.component(name,{template:"<span />"})
         page.component("StatusDot",components.StatusDot);page.component("Field",components.Field)
         page.component("Panel",{template:"<section><slot /></section>"});page.component("Dialog",primitives.Dialog);page.component("SideDrawer",components.SideDrawer)
+        registerUi(page)
         return renderToString(page)
       }
       const healthHtml=await renderHealthPane("documents")
@@ -685,7 +694,9 @@ try {
       assert(!healthHtml.includes("historical-rebuild-error"));assert(!healthHtml.includes("索引完整。"),"integrity results stay inside the index pane")
       const integrityHtml=await renderHealthPane("index")
       assert(integrityHtml.includes("索引完整。"));assert(integrityHtml.includes("暂无重建任务记录"))
-      assert(!(await renderHealthPane("index",[{id:"completed-fixture",status:"completed"}])).includes("暂无重建任务记录"),"a short task list must not also display its empty state")
+      const completed = await renderHealthPane("index", [{id:"completed-fixture",status:"completed"}])
+      assert(!completed.includes("暂无重建任务记录"),"a short task list must not also display its empty state")
+      assert.match(completed, /role="progressbar"[^>]*aria-valuenow="100"/)
     }
     if(file==="knowledge-command-workbench"){
       const rows = [
@@ -701,6 +712,7 @@ try {
       app.component("Icon",{template:"<span />"});app.component("HelpTip",{template:"<span />"})
       app.component("Field",components.Field);app.component("PagedList",components.PagedList)
       app.component("RadioGroup",primitives.RadioGroup);app.component("SearchInput",primitives.SearchInput)
+      registerUi(app)
       const html=await renderToString(app)
       assert(html.includes('role="radiogroup" aria-label="按框架筛选"'));assert(html.includes('type="radio"'))
       assert(html.includes("TRSS / Yunzai"));assert(html.includes("GSCore"))
@@ -716,15 +728,26 @@ try {
       assert.equal(state.expandedEntries.value.size,0,"title toggles the inline body closed")
       assert.deepEqual([...state.selected.value],[rows[0].id],"expanding the body never changes selection")
       assert(state.commands.value[0].commandEnabled,"expanding the body never changes recommendation availability")
-      state.selectGroup(state.groups.value[0]);assert.equal(state.selected.value.length,2,"group selection includes all children")
+      const group = state.groups.value[0]
+      assert.equal(state.groupSelected(group), false)
+      state.selectRows(group.commands, true)
+      assert.deepEqual([...state.selected.value], rows.map(row => row.id), "group selection includes each child once")
+      assert.equal(state.allSelected.value, true)
+      state.selectRows([rows[0]], false)
+      assert.deepEqual([...state.selected.value], [rows[1].id], "deselecting one command preserves its sibling")
+      assert.equal(state.groupSelected(group), false)
+      assert.equal(state.allSelected.value, false)
+      state.selectRows(state.visible.value, false)
+      assert.deepEqual([...state.selected.value], [])
       let prompt=""
       for(const currentView of ["library","import","guide"]){
         const app=vue.createSSRApp({...component,setup(props,context){const state=component.setup(props,context);state.loading.value=false;state.view.value=currentView;prompt=state.preparationPrompt.value;return state}})
         for(const name of ["Field","PagedList","Icon"])app.component(name,{template:"<span />"})
+        registerUi(app)
         const html=await renderToString(app)
         assert(html.includes("使用指南"));assert(html.includes("立即采集"))
-        if(currentView==="library"){assert(html.includes("让机器人知道自己有哪些指令"));assert(!html.includes("textarea"));assert(!html.includes("command-file-input"))}
-        if(currentView==="import"){assert(html.includes("只添加新指令"));assert(html.includes("含当前最多保留 3 个版本"))}
+        if(currentView==="library"){assert(html.includes("让机器人知道自己有哪些指令"));assert(!html.includes("textarea"));assert(!html.includes('type="file"'))}
+        if(currentView==="import"){assert(html.includes('type="file"'));assert(html.includes("只添加新指令"));assert(html.includes("含当前最多保留 3 个版本"))}
         if(currentView==="guide"){assert(html.includes("scan-command-knowledge.js"));assert(html.includes("复制整理提示词"));assert(html.includes("下载使用指南"))}
       }
       assert(prompt.includes("仅允许修改 `title`、`retrievalText`、`metadata.suggestedCommand`，以及原条目中已存在的 `metadata.examples`"))

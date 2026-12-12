@@ -34,8 +34,8 @@ export const ExtensionCreateDrawer = {
         </Collapse>
       </template>
       <template #actions>
-        <button class="btn" type="button" @click="$emit('close')">取消</button>
-        <button v-if="createMode === 'remote'" class="btn primary" type="button" @click="$emit('install-remote')"><Icon name="download" :size="14" />提交停用安装</button>
+        <UiButton @click="$emit('close')">取消</UiButton>
+        <UiButton v-if="createMode === 'remote'" variant="primary" icon="download" @click="$emit('install-remote')">提交停用安装</UiButton>
       </template>
     </SideDrawer>
   `,

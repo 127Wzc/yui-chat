@@ -4,9 +4,6 @@
 
 .ds-page { display: grid; gap: 12px; width: 100%; min-width: 0; }
 
-.ds-header-title { display: flex; align-items: center; gap: 12px; }
-.ds-header-actions { display: flex; align-items: center; gap: 10px; }
-
 .ds-card {
   display: grid;
   gap: 12px;
@@ -95,7 +92,7 @@
   height: 22px;
   padding: 0 8px;
   border: 1px dashed var(--input);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   color: var(--foreground);
   font-size: 11.5px;
@@ -107,7 +104,7 @@
 /* 分组编辑对话框 */
 .ds-mood-form { display: grid; gap: 12px; }
 .ds-tag-counts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: -4px; }
-.ds-tag-counts span { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; background: var(--muted); font-size: 11.5px; }
+.ds-tag-counts span { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--radius-pill); background: var(--muted); font-size: 11.5px; }
 .ds-tag-counts span.is-empty { color: var(--muted-foreground); text-decoration: line-through; }
 .ds-danger { margin-right: auto; color: var(--bad); }
 
@@ -119,7 +116,7 @@
   height: 28px;
   padding: 0 11px;
   border: 1px solid var(--input);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--card);
   color: var(--muted-foreground);
   font-size: 12px;

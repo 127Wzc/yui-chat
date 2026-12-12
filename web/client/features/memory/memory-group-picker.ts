@@ -7,7 +7,7 @@ export const MemoryGroupPicker = defineComponent({
   setup(props) {
     const root = ref<HTMLElement | null>(null)
     const trigger = ref<HTMLButtonElement | null>(null)
-    const search = ref<HTMLInputElement | null>(null)
+    const search = ref<{ focus(): void } | null>(null)
     async function toggle() {
       props.view.showGroupPicker = !props.view.showGroupPicker
       if (props.view.showGroupPicker) {
@@ -39,13 +39,13 @@ export const MemoryGroupPicker = defineComponent({
       </button>
       <Transition name="picker">
         <div v-if="view.showGroupPicker" class="group-picker-menu" role="group" aria-label="已采集群聊">
-          <label class="memory-search"><Icon name="search" :size="14" /><input ref="search" v-model="view.groupPickerQuery" type="search" aria-label="搜索群号" placeholder="搜索群号" /></label>
+          <SearchInput ref="search" v-model="view.groupPickerQuery" placeholder="搜索群号" />
           <div v-for="policy in view.filteredPolicies" :key="policy.scopeId" class="group-picker-item" :class="[{ active: policy.scopeId === view.selectedGroupId }, policy.enabled ? 'is-running' : 'is-paused']">
             <button class="group-picker-option" type="button" :aria-current="policy.scopeId === view.selectedGroupId ? 'true' : undefined" @click="view.selectGroup(policy)"><span class="status-dot" :class="{ paused: !policy.enabled }"></span><span class="truncate">{{ view.policyTitle(policy) }}</span><small class="group-picker-state">{{ policy.enabled ? '采集中' : '已暂停' }}</small></button>
             <IconButton icon="pencil" :size="14" :tip="'编辑' + view.policyTitle(policy) + '的采集设置'" @click="view.openCaptureSettings(policy)" />
           </div>
           <p v-if="!view.filteredPolicies.length" class="muted small group-picker-empty">没有匹配的采集群</p>
-          <button class="btn ghost small group-picker-add" type="button" @click="view.openCaptureSettings()"><Icon name="plus" :size="14" />添加采集群</button>
+          <UiButton variant="ghost" small class="group-picker-add" icon="plus" @click="view.openCaptureSettings()">添加采集群</UiButton>
         </div>
       </Transition>
     </div>

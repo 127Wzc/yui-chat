@@ -75,9 +75,9 @@ export const DailyStillMoodsPanel = {
       <div class="ds-card-head">
         <h3>情绪字典 <span class="muted">{{ draft.moods.length }}</span><HelpTip tip="每个分组是决策模型的一个选项；选中后按检索标签在图库里取图。数字是该分组能命中的图片数，需要先扫描图库。" /></h3>
         <div class="row">
-          <button class="btn ghost small" type="button" :disabled="scanning" @click="scan"><Icon name="chart" :size="13" :class="{ 'icon-spin': scanning }" />{{ scanning ? '扫描中' : '扫描图库' }}</button>
-          <button class="btn ghost small" type="button" @click="reset">恢复默认</button>
-          <button class="btn outline small" type="button" @click="add()"><Icon name="plus" :size="13" />添加</button>
+          <UiButton variant="ghost" small icon="chart" :icon-size="13" :busy="scanning" @click="scan">{{ scanning ? '扫描中' : '扫描图库' }}</UiButton>
+          <UiButton variant="ghost" small @click="reset">恢复默认</UiButton>
+          <UiButton variant="outline" small icon="plus" :icon-size="13" @click="add()">添加</UiButton>
         </div>
       </div>
 
@@ -119,8 +119,8 @@ export const DailyStillMoodsPanel = {
           <Field v-model="current.idleOnly" type="switch" label="仅用于冒泡" description="不参与对话和旁观的情绪判断" />
         </div>
         <template #footer>
-          <button class="btn ghost small ds-danger" type="button" @click="remove"><Icon name="trash" :size="13" />删除</button>
-          <button class="btn small" type="button" @click="close">完成</button>
+          <UiButton variant="ghost" small class="ds-danger" icon="trash" :icon-size="13" @click="remove">删除</UiButton>
+          <UiButton small @click="close">完成</UiButton>
         </template>
       </Dialog>
     </section>

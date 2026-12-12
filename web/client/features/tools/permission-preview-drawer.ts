@@ -33,12 +33,12 @@ export const PermissionPreviewDrawer = {
         :developer-mode="developerMode"
         @close="$emit('close')"
       />
-      <div v-else class="permission-preview-empty"><Icon name="eye" :size="20" /><strong>选择角色后查看验证结果</strong><p>会按当前已保存的权限配置计算可用与被拦截的能力。</p></div>
+      <EmptyState v-else compact icon="eye" title="选择角色后查看验证结果" description="会按当前已保存的权限配置计算可用与被拦截的能力。" />
       <Collapse title="全部角色对比" hint="仅显示存在权限差异的已启用能力" :open="!!matrixResult">
-        <div class="action-bar"><button class="btn small outline" type="button" @click="$emit('preview-matrix')"><Icon name="filter" :size="14" />生成角色对比</button></div>
+        <div class="action-bar"><UiButton variant="outline" small icon="filter" @click="$emit('preview-matrix')">生成角色对比</UiButton></div>
         <PermissionMatrixTable v-if="matrixResult" :matrix="matrixResult" :rows="matrixRows" />
       </Collapse>
-      <template #actions><button class="btn outline" type="button" @click="$emit('close')"><Icon name="x" :size="14" />关闭</button></template>
+      <template #actions><UiButton variant="outline" icon="x" @click="$emit('close')">关闭</UiButton></template>
     </SideDrawer>
   `,
 }

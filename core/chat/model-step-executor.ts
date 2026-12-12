@@ -8,7 +8,7 @@ import type { ModelChannel, ModelHostedToolCall, ModelMessage, ModelSearchSource
 import { explainToolPolicy } from "../../tools/access/policy.js"
 import type { ToolDefinition } from "../../tools/support/tool-contract.js"
 import type { ArtifactContext } from "../../tools/support/artifact-store.js"
-import { getToolCommon, isToolEnabledByConfig, resolveToolExecutionPolicy } from "../../tools/support/contract.js"
+import { getToolCommon, isToolEnabledByConfig } from "../../tools/support/contract.js"
 import { toolRegistry, type RegistryExecutionContext } from "../../tools/support/registry.js"
 import { isPersonaPunishmentConversation } from "../../tools/access/persona-punishment-policy.js"
 import { createExecutionRuntime } from "../../tools/support/execution-runtime.js"
@@ -29,7 +29,6 @@ import {
   buildAutomaticDeliveryContinuationMessages,
   buildMediaDeliveryCorrectionMessages,
   buildMediaSelectionCorrectionMessages,
-  buildSearchDeliveryMessages,
   buildToolLimitFinalizationMessages,
   emptyUsage,
   hasSuccessfulMediaDelivery,
@@ -101,11 +100,8 @@ function toolDefinitions(value: unknown[]): ToolDefinition[] {
   return value as ToolDefinition[]
 }
 
-const searchToolNamePattern = /(?:^|[_:./-])(?:search|find|lookup|query|retrieve|recommend)(?:[_:./-]|$)/i
-const searchActionPattern = /^(?:search|find|lookup|query|recommend|搜索|检索|查找|查询|推荐)$/i
 const searchIntentPattern = /(?:搜索|搜一下|搜一搜|搜个|搜些|检索|查找|查一查|查询|帮我查|找一下|找一个|找个|找些|找几|找张|找段|找部|推荐|search|find|look\s*up|lookup|retrieve|recommend)/i
 const currentLookupIntentPattern = /(?:看看|看下|看一下).{0,16}(?:今天|今日|最新|实时|当前|现在|价格|行情|新闻|天气|汇率)/i
-const searchDescriptionPattern = /(?:搜索|检索|查找|查询|推荐|\bsearch(?:es|ing)?\b|\bfind\b|\blookup\b|\bretriev(?:e|al)\b|\brecommend(?:s|ation)?\b)/i
 const mediaSendNegationPattern = /(?:不要|别|无需|不用|暂不|先不).{0,8}(?:发|发送|send)/i
 const imageSearchActionPattern = /(?:搜索|搜(?:一下|一搜|个|些|几|张|两张)?|查找|找(?:一下|个|些|几|张|两张)?|推荐|search|find|look\s*up)/i
 const imageSearchTargetPattern = /(?:图片|图像|照片|表情包|表情图|梗图|壁纸|头像|贴纸|动图|gif|images?|pictures?|photos?|memes?|stickers?)/i
@@ -142,33 +138,6 @@ function toolAutoDelivery(name: unknown): UnknownRecord {
 
 function usesAutomaticMessageSend(name: unknown): boolean {
   return text(toolAutoDelivery(name).via) === "message_send"
-}
-
-function normalizedToolName(value: unknown): string {
-  return text(value).replace(/([a-z0-9])([A-Z])/g, "$1_$2")
-}
-
-function isSearchToolTrace(trace: UnknownRecord, prompt: string): boolean {
-  if (text(trace.status) !== "ok") return false
-  if (record(trace.metadata).artifactReferenceOnly === true) return false
-  if (record(trace.metadata).backgroundSilent === true) return false
-  const name = text(trace.name).trim()
-  if (!name || name === "tool_search" || hasSuccessfulMediaDelivery([trace])) return false
-  if (usesAutomaticMessageSend(name) && text(record(trace.arguments).action).toLowerCase() === "search") return false
-  const tool = toolRegistry.get(name)
-  if (!tool) return searchToolNamePattern.test(normalizedToolName(name))
-  const common = getToolCommon(tool)
-  const args = record(trace.arguments)
-  const toolRecord = record(tool)
-  const tags = Array.isArray(common.tags) ? common.tags.map(text) : []
-  if (tags.some(tag => ["search", "retrieval", "web-search"].includes(tag.toLowerCase()))) return true
-  if (["search", "retrieval", "web-search"].includes(text(common.category).toLowerCase())) return true
-  if (searchDescriptionPattern.test(`${text(common.description)} ${text(common.descriptionZh)}`)) return true
-  if ([name, toolRecord.originalName].some(candidate => searchToolNamePattern.test(normalizedToolName(candidate))) || searchActionPattern.test(text(args.action).trim())) return true
-  const effect = resolveToolExecutionPolicy(tool, args).execution.effect
-  return searchIntentPattern.test(prompt)
-    && common.category !== "discovery"
-    && (effect === "read" || (common.source === "mcp" && effect === "unknown"))
 }
 
 function applyRuntimeToolIntent(toolCalls: UnknownRecord[] = [], prompt: string): UnknownRecord[] {
@@ -298,7 +267,7 @@ function inferredContextHint(message: unknown, index: number, messages: readonly
   if (role === "tool") return { source: "tool-result", label: contextSourceLabels["tool-result"] }
   if (role === "assistant" && messageToolCallIds(message).length) return { source: "model-decision", label: contextSourceLabels["model-decision"] }
   const content = messageContentText(message)
-  if (role === "user" && /^【(?:工具收束|工具循环继续|媒体发送纠正|媒体选择纠正|搜索结果统一发送)/.test(content)) {
+  if (role === "user" && /^【(?:工具收束|工具循环继续|媒体发送纠正|媒体选择纠正)/.test(content)) {
     return { source: "runtime-instruction", label: contextSourceLabels["runtime-instruction"] }
   }
   if (role === "user" && index === [...messages].map(item => text(record(item).role)).lastIndexOf("user")) {
@@ -845,11 +814,6 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
   let mediaDirectOutputDetected = false
   let mediaResourceSeen = false
   let toolFinalizationRequired = false
-  let searchDeliveryRequired = false
-  let searchDeliveryAttempted = false
-  let searchDeliveryStatus = "not-needed"
-  let searchDeliveryExtraRoundsUsed = 0
-  let searchCorrectionOffered = false
   let pendingMessageAppendParts: UnknownRecord[] = []
   let deliveredReplyText = ""
   const recordModelCall = (current: typeof response, options: { observeTurn?: boolean; updateState?: boolean; logTrace?: UnknownRecord; modelCallId?: string; parentToolId?: string } = {}): void => {
@@ -1017,17 +981,7 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
     return result
   }
 
-  const canExecuteToolRound = (): boolean => {
-    if (response.stopReason !== "tool_calls" || !response.toolCalls?.length) return false
-    if (toolRounds < maxToolRounds) return true
-    if (!searchDeliveryRequired || searchDeliveryStatus !== "required") return false
-    return searchDeliveryExtraRoundsUsed < 2
-      && response.toolCalls.every(call => call.name === "message_send")
-  }
-
-  while (canExecuteToolRound()) {
-    const completingSearchDelivery = searchDeliveryRequired && searchDeliveryStatus === "required"
-    if (toolRounds >= maxToolRounds) searchDeliveryExtraRoundsUsed++
+  while (response.stopReason === "tool_calls" && response.toolCalls?.length && toolRounds < maxToolRounds) {
     toolRounds++
     executionRuntime.state.turnCount = toolRounds
     const selectedToolCalls = hasAgentContext
@@ -1059,18 +1013,9 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
     const traces = [...requestedTraces, ...automaticDeliveryTraces]
     toolChain.push(...traces)
     toolsUsed.push(...traces.map(item => text(item.name)))
-    const searchesNeedingModelDelivery = requestedTraces.some(item => isSearchToolTrace(item, text(prompt)) && !hasMessageSendPlan(item))
-    if (searchesNeedingModelDelivery) {
-      searchDeliveryRequired = true
-      searchDeliveryStatus = "required"
-    }
     const partialDelivery = traces.some(item => text(record(item.metadata).receiptStatus) === "partial")
     if (partialDelivery) agentTurn.requestFinalReply(true)
-    if (traces.some(item => item.name === "message_send")) {
-      searchDeliveryAttempted = true
-      searchDeliveryStatus = partialDelivery ? "partial" : hasSuccessfulMediaDelivery(traces) ? "sent" : "failed"
-      if (hasSuccessfulMediaDelivery(traces)) pendingMessageAppendParts = []
-    }
+    if (traces.some(item => item.name === "message_send") && hasSuccessfulMediaDelivery(traces)) pendingMessageAppendParts = []
     if (traces.some(item => number(record(item.metadata).mediaPartCount) > 0)) mediaResourceSeen = true
     const hasPendingQuota = traces.some(item => item.status === "ok" && number(item.remainingCount) > 0 && record(item.metadata).background !== true)
     const hasPendingActionQuota = traces.some(item => item.status === "ok"
@@ -1110,8 +1055,6 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
       break
     }
     if (automaticDeliveryTraces.length && hasSuccessfulMediaDelivery(automaticDeliveryTraces)) {
-      searchDeliveryAttempted = true
-      searchDeliveryStatus = partialDelivery ? "partial" : "sent"
       // 只有统一 message_send 返回成功回执后，才把模型可见的表情包选择
       // 计入日常定格的冷却、配额和持久去重状态。
       for (const trace of requestedTraces) {
@@ -1129,7 +1072,6 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
       && hasSuccessfulMediaDelivery(automaticDeliveryTraces)
       && agentTurn.state.finalReplyRequired !== true
       && !hasPendingActionQuota
-      && !searchesNeedingModelDelivery
       && requestedTraces.every(trace => hasMessageSendPlan(trace) || trace.requiresFinalReply === false)
     if (mixedAutomaticBatchCanFinishSilently) {
       singleAsyncToolCompleted = true
@@ -1139,15 +1081,11 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
     }
     // 投递完成即收束，但仅限本轮只有这一个工具的情况：多工具轮次里其余
     // 工具的结果还没回到模型，提前 break 会让最终回复基于不完整信息生成。
-    const modelAnswerDelivered = requestedTraces.length === 1
-      && !partialDelivery
-      && requestedTraces[0].name === "message_send"
-      && completingSearchDelivery
     if (traces.length === 1
       && hasSuccessfulMediaDelivery(traces)
       && traces[0].requiresFinalReply === false
-      // 仅明确的搜索结果投递可以履行回复义务；普通文字不能推断为最终答复。
-      && (agentTurn.state.finalReplyRequired !== true || modelAnswerDelivered)) {
+      // 自动投递要求自然续答时，不因媒体回执提前结束。
+      && agentTurn.state.finalReplyRequired !== true) {
       singleAsyncToolCompleted = true
       beginFinalization("MEDIA_DELIVERY_COMPLETED")
       response = { ...response, text: "", toolCalls: [] }
@@ -1165,38 +1103,19 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
       response = { ...response, text: "", toolCalls: [] }
       break
     }
-    const pendingSearchDelivery = searchDeliveryRequired && searchDeliveryStatus === "required"
-    const allowSearchCorrection = pendingSearchDelivery && !searchCorrectionOffered && toolRounds < maxToolRounds
-      && requestedTraces.some(item => ["web_search", "knowledge_manage"].includes(text(item.name))
-        && item.effect === "read" && isSearchToolTrace(item, text(prompt)))
-    if (allowSearchCorrection) searchCorrectionOffered = true
-    const phase = pendingSearchDelivery ? "search-delivery" : "after-tools"
-    const nextMessages = pendingSearchDelivery
-      ? buildSearchDeliveryMessages(workingMessages, allowSearchCorrection)
-      : agentTurn.state.finalReplyRequired
-        ? buildAgentLoopContinuationMessages(workingMessages)
-        : workingMessages
+    const phase = "after-tools"
+    const nextMessages = agentTurn.state.finalReplyRequired
+      ? buildAgentLoopContinuationMessages(workingMessages)
+      : workingMessages
     const boundedMessages = await budgeted(nextMessages, phase)
-    const recoveryNextMessages = pendingSearchDelivery
-      ? buildSearchDeliveryMessages(workingRecoveryMessages, allowSearchCorrection)
-      : agentTurn.state.finalReplyRequired
-        ? buildAgentLoopContinuationMessages(workingRecoveryMessages)
-        : workingRecoveryMessages
+    const recoveryNextMessages = agentTurn.state.finalReplyRequired
+      ? buildAgentLoopContinuationMessages(workingRecoveryMessages)
+      : workingRecoveryMessages
     const boundedRecoveryMessages = adapter.protocol === "responses"
       ? await budgeted(recoveryNextMessages, `responses-recovery-${phase}`)
       : boundedMessages
     await executionRuntime.waitForNextRound(requestSignal)
-    const availableAfterTools = currentTools()
-    const forcedToolName = pendingSearchDelivery && !allowSearchCorrection ? "message_send" : ""
-    const afterTools = forcedToolName
-      ? availableAfterTools.filter(tool => tool.name === forcedToolName)
-      : allowSearchCorrection ? availableAfterTools.filter(tool => ["message_send", "web_search", "knowledge_manage"].includes(tool.name)) : availableAfterTools
-    if (forcedToolName && !afterTools.length) {
-      searchDeliveryStatus = "unavailable"
-      response = { ...response, text: "搜索结果无法发送：message_send 当前未启用或没有权限。", toolCalls: [] }
-      break
-    }
-    if (searchDeliveryRequired) searchDeliveryAttempted = true
+    const afterTools = currentTools()
     agentTurn.beginModelDecision()
     conversationLog.modelRequest(root, {
       channel: channel.id,
@@ -1214,7 +1133,6 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
       messages: modelMessages(boundedMessages),
       ...(adapter.protocol === "responses" ? { replayMessages: modelMessages(boundedRecoveryMessages) } : {}),
       tools: toolDefinitions(afterTools),
-      toolChoice: forcedToolName ? { type: "function", name: forcedToolName } : allowSearchCorrection ? "required" : undefined,
       event: options.e,
       maxTokens,
       signal: requestSignal,
@@ -1269,11 +1187,6 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
 
   const requiresFinalReply = !singleAsyncToolCompleted
   let responseText = text(response.text).trim()
-  if (searchDeliveryRequired && !hasSuccessfulMediaDelivery(toolChain) && !response.toolCalls?.length && searchDeliveryStatus !== "unavailable") {
-    searchDeliveryStatus = searchDeliveryAttempted ? "model-did-not-send" : "not-attempted"
-    response = { ...response, text: "搜索结果未能通过 message_send 发送，请稍后重试。", toolCalls: [] }
-    responseText = text(response.text).trim()
-  }
   const directMediaCodes = findUnsupportedMediaCQCodes(responseText)
   mediaDirectOutputDetected = directMediaCodes.length > 0
   // 纠正只在一个客观信号下触发：模型把媒体 CQ 码当成普通文字输出了。
@@ -1486,9 +1399,6 @@ export async function runModelStepWithChannelInternal(options: ModelStepOptions 
     mediaDirectOutputDetected,
     mediaDeliveryRequired: mediaResourceSeen,
     mediaCandidateSeen: mediaResourceSeen,
-    searchDeliveryRequired,
-    searchDeliveryAttempted,
-    searchDeliveryStatus,
     toolDeduplicated: toolChain.some(item => item.deduplicated === true),
     toolRounds,
     toolsUsed: [...new Set(toolsUsed)],

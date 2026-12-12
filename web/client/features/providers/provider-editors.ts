@@ -115,14 +115,14 @@ export const AddChannelForm = {
           <Field label="Base URL" v-model="draft.baseURL" placeholder="https://api.openai.com/v1" tip="官方兼容端点通常填到 /v1 即可；不要把具体接口路径拼进去。" />
           <Field label="API Key" type="password" v-model="draft.apiKey" placeholder="sk-..." tip="仅保存在本地插件配置中，用于该渠道的统一鉴权。" />
         </div>
-        <div class="hint-banner ok"><Icon name="info" :size="14" /><span>这里只保存渠道连接。模型用途、协议和能力在“导入新模型”时选择。</span></div>
+        <HintBanner tone="ok" icon="info">这里只保存渠道连接。模型用途、协议和能力在“导入新模型”时选择。</HintBanner>
       </div>
       <Collapse title="高级扩展" :hint="endpointPreset">
         <Field label="额外 Headers JSON" type="textarea" :rows="4" v-model="draft.headers" hint="仅在网关要求附加请求头时填写；普通 OpenAI / Gemini / Claude 不需要展开。" />
       </Collapse>
       <div class="action-bar">
-        <button class="btn outline" type="button" @click="applyTemplate()"><Icon name="sparkles" :size="14" />重置为模板</button>
-        <button class="btn primary" type="button" :disabled="saving" @click="save"><Icon name="plus" :size="14" :class="{ 'icon-spin': saving }" />{{ saving ? "保存中..." : "新增渠道" }}</button>
+        <UiButton variant="outline" icon="sparkles" @click="applyTemplate()">重置为模板</UiButton>
+        <UiButton variant="primary" icon="plus" :busy="saving" @click="save">{{ saving ? "保存中..." : "新增渠道" }}</UiButton>
       </div>
     </Panel>
   `,
@@ -183,7 +183,7 @@ export const ProviderEditor = {
         <Field label="额外 Headers JSON" type="textarea" :rows="5" v-model="draft.headers" />
       </Collapse>
       <div class="row row-end">
-        <button class="btn primary small" type="button" :disabled="saving" @click="save"><Icon name="save" :size="14" :class="{ 'icon-spin': saving }" />{{ saving ? "保存中..." : "保存供应商" }}</button>
+        <UiButton variant="primary" small icon="save" :busy="saving" @click="save">{{ saving ? "保存中..." : "保存供应商" }}</UiButton>
       </div>
     </div>
   `,
@@ -421,15 +421,12 @@ export const ModelEditor = {
           <Field label="Embedding 超时（毫秒）" type="number" v-model="draft.embeddingTimeoutMs" />
         </div>
         <div class="action-bar compact">
-          <button class="btn small outline" type="button" @click="applyBgePreset"><Icon name="sparkles" :size="14" />套用 BGE-M3 预设</button>
+          <UiButton variant="outline" small icon="sparkles" @click="applyBgePreset">套用 BGE-M3 预设</UiButton>
         </div>
         <Field label="Embedding Params JSON" type="textarea" :rows="3" v-model="draft.embeddingParams" tip="网关要求额外字段时填写；普通 BGE-M3 接口保持 {}。" />
       </Collapse>
       <div class="action-bar compact">
-        <button class="btn small outline" type="button" :disabled="loadingModels" @click="fetchModels">
-          <Icon :name="loadingModels ? 'activity' : 'refresh'" :size="14" :class="{ 'icon-spin': loadingModels }" />
-          {{ loadingModels ? "拉取中..." : "从 Provider 拉取模型" }}
-        </button>
+        <UiButton variant="outline" small :icon="loadingModels ? 'activity' : 'refresh'" :busy="loadingModels" @click="fetchModels">{{ loadingModels ? "拉取中..." : "从 Provider 拉取模型" }}</UiButton>
       </div>
       <div v-if="fetchedModels.length" class="model-picker">
         <div class="row">
@@ -484,7 +481,7 @@ export const ModelEditor = {
         <Field label="Params JSON" type="textarea" v-model="draft.params" tip="给这个模型追加私有请求参数，比如特定温度、max_tokens 或供应商私有扩展字段。推理等级优先走上面的统一配置。" />
       </Collapse>
       <div class="row row-end">
-        <button class="btn primary small" type="button" :disabled="saving || reasoningLoading || Boolean(reasoningError)" @click="save"><Icon name="save" :size="14" :class="{ 'icon-spin': saving }" />{{ saving ? "保存中..." : "保存模型参数" }}</button>
+        <UiButton variant="primary" small icon="save" :busy="saving" :disabled="reasoningLoading || Boolean(reasoningError)" @click="save">{{ saving ? "保存中..." : "保存模型参数" }}</UiButton>
       </div>
     </div>
   `,

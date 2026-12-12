@@ -144,7 +144,7 @@ export const ProviderImportDialog = {
   template: `
     <Dialog :open="open" size="lg" :title="'导入模型 · ' + (provider?.name || '')" @close="$emit('close')">
       <div class="pv-import">
-        <div class="pv-import-section">
+        <div class="list">
           <RadioGroup v-model="purpose" :options="MODEL_PURPOSE_OPTIONS" variant="cards" label="模型用途" />
         </div>
         <div v-if="purpose === 'image' || purpose === 'chat'" class="form-grid dense">
@@ -152,12 +152,10 @@ export const ProviderImportDialog = {
           <Field label="流式响应" type="select" :options="INHERIT_BOOL_OPTIONS" v-model="stream" tip="留空继承全局；图片流需要上游支持。" />
         </div>
 
-        <div class="pv-import-section">
+        <div class="list">
           <div class="pv-import-toolbar">
             <SearchInput v-model="query" placeholder="筛选模型" />
-            <button class="btn small outline" type="button" :disabled="loading" @click="fetchModels">
-              <Icon name="refresh" :size="13" :class="{ 'icon-spin': loading }" />{{ loading ? '获取中' : '重新获取' }}
-            </button>
+            <UiButton variant="outline" small icon="refresh" :icon-size="13" :busy="loading" @click="fetchModels">{{ loading ? '获取中' : '重新获取' }}</UiButton>
           </div>
           <div class="pv-import-list" :class="{ 'is-loading': loading }">
             <div v-if="filtered.length" class="pv-import-head">
@@ -177,10 +175,8 @@ export const ProviderImportDialog = {
       </div>
       <template #footer>
         <span class="pv-import-count">{{ newCount ? ('已选 ' + newCount + ' 个') : '未选择模型' }}</span>
-        <button class="btn outline" type="button" @click="$emit('close')">取消</button>
-        <button class="btn primary" type="button" :disabled="importing || !newCount" @click="importModels">
-          <Icon name="download" :size="14" :class="{ 'icon-spin': importing }" />{{ importing ? '导入中…' : '导入' }}
-        </button>
+        <UiButton variant="outline" @click="$emit('close')">取消</UiButton>
+        <UiButton variant="primary" icon="download" :busy="importing" :disabled="!newCount" @click="importModels">{{ importing ? '导入中…' : '导入' }}</UiButton>
       </template>
     </Dialog>
   `,

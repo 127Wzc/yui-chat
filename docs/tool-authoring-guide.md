@@ -31,10 +31,14 @@
 import type { ToolExecutionContext } from "../support/tool-contract.js"
 
 type Args = Record<string, unknown>
+const exampleRows = [{ id: "demo", title: "Example record" }]
 
 export class ExampleLookupTool {
   name = "example_lookup"
   source = "builtin"
+  category = "utility"
+  risk = "low"
+  policy = {}
   description = "Look up one example record. Use when the user asks for current example data. Do not use it to modify records. This operation is read-only."
   deferLoading = true
   tags = ["lookup", "example"]
@@ -57,7 +61,8 @@ export class ExampleLookupTool {
   async execute(args: Args = {}, context: ToolExecutionContext = {}) {
     const query = String(args.query || "").trim()
     const limit = Math.max(1, Math.min(Number(args.limit || 5), 10))
-    const rows = await lookup(query, { limit, signal: context.agent?.signal })
+    context.agent?.signal?.throwIfAborted()
+    const rows = exampleRows.filter(row => row.title.includes(query)).slice(0, limit)
     return { query, results: rows }
   }
 }
@@ -158,11 +163,9 @@ parameters = {
 | `timeoutMs` | 1000–600000 | 工具级总超时；网络调用仍应接收取消信号并使用更短的客户端超时。 |
 | `backgroundSilent` | boolean | 默认关闭。开启后入队即返回，不等待、不发开始或失败提示、不提前结束主对话。适合可丢弃的表情包、贴表情等动作。 |
 
-管理台所有内置、Custom 和 MCP 工具行提供“配置”。配置按影响范围组织为：全局工具限制 → 服务或 Custom 扩展范围默认 → 单工具 → 已声明动作。执行策略组件共用居中弹窗；有专属配置时默认展示“工具专属”；详情页仅查看能力信息，渲染与其他设置均跳转同一配置弹窗，其余设置通过顶部“执行与回复、调用控制、高级设置”页签分类展示，不再叠加折叠层。只有允许有限重试时才显示最多尝试次数（包含首次）；次数、轮询、查询并行和自动投递续答分别依赖工具已声明的能力。依赖当前模型上下文的工具不提供后台执行切换。
+`tools.behavior` 的 `mcpServers`、`customPackages`、`tools` 保存稀疏覆盖：范围级 `values` → 工具级 `values` → 单工具 `actions` 中已声明动作的执行字段。未覆盖沿用工具原声明，MCP 的 `execution`、`toolPolicies` 仍构成原始默认；展示默认值不回写。范围覆盖适用于后续新增工具，但仅作用于受支持字段；恢复默认只移除本层覆盖，不改连接、名单、权限或源码。新调用经 Registry 读取当前设置，已运行任务不重做。
 
-`tools.behavior` 的 `mcpServers`、`customPackages` 和 `tools` 保存稀疏管理覆盖；每个目标使用 `values`，单工具还可使用 `actions`。不修改时沿用现有代码及 MCP 原始配置的生效默认值，不把展示的默认值重新保存。范围设置覆盖工具原始声明，单工具覆盖优先，动作覆盖执行字段优先；它不改写 MCP 连接、开放名单、权限或扩展源码。MCP 原有 `execution`/`toolPolicies` 仍按既有规则构成原始默认声明。修改范围设置会影响后续新增工具，但只对具备相应能力的字段生效；恢复范围默认会移除该范围的覆盖，不清除其他层级。所有新调用通过 Registry 读取当前设置，已运行任务不重做。
-
-批量配置先选择工具，再选择修改项，仅更新各目标当前能力支持的选中项，不修改其他设置或启用工具；清除已有覆盖不受能力条件限制。单工具可按项恢复默认，也可清除该工具的全部执行管理覆盖及此前未保存的动作草稿；恢复后新编辑的动作仍可单独设置。动作支持独立恢复，不清除工具级草稿。切换分类保留独立草稿，关闭未保存表单会提示，保存期间锁定输入，渲染专属设置同时锁定外层分类切换与关闭，失败保留草稿。未修改的保存不发送请求；工具变量和 Skill 变量直接复用写接口的脱敏结果，不重复读取列表或详情。全局预算和后台队列默认值保存不刷新工具目录，只有可见性或来源开关变化才刷新一次；外层角色权限预览仅在工具目录、启停或权限策略变化时查询，同一份数据的并发查询共用请求，失败后可重试，普通变量、执行策略和预算保存不触发查询；Skill 写入复用刷新结果，仅声明独立队列的工具变量修改才触发队列刷新。渠道、运行变量和已有独立队列仍在工具专属设置中管理、单独保存；密钥继续脱敏回显。Skill 仅配置已声明运行变量，复用变量表单，不提供工具执行策略。
+管理台表单、批量覆盖与保存交互见[工具执行配置](operations.md#工具执行配置)。
 
 全局工具设置提供后台队列默认值，默认每队列并发 4、等待 50、完成状态保留 24 小时，不表示插件总并发上限；生图仍使用按图片模型隔离的专属队列（默认并发 1、等待 3）。前台查询只有同轮全部工具为只读且允许并行时才并行。Custom 编辑器保留源码默认声明和高级执行 JSON，日常运行调整使用工具行配置；没有 `action` 参数时不显示源码的按 action 覆盖。
 
@@ -313,7 +316,7 @@ return {
 
 约束：
 
-- `autoDelivery` 默认空；系统任务、后台任务和单纯投递工具不要声明。
+- `autoDelivery` 默认空，仅生成投递计划的工具声明；已经由 Registry 完成发送的工具不再声明，避免重复发送。静默后台发图使用[执行策略](#5-执行策略)中的 `continueConversation: false` 配置，仍经 Registry 授权投递。
 - `message_send` 只负责发送，不能在它上面设置 `continueConversation`。
 - 不要在计划中携带固定 `finalReply`。`continueConversation: true` 会锁存“本次请求最终必须回复”，但不会把当前工具轮强行当成最终轮；模型仍可继续调用后续工具。
 - 同轮多个计划按模型调用顺序合并成一次投递。任一计划为 `true`，整次请求最终只回复一次；正常工具循环已经产生的最终文本会直接复用，只有最终返回空文本或 `<EMPTY>` 时才补一次无工具的人格收束。全部为 `false` 且其它工具也允许静默时才静默。
@@ -340,7 +343,9 @@ flowchart TD
   M -->|end_turn 且有文本| C[completed<br/>复用为唯一最终回复]
   M -->|end_turn 且允许静默| S[completed_silent]
   M -->|空文本且必须回复| F[finalizing<br/>一次性无工具收束]
-  M -->|达到工具轮次或输出上限| F
+  M -->|达到工具轮次上限| F
+  M -->|max_tokens| X[保留已有文本并附截断说明<br/>丢弃工具块，不再请求模型]
+  X --> C
   F -->|有文本| C
   F -->|仍为空或失败| S
 ```
@@ -363,6 +368,8 @@ flowchart TD
 - 工具返回模型后，运行时注入一条很短的循环指令：未完成就继续调用工具，完成就输出唯一自然回复。模型正常收尾时直接复用该文本，因此常规路径不会增加额外模型请求。
 - `continueConversation` 是 Turn 级锁存值。同轮或后续轮只要出现一个 `true`，最终必须有一条自然回复；`false` 不能覆盖它。只有模型最终返回空文本或 `<EMPTY>` 才允许一次无工具恢复，恢复后不再循环。
 
+检索结果直接回传模型，沿用正常工具循环：需要后续操作时继续发现并调用已授权工具，只需回答资料时正常输出文字，不强制调用 `message_send`。检索、发现、纠正和执行共用普通轮次与调用额度；预算耗尽后按原流程收束，不增加发送专用轮次。显式发送和自动媒体投递仍通过 Registry 的 `message_send`；来源附加计划仅随实际工具投递使用，不为单独发送来源强制追加调用。工具定义和检索正文均不构成操作授权。
+
 ### 7.2 聚合搜索工具与渠道适配
 
 同一类搜索能力优先保持一个模型工具，由运行时配置选择具体渠道，避免把每个供应商都注入成独立工具：
@@ -372,7 +379,24 @@ flowchart TD
 - 渠道开关、顺序、回退、超时和结果上限放在 `tools.builtin.*`；供应商密钥放在工具 `configSchema` 并标记 `secret: true`。不要把密钥、内部端点或管理员选项放入模型参数。
 - 新渠道应实现现有渠道函数的输入输出形态，再加入允许值、默认配置、校验、Web 设置、诊断和回归；不要新增一个同义模型工具。
 
-`render_image` 统一使用 `format` 与 `data.content`，格式为 `auto`、`html`、`markdown`、`mindmap`、`text`；数学公式和 Mermaid 属于 Markdown。各格式共用工具权限与统一主题，不再提供独立 HTML 工具或开关。帮助图、聊天卡片、会话列表、函数图、词云和动态面板仍为内部场景。工具引擎由 `response.render.engine` 控制，系统引擎由 `response.render.system.engine` 控制，选项统一为 HTML / SVG；HTML 内容固定使用 HTML，不回退 SVG。图片即时生成，不保存渲染缓存。URL 截图保留独立权限与 `response.render.url.enabled` 开关。函数表达式由受限解析器计算，禁止使用 `eval`。
+渲染格式、用法及权限见[统一图片渲染](builtin-tools.md#统一图片渲染)。内部帮助图、聊天卡片、会话列表、函数图、词云和动态面板不注册为模型工具。工具引擎由 `response.render.engine` 选择，系统引擎由 `response.render.system.engine` 选择（HTML / SVG）；HTML 内容固定使用 HTML，不回退 SVG。图片即时生成，不保存渲染缓存。函数表达式使用受限解析器，禁止 `eval`。
+
+### 日常定格渠道契约
+
+其它图库只需注册一个只读工具，并在公共工具声明或 MCP 工具策略中加入 `stickerExpressionChannel`。除了契约版本外，还可以声明 `inputMapping`、`fixedArguments` 和 `outputMapping`，无需修改日常定格协调层即可切换主渠道和回退渠道。例如：
+
+```json
+{
+  "version": 1,
+  "input": "keyword-tags-count",
+  "output": "images",
+  "readOnly": true,
+  "inputMapping": { "keyword": "query", "tags": "labels", "count": "limit" },
+  "outputMapping": { "candidatesPath": "data.items", "urlField": "image_url" }
+}
+```
+
+协调器通过 Registry 调用符合契约的只读工具；渠道只负责参数/候选映射，意图、概率、冷却、去重和投递由人格层处理。用户启用与默认值见[日常定格渠道](builtin-tools.md#日常定格渠道)。
 
 ## 8. 权限、宿主与网络边界
 
@@ -382,6 +406,16 @@ flowchart TD
 - 网络工具接收 `context.agent.signal`，并把它传给 HTTP 客户端。
 - Custom 工具只能通过 Manifest 的 `frameworkResources` 获取声明过的宿主文件，详见 [Custom 框架资源](custom-framework-resources.md)。不要拼接绝对路径或导入旧插件业务代码。
 - 凭证只能来自 `context.toolConfig` 等受控运行配置，不能进入 description、日志、错误上下文、URL 或工具返回正文。
+
+### 跨框架指令执行器
+
+`core/runtime/command-executor.ts` 定义轻量执行器契约与注册表，框架标识复用指令知识的 `CommandFramework`。当前仅由 `host-runtime.ts` 注册 `yunzai` 的原生分发执行器，现有 `hostRuntime.executeCommand()` 仍固定选择该执行器；AstrBot、GSCore 没有注册实现，调用会返回 `COMMAND_EXECUTOR_UNAVAILABLE`，不会降级到 TRSS 或把知识检索支持当作执行支持。diagnostics 的 `tools.commandExecution.executors` 展示各框架是否已注册及接入方式，注册状态不代表远端连接或业务执行成功。
+
+执行器支持声明 `native-dispatch` 或 `source-hook`。后续可以在目标框架源码、插件或运行时扩展入口接入原始事件，通过 `CommandExecutorRegistry.register()` 注册受信执行函数；该函数接收所属框架自己的原始上下文或受信引用，不要求伪造 TRSS 的 `e`。模型仍只提交 `command`，框架必须由后端真实会话或已验证的连接绑定选择，不能从命令文本、知识条目或模型参数猜测。当前没有其他框架的事件入口、进程桥接或远端执行接口。
+
+源码 hook 的接入契约：执行器自行核验原始事件与账号、用户、会话归属，将真实调用者投影为后端权限上下文，调用 `beforeDispatch()` 重新检查工具和用户授权；在实际分发前调用一次 `markDispatched()`，然后进入所属框架的真实指令处理链，保留其规则匹配、优先级、启停、上下文及权限检查。注册表拒绝未授权的派发标记、重复标记和与标记不一致的回执；它不替代各框架的身份核验、重复请求防护和派发后取消处理。执行器不得把跨框架用户 ID 当成同一身份，也不得以直接调用任意处理函数绕过原框架授权。
+
+执行器只由受信后端代码注册；不提供模型指定源码路径、导出名或动态执行代码的入口。若通过 Custom 接入，仍遵守已声明的 `frameworkResources` 边界。未知或未接入框架不派发，注册冲突不覆盖已有执行器；卸载通过注册时返回的清理函数撤销。回执只描述分发、实际观察到的回复及真实消息 ID，不推断业务成功，不跨框架自动重试。
 
 ## 9. Custom Tool 包
 

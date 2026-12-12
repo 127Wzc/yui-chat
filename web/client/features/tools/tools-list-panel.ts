@@ -134,14 +134,14 @@ export const ToolListPanel = {
                     <span v-if="tool.name === 'dispatch_subagent' && !subAgentEnabled" class="badge risk-medium" title="工具已在列表启用，但需在「模型渠道 · 对话流程 · 子代理」开启后才会真正对 AI 生效">待开启子代理</span>
                   </template>
           <template #actions="{ item: tool }"><div class="capability-row-actions">
-                      <button class="btn small outline" type="button" title="查看工具详情" @click="openToolDetail(tool)"><Icon name="info" :size="13" />查看</button>
-                      <button v-if="toolSource(tool) === 'custom'" class="btn small outline" type="button" title="编辑 Custom 工具" @click="openToolDetail(tool, 'edit')"><Icon name="pencil" :size="13" />编辑</button>
+                      <UiButton variant="outline" small icon="info" :icon-size="13" title="查看工具详情" @click="openToolDetail(tool)">查看</UiButton>
+                      <UiButton v-if="toolSource(tool) === 'custom'" variant="outline" small icon="pencil" :icon-size="13" title="编辑 Custom 工具" @click="openToolDetail(tool, 'edit')">编辑</UiButton>
                       <BehaviorConfigButton :target="{scope: 'tools', id: tool.name}" />
                     </div>
                     <Switch :model-value="tool.enabled" @update:model-value="toggleTool(tool.name, $event)" />
                   </template>
           <template #roles="{ item }"><CapabilityRoleButtons :id="item.name" /></template>
-          <template #empty-actions><button v-if="!allTools.length" class="btn small outline" @click="reloadTools">刷新列表</button></template>
+          <template #empty-actions><UiButton v-if="!allTools.length" variant="outline" small @click="reloadTools">刷新列表</UiButton></template>
         </CapabilityList>
       </div>
     </Panel>

@@ -430,6 +430,7 @@ function normalizeConfig(config: Config): Config {
   const tools = isObject(config.tools) ? config.tools : null
   if (tools) {
     if (isObject(tools.builtin)) {
+      delete tools.builtin.commandExecution
       if (isObject(tools.builtin.websiteFetch)) delete tools.builtin.websiteFetch.allowPrivateHosts
       if (isObject(tools.builtin.imageSearch)) {
         delete tools.builtin.imageSearch.allowPrivateHosts

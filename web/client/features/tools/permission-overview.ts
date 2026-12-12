@@ -88,14 +88,14 @@ export const PermissionOverview = {
   template: `
     <section class="permission-overview">
       <div class="permission-overview-toolbar">
-        <div class="segmented" aria-label="权限查看方式"><button :class="{ active: mode === 'overview' }" @click="mode = 'overview'">权限总览</button><button :class="{ active: mode === 'query' }" @click="mode = 'query'">权限查询</button></div>
-        <div class="permission-overview-options"><span class="permission-boundary-status active">角色规则 + 用户例外</span><button class="btn small outline permission-difference-toggle" :class="{ active: filter.differences }" :aria-pressed="filter.differences" @click="filter.differences = !filter.differences"><Icon name="sliders" :size="13" />只看角色差异</button></div>
+        <SegmentedControl label="权限查看方式" v-model="mode" :options="[{value:'overview', label:'权限总览'}, {value:'query', label:'权限查询'}]" />
+        <div class="permission-overview-options"><span class="permission-boundary-status active">角色规则 + 用户例外</span><UiButton variant="outline" small class="permission-difference-toggle" icon="sliders" :icon-size="13" :class="{ active: filter.differences }" :aria-pressed="filter.differences" @click="filter.differences = !filter.differences">只看角色差异</UiButton></div>
       </div>
       <div v-if="mode === 'query'" class="permission-context-fields">
-        <label>角色<select v-model="context.role"><option v-for="role in BOUNDARY_ROLE_OPTIONS" :value="role.value">{{ role.label }}</option></select></label>
-        <label>用户 QQ<input v-model="context.userId" placeholder="留空仅验证角色" /></label>
-        <label>群号<input v-model="context.groupId" placeholder="留空使用示例 20001" /></label>
-        <button class="btn primary small" :disabled="busy" @click="queryAccess">{{ busy ? '查询中…' : '查询权限' }}</button>
+        <Field label="角色" type="select" v-model="context.role" :options="BOUNDARY_ROLE_OPTIONS" />
+        <Field label="用户 QQ" v-model="context.userId" placeholder="留空仅验证角色" />
+        <Field label="群号" v-model="context.groupId" placeholder="留空使用示例 20001" />
+        <UiButton variant="primary" small :disabled="busy" @click="queryAccess">{{ busy ? '查询中…' : '查询权限' }}</UiButton>
       </div>
       <p v-if="mode === 'query'" class="muted small">按所选角色模拟群聊权限；用户 QQ 留空时不应用用户例外，群号留空使用示例 20001。查询不会修改权限。</p>
       <CapabilityFilterBar v-model:query="filter.query" v-model:status="filter.status" v-model:category="filter.source" :category-options="[['all','全部来源'],['builtin','内置能力'],['custom','Custom'],['mcp','MCP']]" :status-options="[['all','全部结果'],['blocked','有禁止项'],['override','单独设置']]" :count="rows.length" :total="matrix?.rows?.length || 0" placeholder="搜索能力名称、ID 或限制原因" @reset="reset" />
@@ -107,9 +107,8 @@ export const PermissionOverview = {
           <div class="permission-comparison-row" :class="{ 'single-role': roles.length === 1 }">
             <div class="permission-comparison-copy"><strong>{{ toolDisplayName(item.tool) }}</strong><small>{{ sourceLabel(toolSource(item.tool)) }} · {{ item.tool.name }}</small><CapabilityRisk :tool="item.tool" /><span v-if="!item.tool.enabled" class="badge">未启用</span></div>
             <div v-for="role in roles" :key="role.value" class="permission-decision" :class="{ allowed: item.decisions?.[role.value]?.allowed }" :title="String(item.decisions?.[role.value]?.reason || '符合当前规则')">
-              <select v-if="mode === 'overview'" class="permission-inline-select" :aria-label="toolDisplayName(item.tool) + ' · ' + role.label + '权限'" :value="savedOverride(item.tool.name, role.value)" :disabled="saving || editingBlocked" @change="changeItem(item, role.value, $event)">
-                <option value="default">默认</option><option value="allow">允许</option><option value="deny">禁止</option>
-              </select>
+              <SelectInput v-if="mode === 'overview'" class="permission-inline-select" :aria-label="toolDisplayName(item.tool) + ' · ' + role.label + '权限'" :model-value="savedOverride(item.tool.name, role.value)" :disabled="saving || editingBlocked" @change="changeItem(item, role.value, $event)"
+                :options="[{ value: 'default', label: '默认' }, { value: 'allow', label: '允许' }, { value: 'deny', label: '禁止' }]" />
               <small v-if="pending === item.tool.name + ':' + role.value">保存中…</small>
               <span class="permission-mobile-role">{{ role.label }}</span><span>{{ item.decisions?.[role.value]?.allowed ? '✓ 可用' : '○ 不可用' }}{{ savedOverride(item.tool.name, role.value) !== 'default' ? ' ·' : '' }}</span>
               <small>{{ savedOverride(item.tool.name, role.value) === 'allow' ? '角色允许' : savedOverride(item.tool.name, role.value) === 'deny' ? '角色禁止' : item.tool.common?.defaultRoleLabel || '未单独设置' }}</small>

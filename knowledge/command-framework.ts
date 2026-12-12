@@ -1,6 +1,7 @@
 /** Known framework IDs share the existing source namespace. */
 const names = { yunzai: "TRSS / Yunzai", gscore: "GSCore", astrbot: "AstrBot" } as const
 export type CommandFramework = keyof typeof names
+export const COMMAND_FRAMEWORKS: readonly CommandFramework[] = Object.freeze(Object.keys(names) as CommandFramework[])
 export function commandFramework(value: unknown): CommandFramework | undefined {
   return typeof value === "string" && Object.hasOwn(names,value) ? value as CommandFramework : undefined
 }

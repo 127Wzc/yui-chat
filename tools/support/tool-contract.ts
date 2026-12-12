@@ -132,6 +132,8 @@ export interface ToolExecutionContext {
   execution?: {
     beforeInvoke?: () => unknown | Promise<unknown>
     markDispatched?: () => unknown
+    /** 仅补充本次工具日志，不改变模型入参或工具结果。 */
+    recordMetadata?: (metadata: Record<string, unknown>) => void
     background?: boolean
     operationId?: string
     [key: string]: unknown

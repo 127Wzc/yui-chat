@@ -331,10 +331,9 @@ export const ProvidersTab = {
       </Dialog>
       <ProviderImportDialog :open="showImportDialog" :provider="selectedProvider" :existing-ids="currentProviderModelIds" @close="showImportDialog = false" />
 
-      <header class="ui-page-header">
-        <h2>渠道与模型</h2>
-        <button class="btn primary" type="button" @click="showAddDialog = true"><Icon name="plus" :size="14" />新增渠道</button>
-      </header>
+      <PageHeader title="渠道与模型">
+        <UiButton variant="primary" icon="plus" @click="showAddDialog = true">新增渠道</UiButton>
+      </PageHeader>
 
       <ModelRoutingBuilder :cfg="cfg" :model-names="modelNames" compact />
 
@@ -373,10 +372,8 @@ export const ProvidersTab = {
               <code class="pv-endpoint">{{ selectedProvider.baseURL || "默认端点" }}</code>
             </div>
             <div class="pv-detail-actions">
-              <button class="btn outline small" type="button" :disabled="providerTesting || !selectedProviderChannels.length" @click="testSelectedProvider">
-                <Icon name="play" :size="13" :class="{ 'icon-spin': providerTesting }" />{{ providerTesting ? "测试中" : "测试连接" }}
-              </button>
-              <button class="btn outline small" type="button" @click="openProviderEditor(selectedProvider.name)"><Icon name="pencil" :size="13" />编辑连接</button>
+              <UiButton variant="outline" small icon="play" :icon-size="13" :busy="providerTesting" :disabled="!selectedProviderChannels.length" @click="testSelectedProvider">{{ providerTesting ? "测试中" : "测试连接" }}</UiButton>
+              <UiButton variant="outline" small icon="pencil" :icon-size="13" @click="openProviderEditor(selectedProvider.name)">编辑连接</UiButton>
               <IconButton icon="trash" tone="danger" tip="删除渠道" tip-dir="tip-left" :busy="providerDeleting" @click="requestRemoveProvider(selectedProvider)" />
             </div>
           </div>
@@ -385,7 +382,7 @@ export const ProvidersTab = {
             <div class="pv-models-title">模型<span>{{ providerSummary }}</span></div>
             <div class="pv-models-tools">
               <SearchInput v-if="selectedProviderChannels.length > 5" v-model="modelQuery" placeholder="筛选模型" />
-              <button class="btn small" type="button" @click="showImportDialog = true"><Icon name="download" :size="13" />导入模型</button>
+              <UiButton small icon="download" :icon-size="13" @click="showImportDialog = true">导入模型</UiButton>
             </div>
           </div>
 
@@ -403,26 +400,22 @@ export const ProvidersTab = {
                 </div>
               </div>
               <div class="pv-model-actions">
-                <button v-if="canSetDefault(ch)" class="btn ghost small pv-set-default" type="button" :disabled="channelBusy('default:' + ch.id)" @click="setDefault(ch)">设为默认</button>
+                <UiButton v-if="canSetDefault(ch)" variant="ghost" small class="pv-set-default" :disabled="channelBusy('default:' + ch.id)" @click="setDefault(ch)">设为默认</UiButton>
                 <IconButton icon="play" tip="测试该模型" tip-dir="tip-left" :busy="channelBusy('test:' + ch.id)" @click="testChannel(ch)" />
                 <IconButton v-if="canManage(ch)" icon="pencil" tip="编辑模型" tip-dir="tip-left" @click="openModelEditor(ch.id)" />
                 <IconButton v-if="canManage(ch)" icon="trash" tone="danger" tip="删除模型" tip-dir="tip-left" :busy="channelBusy('remove:' + ch.id)" @click="requestRemoveModel(ch)" />
               </div>
             </li>
           </ul>
-          <div v-else class="pv-empty">
-            <Icon name="cpu" :size="18" />
-            <strong>{{ selectedProviderChannels.length ? "没有匹配的模型" : "还没有模型" }}</strong>
-            <button v-if="!selectedProviderChannels.length" class="btn small" type="button" @click="showImportDialog = true"><Icon name="download" :size="13" />导入模型</button>
-          </div>
+          <EmptyState v-else icon="cpu" :title="selectedProviderChannels.length ? '没有匹配的模型' : '还没有模型'" class="pv-empty">
+            <UiButton v-if="!selectedProviderChannels.length" small icon="download" :icon-size="13" @click="showImportDialog = true">导入模型</UiButton>
+          </EmptyState>
         </section>
       </div>
 
-      <div v-else class="pv-empty is-page">
-        <Icon name="server" :size="20" />
-        <strong>还没有模型渠道</strong>
-        <button class="btn primary" type="button" @click="showAddDialog = true"><Icon name="plus" :size="14" />新增渠道</button>
-      </div>
+      <EmptyState v-else icon="server" title="还没有模型渠道" class="pv-empty is-page">
+        <UiButton variant="primary" icon="plus" @click="showAddDialog = true">新增渠道</UiButton>
+      </EmptyState>
     </div>
   `,
 }

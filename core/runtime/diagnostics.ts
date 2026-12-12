@@ -1,6 +1,7 @@
 import { langfuseReporter } from "../observability/langfuse.js"
 import { installationStore } from "../../extensions/installation/store.js"
 import { actionCommandStatus } from "./host-command-registry.js"
+import { commandExecutors } from "./command-executor.js"
 import { parseActions } from "../actions/contract.js"
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -266,6 +267,7 @@ export async function buildDiagnostics(): Promise<UnknownRecord> {
       registryErrors: toolRegistry.registryErrors || [],
       boundaryAccess: config.tools?.boundaryAccess || {},
       hosted: config.tools?.hosted || {},
+      commandExecution: { enabled: enabledTools.some(tool => tool.name === "command_execute"), matching: "loaded-rules", authorization: "real-user-and-native-plugin", entry: "trusted-chat", dispatch: "trss-native", executors: commandExecutors.list() },
       custom,
       skills,
       mcp,

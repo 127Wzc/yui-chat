@@ -150,10 +150,8 @@ export const LogContextView = {
     <div class="logs-context-view">
       <div class="logs-context-toolbar">
         <div><b>{{ view === 'sources' ? '提示词与上下文来源' : '模型消息顺序' }}</b><span class="muted tiny">{{ view === 'sources' ? '按记录的来源展开，消息编号对应实际顺序' : '保留完整消息顺序，Token 为估算值' }}</span></div>
-        <div class="logs-context-switch" aria-label="上下文展示方式">
-          <button type="button" :aria-pressed="view === 'messages'" @click="view = 'messages'">按消息顺序</button>
-          <button type="button" :aria-pressed="view === 'sources'" @click="view = 'sources'">按来源</button>
-        </div>
+        <SegmentedControl class="logs-context-switch" label="上下文展示方式" v-model="view"
+          :options="[{ value: 'messages', label: '按消息顺序' }, { value: 'sources', label: '按来源' }]" />
       </div>
       <p v-if="display.messages.length && !display.hasSources" class="logs-context-note">此日志未记录来源分类，以下按消息展示，不推断注入类型。</p>
       <div v-if="view === 'sources'" class="logs-prompt-list">
@@ -184,7 +182,7 @@ export const LogContextView = {
           <div class="logs-prompt-body"><div v-if="message.body || message.content" class="logs-rich-content" v-html="renderRichContent(message.content ?? message.body)"></div><details v-if="message.toolCalls" class="logs-inline-json"><summary>工具调用结构</summary><pre>{{ displayText(message.toolCalls) }}</pre></details><p v-if="!message.body && !message.content && !message.toolCalls" class="logs-context-note">消息正文为空。</p><details v-if="developerMode" class="logs-inline-json"><summary>原始消息结构</summary><pre>{{ displayText(message.raw) }}</pre></details></div>
         </details>
       </div>
-      <p v-if="!display.messages.length && !display.groups.length" class="logs-empty compact"><Icon name="message" :size="20" /><span>本次调用没有消息上下文，可能是 embedding 请求。</span></p>
+      <EmptyState v-if="!display.messages.length && !display.groups.length" compact icon="message" description="本次调用没有消息上下文，可能是 embedding 请求。" />
     </div>
   `,
 }
