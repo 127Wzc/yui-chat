@@ -9,13 +9,12 @@ import { toolDisplayName, toolSource, sourceLabel } from "./shared.js"
 /** 读取服务端决策；单项编辑只提交指定工具和角色，不能覆盖整份角色草稿。 */
 export const PermissionOverview = {
   components: { CapabilityFilterBar, CapabilityRisk },
-  props: { editingBlocked: Boolean },
+  props: { editingBlocked: Boolean, mode: { type: String, default: "overview" } },
   emits: ["open-role"],
-  setup(props: { editingBlocked: boolean }) {
+  setup(props: { editingBlocked: boolean; mode: string }) {
     const saved = inject<Ref<MatrixResult | null>>("capabilityAccessMatrix", ref(null))
     const saving = inject<Ref<boolean>>("capabilityAccessSaving", ref(false))
     const reload = inject<() => Promise<void>>("reloadCapabilityAccess", async () => {})
-    const mode = ref("overview")
     const filter = reactive({ query: "", status: "all", source: "all", differences: false })
     const context = reactive({ role: "user", userId: "", groupId: "" })
     const submitted = ref("")
@@ -25,8 +24,8 @@ export const PermissionOverview = {
     let generation = 0
     const contextKey = () => JSON.stringify(context)
     const stale = computed(() => submitted.value !== contextKey())
-    const matrix = computed(() => mode.value === "overview" ? saved.value : stale.value ? null : queried.value)
-    const roles = computed(() => mode.value === "query" ? BOUNDARY_ROLE_OPTIONS.filter(r => r.value === context.role) : BOUNDARY_ROLE_OPTIONS)
+    const matrix = computed(() => props.mode === "overview" ? saved.value : stale.value ? null : queried.value)
+    const roles = computed(() => props.mode === "query" ? BOUNDARY_ROLE_OPTIONS.filter(r => r.value === context.role) : BOUNDARY_ROLE_OPTIONS)
     const boundary = computed(() => asRecord(asRecord(store.config?.tools).boundaryAccess))
     function savedOverride(name: string, role: string) {
       const profile = asRecord(asRecord(boundary.value.roles)[role])
@@ -83,14 +82,11 @@ export const PermissionOverview = {
       }
     }
     function reset() { filter.query = ""; filter.status = "all"; filter.source = "all"; filter.differences = false }
-    return { mode, filter, context, matrix, rows, roles, stale, busy, error, queryAccess, reset, savedOverride, changeItem, pending, feedback, saving, boundary, toolDisplayName, toolSource, sourceLabel, BOUNDARY_ROLE_OPTIONS }
+    return { filter, context, matrix, rows, roles, stale, busy, error, queryAccess, reset, savedOverride, changeItem, pending, feedback, saving, boundary, toolDisplayName, toolSource, sourceLabel, BOUNDARY_ROLE_OPTIONS }
   },
   template: `
     <section class="permission-overview">
-      <div class="permission-overview-toolbar">
-        <SegmentedControl label="权限查看方式" v-model="mode" :options="[{value:'overview', label:'权限总览'}, {value:'query', label:'权限查询'}]" />
-        <div class="permission-overview-options"><span class="permission-boundary-status active">角色规则 + 用户例外</span><UiButton variant="outline" small class="permission-difference-toggle" icon="sliders" :icon-size="13" :class="{ active: filter.differences }" :aria-pressed="filter.differences" @click="filter.differences = !filter.differences">只看角色差异</UiButton></div>
-      </div>
+      <div class="permission-overview-options"><span class="permission-boundary-status active">角色规则 + 用户例外</span><UiButton variant="outline" small class="permission-difference-toggle" icon="sliders" :icon-size="13" :class="{ active: filter.differences }" :aria-pressed="filter.differences" @click="filter.differences = !filter.differences">只看角色差异</UiButton></div>
       <div v-if="mode === 'query'" class="permission-context-fields">
         <Field label="角色" type="select" v-model="context.role" :options="BOUNDARY_ROLE_OPTIONS" />
         <Field label="用户 QQ" v-model="context.userId" placeholder="留空仅验证角色" />

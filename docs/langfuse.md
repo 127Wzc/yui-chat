@@ -5,7 +5,7 @@
 ## 开通与配置
 
 1. 使用 [Langfuse Cloud](https://langfuse.com/cloud) 或已部署的 Langfuse，在对应服务创建项目，在项目的 **Settings → API Keys** 创建一对项目密钥。不要把密钥发到聊天中。
-2. 通过 `#yui面板` 登录管理台，在左侧二级导航打开「系统设置 → Langfuse 观测 → 连接与凭证」，填写服务地址、Public Key、Secret Key，启用并保存。服务地址默认日本 JP（`https://jp.cloud.langfuse.com`），可直接改为其他地区或私有部署地址，环境标识收在「高级连接设置」中；已有地址会保留。设置热应用，无需重启。
+2. 通过 `#yui面板` 登录管理台，从左侧进入「系统设置」，在顶部选择「Langfuse 观测」，再从内容区左侧打开「连接与凭证」，填写服务地址、Public Key、Secret Key，启用并保存。服务地址默认日本 JP（`https://jp.cloud.langfuse.com`），可直接改为其他地区或私有部署地址，环境标识收在「高级连接设置」中；已有地址会保留。设置热应用，无需重启。
 3. 默认主对话采样为 `1`，独立后台调用采样为 `0.1`，本地月度上限为 `45000` Units，输入输出正文上传关闭。密钥输入框保存后清空，留空再次保存会保留已存密钥。
 4. 发起一次普通对话，等待约 5 秒，在 Langfuse 查看 Observations/Tracing 与 Sessions。执行一次结束对话，再发送消息，核对新 Trace 与新 Session。
 

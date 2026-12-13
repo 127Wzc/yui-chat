@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { reactive, computed, ref, watch } from "vue"
 import { confirmAction, store, request, toast } from "../../app/store/store.js"
 import { asRecord, errorMessage, type UnknownRecord } from "../../shared/data.js"
@@ -69,6 +70,11 @@ export const ProvidersTab = {
   name: "ProvidersTab",
   components: { AddChannelForm, ProviderEditor, ModelEditor, ModelRoutingBuilder, ProviderImportDialog },
   setup() {
+    const section = useSection("providers", ["channels", "reply"])
+    if (store.openProviderChannels) {
+      store.openProviderChannels = false
+      section.value = "channels"
+    }
     const cfg = computed<ProvidersConfig>(() => asRecord<ProvidersConfig>(store.config))
     const providerSlice = computed<ProvidersSlice>(() => asRecord<ProvidersSlice>(store.providers))
     const templates = computed(() => providerSlice.value.templates || [])
@@ -309,7 +315,7 @@ export const ProvidersTab = {
     }
 
     return {
-      modelDisplayName, cfg, templates, modelNames, providerCards, filteredProviders,
+      section, modelDisplayName, cfg, templates, modelNames, providerCards, filteredProviders,
       selectedProvider, selectedProviderCard, selectedProviderChannels, filteredSelectedProviderChannels, currentProviderModelIds, providerSummary,
       activeProvider, activeModel, activeProviderName, providerQuery, modelQuery,
       showAddDialog, showImportDialog, editingId, editingProvider, providerTesting, providerDeleting,
@@ -319,7 +325,7 @@ export const ProvidersTab = {
     }
   },
   template: `
-    <div class="pv-page">
+    <div class="section-page">
       <Dialog :open="showAddDialog" title="新增渠道" @close="showAddDialog = false">
         <AddChannelForm :templates="templates" @added="showAddDialog = false" />
       </Dialog>
@@ -331,13 +337,18 @@ export const ProvidersTab = {
       </Dialog>
       <ProviderImportDialog :open="showImportDialog" :provider="selectedProvider" :existing-ids="currentProviderModelIds" @close="showImportDialog = false" />
 
-      <PageHeader title="渠道与模型">
-        <UiButton variant="primary" icon="plus" @click="showAddDialog = true">新增渠道</UiButton>
+      <PageHeader>
+        <TabBar class="section-nav" label="模型与回复分区" v-model="section" :items="[
+          { value: 'channels', label: '渠道与模型', icon: 'server' },
+          { value: 'reply', label: '回复方案', icon: 'sparkles' },
+        ]" />
+        <template v-if="section === 'channels'" #actions>
+          <UiButton variant="primary" icon="plus" @click="showAddDialog = true">新增渠道</UiButton>
+        </template>
       </PageHeader>
+      <ModelRoutingBuilder v-show="section === 'reply'" :cfg="cfg" :model-names="modelNames" />
 
-      <ModelRoutingBuilder :cfg="cfg" :model-names="modelNames" compact />
-
-      <div v-if="providerCards.length" class="pv-shell">
+      <div v-if="providerCards.length" v-show="section === 'channels'" class="pv-shell">
         <aside class="pv-nav">
           <SearchInput v-if="providerCards.length > 4" v-model="providerQuery" placeholder="搜索渠道或模型" />
           <div class="pv-nav-label">渠道<span>{{ filteredProviders.length }}</span></div>
@@ -413,7 +424,7 @@ export const ProvidersTab = {
         </section>
       </div>
 
-      <EmptyState v-else icon="server" title="还没有模型渠道" class="pv-empty is-page">
+      <EmptyState v-else-if="section === 'channels'" icon="server" title="还没有模型渠道" class="pv-empty is-page">
         <UiButton variant="primary" icon="plus" @click="showAddDialog = true">新增渠道</UiButton>
       </EmptyState>
     </div>

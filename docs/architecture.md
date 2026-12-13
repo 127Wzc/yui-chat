@@ -164,12 +164,14 @@ Web 测试使用真实已登录管理员权限，与 QQ 身份和群事件分开
 
 `web/client/ui/components.ts` 汇总组件，由 `web/client/main.ts` 全局注册。页面组合控件，保留草稿、确认、保存和请求逻辑。主题变量在 `web/client/styles/tokens.css`，共享布局在 `components.css`，表单控件在 `primitives.css`，窄屏规则在 `responsive.css`。
 
-- `web/client/ui/page-controls.ts` 的 `PageHeader` 和 `SectionHeading` 接收标题与可选说明，默认插槽放操作或状态。页头的 `title-extra` 插槽可在标题旁放总开关。
-- 页面分区、编辑步骤和标签页使用 `TabBar`，左右方向键及 Home、End 移动焦点，按 Enter 或空格切换。页面通过 `update:modelValue` 处理切换前的检查。分组侧栏使用 `RailGroup`，由页面决定展开哪些子项。
+- 页面标题和说明只在顶栏显示。需要页面操作时，`PageHeader` 默认插槽放二级导航，`actions` 插槽放操作按钮和总开关，空间不足时自动换行。正文中的 `SectionHeading` 接收分区标题和可选说明。
+- 管理台左侧为一级导航。多分区页面用 `.section-page` 排列顶部 `TabBar`（`.section-nav`）与内容。只有当前分区需要进一步切换时，才在内容区左侧用 `RailGroup` 展示三级入口。渠道、知识库、成员等数据列表保留在所属分区，状态和日期筛选留在列表附近。窄屏下二级标签横向滚动，三级入口移到正文上方。
+- 页面分区、编辑步骤和标签页使用 `TabBar`，左右方向键及 Home、End 移动焦点，按 Enter 或空格切换。页面通过 `update:modelValue` 处理切换前的检查。
+- `useSection` 在当前标签页的 `sessionStorage` 按挂载路径记录允许的导航选项。选项失效或存储不可用时显示首项，显式跳转指定的分区优先。
 - 文件选择使用 `FilePicker`，通过 `select` 事件传出文件数组，清空原生输入以支持重复选择同一文件。文件大小、内容校验和上传由页面处理。进度使用 `ProgressBar` 并提供可读名称，确认框在 `.dialog-actions` 中直接使用 `UiButton`。
 - 普通操作复用 `UiButton`，可指定 `variant`、`small`、`icon` 和 `busy`。默认按钮不提交表单，登录、补录等提交操作显式设置 `type="submit"`。富文本生成的静态 HTML 保留原生按钮。
 - 带标签的文本、密码、数字、日期和下拉字段使用 `Field`。数字框支持 `min`、`max`、`step` 和 `required`。行内单选用 `SelectInput`，保留原生字符串值及变更事件。布尔勾选用 `Checkbox`，可显示部分选中状态。
-- 带说明的开关复用 `Field type="switch"`，多项放入 `settings-toggle-grid`。`SaveBar` 接收页面的 `dirty`、`saving` 和 `disabled`，通过 `save` 事件请求保存。默认插槽可替换左侧状态。
+- 带说明的开关复用 `Field type="switch"`，多项放入 `settings-toggle-grid`。`SaveBar` 接收页面的 `dirty`、`saving` 和 `disabled`，通过 `save` 事件请求保存。页头使用 `inline`。支持放弃草稿时传入 `discardable` 并在 `discard` 事件中确认恢复范围。默认插槽可替换左侧状态。
 - `web/client/ui/primitives.ts` 提供可清空的 `SearchInput`、即时筛选用的 `SegmentedControl`、空面板用的 `EmptyState` 和分区提示 `HintBanner`。行内空提示使用 `EmptyHint`，图标操作复用 `IconButton`，通过 `tip` 提供可读名称。
 - 自定义工具与过滤器编辑器按需引入 `web/client/ui/custom-builder-fields.ts` 的 `BuilderResources` 和 `BuilderFields`。组件只编辑草稿中的资源、参数和运行变量，文件浏览、校验与提交由各自的编辑器处理。
 - 通用表格用 `DataTable`，通过 `head`、默认行和 `empty` 插槽渲染，传入 `row-key="id"` 跟踪重新排序的记录。需要展开行、动态列等特殊布局时，直接使用原生表格和 `.table-scroll` 或 `.table-wrap`。加载和失败提示复用 `LoadingState`、`ErrorBanner`，重试交给页面处理。

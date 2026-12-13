@@ -3,11 +3,6 @@
    左侧渠道列表 + 右侧详情；类名统一 pv- 前缀。
    ============================================================ */
 
-.pv-page { display: grid; gap: 14px; min-width: 0; }
-
-/* 全局回复设置条：与页面卡片统一为无阴影的细边框 */
-.pv-page .provider-routing-compact { box-shadow: none; padding: 10px 14px; }
-
 .pv-shell {
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);

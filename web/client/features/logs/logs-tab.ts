@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { modelDisplayName, modelDisplayLabel } from "../../shared/model-display.js"
 import { computed, onMounted, onUnmounted, reactive, ref } from "vue"
 import { confirmAction, request, saveConfigPatch, setDeveloperMode, store, toast } from "../../app/store/store.js"
@@ -615,7 +616,7 @@ export const LogsTab = {
       settings: { detailRetentionDays: 7, aggregateRetentionDays: 90 },
       filters: defaultFilters(),
     })
-    const section = ref("logs")
+    const section = props.embedded ? ref("logs") : useSection("logs", ["logs", "artifacts"])
     const moreFilters = ref(false)
     const page = ref(1)
     const pageSize = ref(25)
@@ -1030,16 +1031,21 @@ export const LogsTab = {
     }
   },
   template: `
-    <div class="stack logs-page" :class="{ 'is-embedded': embedded }">
-      <section v-if="!embedded" class="logs-summary-row" aria-label="日志统计总量">
+    <div class="logs-page" :class="embedded ? 'stack is-embedded' : 'section-page'">
+      <PageHeader v-if="!embedded">
+        <TabBar class="section-nav" label="日志与用量分区" v-model="section"
+          :items="[{value:'logs',label:'运行日志',icon:'activity'},{value:'artifacts',label:'中间产物',icon:'file'}]" />
+        <template #actions>
+          <UiButton variant="outline" icon="sliders" @click="settingsDrawerOpen = true">设置</UiButton>
+        </template>
+      </PageHeader>
+      <section v-if="!embedded && section === 'logs'" class="logs-summary-row" aria-label="日志统计总量">
         <div class="logs-inline-summary">
           <div v-for="item in metrics" :key="item.label" class="logs-inline-metric" :title="item.tip || undefined"><span>{{ item.label }}</span><b>{{ item.value }}</b></div>
         </div>
-        <UiButton variant="outline" small class="logs-settings-button" icon="sliders" :icon-size="13" @click="settingsDrawerOpen = true">设置</UiButton>
       </section>
-      <ErrorBanner v-if="state.error" :message="state.error" />
+      <ErrorBanner v-if="section === 'logs' && state.error" :message="state.error" />
 
-      <div v-if="!embedded" class="logs-section-nav"><RadioGroup v-model="section" :options="[{value:'logs',label:'运行日志',icon:'activity'},{value:'artifacts',label:'中间产物',icon:'file'}]" label="日志分栏" /></div>
       <KeepAlive><ArtifactPanel v-if="section === 'artifacts' && !embedded" @open-run="openRun({ id: $event })" /></KeepAlive>
       <Panel v-show="section === 'logs'" :title="embedded ? '判断记录' : '运行日志'" icon="list">
         <template #actions><UiButton variant="ghost" small icon="refresh" :icon-size="13" :disabled="state.loading" @click="refresh">刷新</UiButton></template>

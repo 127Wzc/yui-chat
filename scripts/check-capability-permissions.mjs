@@ -540,19 +540,25 @@ try {
     for (const [name, component] of Object.entries(components)) app.component(name, component)
     return app
   }
+  const { BoundaryAccessPanel } = await import('../output/runtime/web/client/features/tools/permission-panel.js')
+  const permissionsHtml = await renderToString(createUiView(() => h(BoundaryAccessPanel)))
+  assert(permissionsHtml.includes('aria-label="使用权限分区"'))
+  for (const label of ['权限总览', '权限查询', '用户单独权限', '推荐方案']) assert(permissionsHtml.includes(label))
+  const queryHtml = await renderToString(createUiView(() => h(PermissionOverview, {mode:"query"})))
+  assert(queryHtml.includes("查询权限") && !queryHtml.includes("permission-inline-select"))
   const overviewView = createUiView(() => h(PermissionOverview))
   overviewView.provide('capabilityAccessMatrix', matrix)
   overviewView.provide('capabilityAccessSaving', ref(false))
   overviewView.provide('reloadCapabilityAccess', async () => {})
   const overviewHtml = await renderToString(overviewView)
-  assert(overviewHtml.includes('权限总览') && overviewHtml.includes('权限查询') && overviewHtml.includes('one') && overviewHtml.includes('two'))
+  assert(!overviewHtml.includes('查询权限') && overviewHtml.includes('one') && overviewHtml.includes('two'))
   assert(overviewHtml.includes('工具需要主人') && overviewHtml.includes('只看角色差异'))
   assert(overviewHtml.includes('permission-inline-select') && !overviewHtml.includes('保存此项'), 'matrix edits inline without a save drawer')
   assert(overviewHtml.includes('permission-role-column') && overviewHtml.includes('aria-pressed="false"'))
   assert(!overviewHtml.includes('type="checkbox"'), 'difference filtering uses a compact button')
   // Exercise inline selection against success/failure responses without opening a confirmation dialog.
   let inline
-  const editProps = {editingBlocked:false}
+  const editProps = {editingBlocked:false,mode:"overview"}
   const inlineSaving = ref(false)
   const inlineView = createSSRApp({setup(){inline = PermissionOverview.setup(editProps); return ()=>null}})
   inlineView.provide('capabilityAccessMatrix',matrix)
@@ -585,7 +591,7 @@ try {
   const filterHtml = await renderToString(filterView)
   assert(filterHtml.includes('value="天气"') && filterHtml.includes('aria-label="清空搜索"'))
   assert.match(filterHtml.replaceAll('<!---->', ''), /aria-pressed="true">\s*未启用\s*<\/button>/)
-  assert(filterHtml.indexOf('capability-category-select') < filterHtml.indexOf('ui-search'))
+  assert.match(filterHtml, /ui-search[\s\S]*capability-category-select/, 'search precedes the category filter')
   assert(filterHtml.includes('value="custom"') && filterHtml.includes('Custom</option>'))
   assert(filterHtml.includes('清空筛选') && filterHtml.includes('1/12') && filterHtml.includes('词元统计') && filterHtml.includes('aria-label="分类"'))
   const { CapabilityList, CapabilityRisk, capabilityRisk } = await import('../output/runtime/web/client/features/tools/capability-list.js')

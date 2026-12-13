@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { computed, ref } from "vue"
 import { store } from "../../app/store/store.js"
 import { CustomFiltersPanel } from "./custom-panel.js"
@@ -17,7 +18,7 @@ export const FiltersTab = {
   name: "FiltersTab",
   components: { CustomFiltersPanel, MessageFiltersPanel },
   setup() {
-    const activeView = ref("rules")
+    const activeView = useSection("filters", ["rules", "implementations"])
     const createIntent = ref<UnknownRecord | null>(null)
     const filters = computed<UnknownRecord[]>(() => {
       const filtering = record(record(store.filters).filtering)
@@ -40,8 +41,8 @@ export const FiltersTab = {
     return { activeView, createIntent, viewItems, openImplementations }
   },
   template: `
-    <div class="stack">
-      <TabBar class="capability-mode-tabs" label="代码过滤器分区" :items="viewItems" v-model="activeView" />
+    <div class="section-page">
+      <TabBar class="section-nav" label="代码过滤器分区" :items="viewItems" v-model="activeView" />
       <div class="section-stage capability-workspace">
         <div v-show="activeView === 'rules'" class="section-stage capability-source-stage"><MessageFiltersPanel @open-implementations="openImplementations" /></div>
         <div v-show="activeView === 'implementations'" class="section-stage capability-source-stage"><CustomFiltersPanel :create-intent="createIntent" /></div>

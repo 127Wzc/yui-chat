@@ -2,7 +2,6 @@
    日常定格页（features/daily-still）：单列卡片，次要设置收在折叠区。
    ============================================================ */
 
-.ds-page { display: grid; gap: 12px; width: 100%; min-width: 0; }
 
 .ds-card {
   display: grid;

@@ -11,30 +11,31 @@ export const LangfusePanel = {
     const draft = reactive({ enabled: false, baseUrl: "", environment: "", sampleRate: 0, backgroundSampleRate: 0,
       monthlyUnitLimit: 0, captureContent: false, publicKey: "", secretKey: "" })
     const baseline = reactive({ ...draft })
-    const saving = ref(false)
+    const savingSection = ref("")
     const fields: Record<string, Array<keyof typeof draft>> = {
       connection: ["enabled", "baseUrl", "environment", "publicKey", "secretKey"],
       sampling: ["sampleRate", "backgroundSampleRate", "monthlyUnitLimit", "captureContent"], status: [],
     }
     const keys = () => fields[props.section || "connection"] || []
     const sectionDirty = (section: string): boolean => fields[section].some(key => !sameJsonValue(draft[key], baseline[key]))
-    function sync(section: string): void {
+    function sync(section: string, submitted?: typeof draft): void {
       const current = config.value
       for (const key of fields[section]) {
         const value = key === "publicKey" || key === "secretKey" ? "" : current[key]
-        Object.assign(draft, { [key]: value })
+        if (!submitted || draft[key] === submitted[key]) Object.assign(draft, { [key]: value })
         Object.assign(baseline, { [key]: value })
       }
     }
     sync("connection"); sync("sampling")
     const dirty = computed(() => keys().some(key => !sameJsonValue(draft[key], baseline[key])))
     watch(() => sectionDirty("connection") || sectionDirty("sampling"), value => setDirtyScope("system:langfuse", value), { immediate: true })
-    watch(config, () => { for (const section of ["connection", "sampling"]) if (!sectionDirty(section)) sync(section) })
+    watch(config, () => { for (const section of ["connection", "sampling"]) if (savingSection.value !== section && !sectionDirty(section)) sync(section) })
     onBeforeUnmount(() => setDirtyScope("system:langfuse", false))
     async function save(): Promise<void> {
-      if (saving.value || !dirty.value) return
+      if (savingSection.value || !dirty.value) return
       const section = props.section || "connection"
-      saving.value = true
+      savingSection.value = section
+      const submitted = { ...draft }
       try {
         const patch: UnknownRecord = {}
         for (const key of fields[section]) {
@@ -43,10 +44,10 @@ export const LangfusePanel = {
           patch[`logging.langfuse.${key}`] = value
         }
         await saveConfigPatch(patch, "langfuse")
-        sync(section)
+        sync(section, submitted)
         toast("Langfuse 设置已保存", "success")
       } catch (error) { toast(errorMessage(error)) }
-      finally { saving.value = false }
+      finally { savingSection.value = "" }
     }
     const statusMetrics = computed(() => [
       { label: "本月已预留", value: Number(status.value.reservedUnits || 0).toLocaleString(), icon: "activity", tone: "blue" },
@@ -55,12 +56,12 @@ export const LangfusePanel = {
     ])
     const budgetLimit = computed(() => Number(status.value.monthlyUnitLimit ?? config.value.monthlyUnitLimit) || 0)
     const budgetPercent = computed(() => budgetLimit.value > 0 ? Math.min(100, Math.round(Number(status.value.reservedUnits || 0) / budgetLimit.value * 100)) : 0)
-    return { config, draft, status, dirty, saving, save, statusMetrics, budgetLimit, budgetPercent }
+    return { config, draft, status, dirty, savingSection, save, statusMetrics, budgetLimit, budgetPercent }
   },
   template: `
     <section class="langfuse-settings" aria-label="Langfuse 观测">
       <header class="settings-content-head">
-        <div><div class="eyebrow">Langfuse 观测</div><h2>{{ section === 'sampling' ? '采样与额度' : section === 'status' ? '上报状态' : '连接与凭证' }}</h2><p>{{ section === 'sampling' ? '选择采集范围，控制本地上报额度。' : section === 'status' ? '查看本地预算与待发记录，确认上报是否正常。' : '填写服务地址与项目密钥，支持 Cloud 和私有化部署。' }}</p></div>
+        <div><h2>{{ section === 'sampling' ? '采样与额度' : section === 'status' ? '上报状态' : '连接与凭证' }}</h2><p>{{ section === 'sampling' ? '选择采集范围，控制本地上报额度。' : section === 'status' ? '查看本地预算与待发记录，确认上报是否正常。' : '填写服务地址与项目密钥，支持 Cloud 和私有化部署。' }}</p></div>
         <span class="badge" :class="draft.enabled ? 'on' : ''">{{ draft.enabled ? '已启用' : '未启用' }}</span>
       </header>
 
@@ -103,7 +104,7 @@ export const LangfusePanel = {
         </Collapse>
       </div>
 
-      <SaveBar v-if="section !== 'status'" label="保存设置" :dirty="dirty" :saving="saving" :disabled="!dirty" @save="save" />
+      <SaveBar v-if="section !== 'status'" label="保存设置" :dirty="dirty" :saving="savingSection === section" :disabled="!!savingSection" @save="save" />
     </section>
   `,
 }

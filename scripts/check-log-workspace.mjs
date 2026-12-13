@@ -190,9 +190,24 @@ try {
   assert(commandHtml.includes("模型工具入参") && commandHtml.includes("代码回填的宿主消息参数（已脱敏）"))
   assert(commandHtml.includes("normalizedCommand") && commandHtml.includes("original-message") && commandHtml.includes("sender_role"), "log view renders model arguments separately from native identity and command fields")
   const main = await render(LogsTab)
-  assert(main.includes("日志分栏") && !main.includes("参考资料按用户"), "the default log view must not render the artifact table")
-  const embedded = await render(LogsTab, { embedded: true, sourceScope: "dailyStill.decision" })
-  assert(embedded.includes("判断记录") && !embedded.includes("日志统计总量") && !embedded.includes("日志分栏"))
+  assert(main.includes('aria-label="日志与用量分区"') && !main.includes("参考资料按用户"), "the default log view must not render the artifact table")
+  const sessionDescriptor = Object.getOwnPropertyDescriptor(global, "sessionStorage")
+  try {
+    Object.defineProperty(global, "sessionStorage", { configurable: true, value: {
+      getItem: key => key.endsWith(":section:logs") ? "artifacts" : null,
+    } })
+    assert((await render(LogsTab)).includes("参考资料按用户"), "standalone logs restore the artifact table")
+    const embedded = await render({ ...LogsTab, setup(props) {
+      const state = LogsTab.setup(props)
+      assert.equal(state.section.value, "logs", "embedded history stays on decision logs")
+      return state
+    } }, { embedded: true, sourceScope: "dailyStill.decision" })
+    assert(embedded.includes("判断记录") && !embedded.includes("日志统计总量") && !embedded.includes('aria-label="日志与用量分区"') && !embedded.includes('class="ui-page-header"'))
+    assert(!embedded.includes("参考资料按用户"))
+  } finally {
+    if (sessionDescriptor) Object.defineProperty(global, "sessionStorage", sessionDescriptor)
+    else delete global.sessionStorage
+  }
   const daily = await render({ ...DailyStillTab, setup() { store.dailyStill = {status:{scheduler:{attempts:8,sent:3,lastError:"403 <unsafe> authentication_error"}}}; const state = DailyStillTab.setup(); state.statusOpen.value = true; return state } })
   assert(daily.includes("历史记录"), "daily history entry")
   assert(daily.includes("403 &lt;unsafe&gt; authentication_error"), "complete errors are escaped and visible")

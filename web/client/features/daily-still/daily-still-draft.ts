@@ -51,8 +51,7 @@ export interface DailyStillDraft {
   fallbackTool: string
   candidateCount: number
   topK: number
-  adapterConfigs: UnknownRecord
-  adapterConfigJson: string
+  adapterRules: Record<string, string>
   moods: MoodDraft[]
 }
 
@@ -119,7 +118,8 @@ export function initDraft(config: UnknownRecord, moods: unknown[]): DailyStillDr
   const scope = asRecord(cfg.groupScope)
   const decision = asRecord(cfg.decision)
   const primaryTool = text(binding.primaryTool || binding.tool || DEFAULT_TOOL)
-  const adapterConfigs = asRecord(binding.adapterConfigs)
+  const adapterRules = Object.fromEntries(Object.entries(asRecord(binding.adapterConfigs))
+    .map(([channel, rule]) => [channel, objectJson(rule)]))
   return {
     enabled: bool(cfg.enabled),
     privateEnabled: bool(cfg.privateEnabled),
@@ -160,18 +160,19 @@ export function initDraft(config: UnknownRecord, moods: unknown[]): DailyStillDr
     fallbackTool: text(binding.fallbackTool),
     candidateCount: number(binding.candidateCount, 30),
     topK: number(binding.topK, 8),
-    adapterConfigs,
-    adapterConfigJson: objectJson(adapterConfigs[primaryTool]),
+    adapterRules,
     moods: moods.map(moodDraft),
   }
 }
 
 export function buildConfig(draft: DailyStillDraft, defaultMoods: unknown[]): UnknownRecord {
-  const adapterConfigs = { ...draft.adapterConfigs }
-  const adapterConfig = parseObjectJson(draft.adapterConfigJson)
   const primaryTool = draft.primaryTool.trim() || DEFAULT_TOOL
-  if (adapterConfig) adapterConfigs[primaryTool] = adapterConfig
-  const moods = draft.moods.map(moodValue).filter(item => item.name)
+  const adapterConfigs = Object.fromEntries(Object.entries(draft.adapterRules).map(([channel, source]) => {
+    const rule = parseObjectJson(source)
+    if (!rule) throw new Error(`渠道“${channel}”的适配规则不是有效的 JSON 对象`)
+    return [channel, rule]
+  }))
+  const moods = draft.moods.map(moodValue)
   // 与内置分组一致时不写入配置，后续版本调整默认分组可以直接生效。
   const moodsChanged = JSON.stringify(moods) !== JSON.stringify(defaultMoods.map(item => moodValue(moodDraft(item))))
   return {

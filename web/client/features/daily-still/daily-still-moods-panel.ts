@@ -39,7 +39,7 @@ export const DailyStillMoodsPanel = {
     function close() {
       // 新建后什么都没填就关闭时，直接丢弃这一行。
       const mood = current.value
-      if (mood && !mood.name.trim() && !list(mood.tags).length) props.draft.moods.splice(editing.value, 1)
+      if (mood && !mood.idleOnly && ![mood.name, mood.tags, mood.description, mood.keywords, mood.hours].some(value => value.trim())) props.draft.moods.splice(editing.value, 1)
       editing.value = -1
     }
     function add(name = "") {
@@ -76,7 +76,7 @@ export const DailyStillMoodsPanel = {
         <h3>情绪字典 <span class="muted">{{ draft.moods.length }}</span><HelpTip tip="每个分组是决策模型的一个选项；选中后按检索标签在图库里取图。数字是该分组能命中的图片数，需要先扫描图库。" /></h3>
         <div class="row">
           <UiButton variant="ghost" small icon="chart" :icon-size="13" :busy="scanning" @click="scan">{{ scanning ? '扫描中' : '扫描图库' }}</UiButton>
-          <UiButton variant="ghost" small @click="reset">恢复默认</UiButton>
+          <UiButton variant="ghost" small :disabled="!defaultMoods.length" @click="reset">恢复默认</UiButton>
           <UiButton variant="outline" small icon="plus" :icon-size="13" @click="add()">添加</UiButton>
         </div>
       </div>

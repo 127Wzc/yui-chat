@@ -177,8 +177,8 @@ const SubAgentConfig = {
 export const ModelRoutingBuilder = {
   name: "ModelRoutingBuilder",
   components: { SubAgentConfig },
-  props: { cfg: Object, modelNames: Array, compact: Boolean },
-  setup(props: { cfg: RoutingConfig; modelNames: string[]; compact: boolean }) {
+  props: { cfg: Object, modelNames: Array },
+  setup(props: { cfg: RoutingConfig; modelNames: string[] }) {
     const chatModels = computed(() => (props.cfg.models || []).filter(model => {
       const purpose = String(model.purpose || "").toLowerCase()
       if (purpose === "image" || purpose === "embedding" || purpose === "decision" || purpose === "rerank") return false
@@ -301,27 +301,14 @@ export const ModelRoutingBuilder = {
     }
   },
   template: `
-    <div class="model-routing-shell" :class="{ compact }">
-      <section v-if="compact" class="provider-routing-compact">
-        <div class="provider-routing-compact-main">
-          <div class="section-title"><Icon name="sparkles" :size="13" />全局回复设置</div>
-          <PillList :items="[
-            { label: '主模型 ' + (modelLabel(replyerModelList[0]) || '尚未设置'), active: !!replyerModelList.length },
-            { label: '备用 ' + Math.max(0, replyerModelList.length - 1) },
-            { label: '策略 ' + replyerStrategyLabel },
-            { label: '输出 ' + draft.replyerMaxTokens + ' Token' },
-            { label: draft.modelStream === 'true' ? '默认流式' : '默认非流式', tone: draft.modelStream === 'true' ? 'accent' : '' }
-          ]" />
-        </div>
-        <UiButton variant="outline" small icon="sliders" @click="showDrawer = true">全局设置</UiButton>
-      </section>
-
-      <Panel v-else title="回复方案" icon="sparkles">
+    <div class="model-routing-shell">
+      <Panel title="回复方案" icon="sparkles">
         <template #actions>
           <UiButton variant="outline" small icon="sliders" @click="showDrawer = true">全局设置</UiButton>
         </template>
         <PillList :items="[
-          { label: '回复模型 ' + replyerModelList.length, active: true },
+          { label: '主模型 ' + (modelLabel(replyerModelList[0]) || '尚未设置'), active: !!replyerModelList.length },
+          { label: '备用 ' + Math.max(0, replyerModelList.length - 1) },
           { label: '策略 ' + replyerStrategyLabel },
           { label: '输出 ' + draft.replyerMaxTokens + ' Token' },
           { label: '超时 ' + Math.round(Number(draft.modelRequestTimeoutMs || 0) / 1000) + ' 秒' },

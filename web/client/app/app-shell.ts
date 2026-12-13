@@ -2,6 +2,7 @@ import { onMounted, onUnmounted, computed, nextTick, ref } from "vue"
 import {
   store,
   getTabSlices,
+  openSystemSettings as goToSystemSettings,
   request,
   setTab,
   loadInitial,
@@ -161,12 +162,14 @@ export const AppShell = {
 
     function openDiagnosticTarget(issue: UnknownRecord) {
       diagnosticsOpen.value = false
-      setTab(diagnosticTarget(issue))
+      const target = diagnosticTarget(issue)
+      if (target === "advanced") goToSystemSettings("status/overview")
+      else setTab(target)
     }
 
     function openSystemSettings() {
       diagnosticsOpen.value = false
-      setTab("advanced")
+      goToSystemSettings("status/overview")
     }
 
     async function retryBoot() {
@@ -283,7 +286,7 @@ export const AppShell = {
     </main>
 
     <template v-else>
-      <aside class="sidebar">
+      <nav class="sidebar" aria-label="主导航">
         <div class="brand">
           <div class="brand-logo"><Icon name="sparkles" :size="17" /></div>
           <div class="brand-text"><b>Yui Chat</b><span>AI 助手管理中心</span></div>
@@ -295,6 +298,7 @@ export const AppShell = {
             :key="tab.id"
             class="nav-item"
             :class="{ active: store.activeTab === tab.id }"
+            :aria-current="store.activeTab === tab.id ? 'page' : undefined"
             type="button"
             @click="setTab(tab.id)"
           >
@@ -303,7 +307,7 @@ export const AppShell = {
         </div>
         <div class="nav-spacer"></div>
         <div class="nav-foot">TRSS-Yunzai · isolated AI console</div>
-      </aside>
+      </nav>
 
       <header class="topbar">
         <div class="page-title">

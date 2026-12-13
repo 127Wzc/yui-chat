@@ -56,7 +56,8 @@ export const PermissionUserPanel = {
     return { draft, rules, busy, types, resources, save, edit }
   },
   template: `
-    <Collapse title="用户单独权限" hint="只调整指定用户，不改变角色规则">
+    <section class="section-stage">
+      <SectionHeading title="用户单独权限" description="只调整指定用户，不改变角色规则" />
       <p class="muted small">个人禁止优先于个人允许；个人允许可覆盖角色及包/服务的角色禁止。授权不赋予群管理员身份，风险标签不限制手动授权。</p>
       <div class="form-grid">
         <Field label="用户 QQ" v-model="draft.subjectId" />
@@ -72,6 +73,6 @@ export const PermissionUserPanel = {
           <UiButton variant="outline" small @click="edit(item)">编辑／恢复继承</UiButton>
         </PermissionRow>
       </PagedList>
-    </Collapse>
+    </section>
   `,
 }

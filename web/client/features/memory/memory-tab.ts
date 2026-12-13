@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from "vue"
 import { confirmAction, openSystemSettings, request as rawRequest, setDirtyScope, store, toast } from "../../app/store/store.js"
 import { asRecord, asRecords, errorMessage } from "../../shared/data.js"
@@ -170,9 +171,9 @@ function calendarMetricValue(item: MemoryRecord = {}, metric = "tokens"): number
 export const MemoryTab = {
   name: "MemoryTab",
   setup() {
-    const activeWorkspace = ref("manage")
+    const activeWorkspace = useSection("memory", ["manage", "maintenance", "extract", "portrait-settings"])
     const maintenanceSubmission = ref<MemoryRecord>({})
-    const extractionPane = ref("timeline")
+    const extractionPane = useSection("memory.extract", ["timeline", "messages", "tasks"])
     const busy = ref(false)
     const captureBusy = ref(false)
     const captureAction = ref("")
@@ -977,6 +978,7 @@ export const MemoryTab = {
           selectedGroupId.value = first?.scopeId || ""
         }
         if (selectedGroupId.value) await loadGroupWorkspace()
+        if (activeWorkspace.value === "extract" && selectedPolicy.value) await loadExtractionWorkspace()
       } catch (err) {
         toast(errorMessage(err))
       } finally {
@@ -1731,29 +1733,22 @@ export const MemoryTab = {
     })
 
     return {
-      memoryView,
-      maintenanceSubmission,
-      activeWorkspace, extractionPane, busy, captureBusy, captureAction, showGroupPicker, groupPickerQuery, selectedGroupId, selectedPolicy, capturePolicies, filteredPolicies, captureDefaults, captureDraftPolicy, captureDraftDirty, captureDraftEditing, historyBackfillLimit, historyBackfillFrom, backfillLimitMax, defaultReplyModelName, extractionModelOptions, groupWorkspace, groupMemory, groupMemoryQuery, groupMemoryPage,
-      members, memberQuery, selectedMember, selectedMemberName, memberWorkspace, memberScope, memberMemoryQuery, memberMemoryPage, currentMemberMemory,
-      showMemoryDrawer, showProfileDrawer, showCaptureSettings, showReextractDialog, selectedCapture, captureMessages, captureWindows, captureWindowPage, captureMessageQuery, captureMessagePage, captureMessagePageJump, captureMessageOrder, captureMessagePageCount, captureDraft, draft, windowDetails, windowDetailLoading,
-      selectedTimelineWindow, timelineWindowDetail, selectedWindowMessages, timelineWindows, reextractStart, reextractEnd, reextractPlan, reextractBusy, extractionCounts, runRecordWindows,
-      calendarDays, calendarMeta, calendarRange, calendarMetric, calendarBusy, calendarWeeks, calendarMetricLabel, calendarSummary, calendarWeeksElement, timelineDetailLoading, timelineDetailError,
-      windowSelectionMode, selectedWindowStarts, selectedWindowItems, selectedWindowSummary,
-      policyTitle, policyOverrideSummary, memberTitle, timeLabel, rangeLabel, scopeLabel, extractionScopeLabel, extractionResultLabel, backfillStatusLabel, windowStatusLabel, timelineStatus, calendarStatus, calendarDayClass, calendarDayTitle, calendarDayAriaLabel, dayNumber, segmentSummary, normalizationView, compactNumber, windowWorkload, memoryLifecycle, resultAction, taskResultSummary, runningWindowProgress, taskListSummary, batchProgressLabel, captureDefaultLabel, captureFieldHint, captureFieldSource, updateCaptureField, resetCaptureField, selectGroup, selectMember, switchWorkspace, refreshWorkspace, openCaptureSettings, closeCaptureSettings, closeMemoryEditor, closeProfileEditor, resolveMemory, saveCapturePolicy, openSystemSettings, backfillHistory, backfillFromMessage, queueExtraction,
-      isWindowSelected, toggleWindowSelectionMode, toggleWindowSelection, openRunWindow, extractionWindowAction, runExtractionWindow, clearWindowSelection, selectVisibleWindows, confirmSelectedWindows, handleCalendarScroll,
-      loadCaptureDetails, loadExtractionWorkspace, loadCalendar, previewReextraction, openReextractDialog, confirmReextraction, reextractSingleDay, selectTimelineWindow, changeCaptureMessagePage, jumpCaptureMessagePage, changeCaptureMessageOrder, changeCaptureWindowPage, targetForGroup, targetForMember, openMemoryEditor, saveMemory, deleteMemory, openProfileEditor, saveProfile, changeGroupPage, changeMemberPage,
+      memoryView, maintenanceSubmission, activeWorkspace, switchWorkspace, refreshWorkspace,
+      selectedPolicy, openCaptureSettings, openSystemSettings,
     }
   },
   components: { MemoryCaptureDrawers, MemoryExtractionWorkspace, MemoryManageWorkspace, MemoryPortraitSettings, MemoryMaintenanceWorkspace },
   template: `
     <MemoryCaptureDrawers :view="memoryView" />
 
-    <div class="memory-page">
-      <PageHeader title="记忆管理">
-        <UiButton variant="outline" small icon="sliders" @click="openSystemSettings('memory-capture')">全局设置</UiButton>
-        <UiButton variant="primary" small icon="gear" @click="openCaptureSettings(selectedPolicy)">采集设置</UiButton>
+    <div class="section-page memory-page">
+      <PageHeader>
+        <TabBar class="section-nav" :model-value="activeWorkspace" @update:model-value="switchWorkspace" label="记忆工作区" :items="[{ value: 'manage', label: '记忆', icon: 'database' }, { value: 'maintenance', label: '整理任务', icon: 'list' }, { value: 'extract', label: '提炼', icon: 'sparkles' }, { value: 'portrait-settings', label: '画像设置', icon: 'sliders' }]" />
+        <template #actions>
+          <UiButton variant="outline" small icon="sliders" @click="openSystemSettings('memory-capture')">全局设置</UiButton>
+          <UiButton variant="primary" small icon="gear" @click="openCaptureSettings(selectedPolicy)">采集设置</UiButton>
+        </template>
       </PageHeader>
-      <TabBar class="section-nav" :model-value="activeWorkspace" @update:model-value="switchWorkspace" label="记忆工作区" :items="[{ value: 'manage', label: '记忆', icon: 'database' }, { value: 'maintenance', label: '整理任务', icon: 'list' }, { value: 'extract', label: '提炼', icon: 'sparkles' }, { value: 'portrait-settings', label: '画像设置', icon: 'sliders' }]" />
       <Panel flush class="memory-hub-workspace">
       <MemoryManageWorkspace :view="memoryView" />
       <MemoryExtractionWorkspace :view="memoryView" />

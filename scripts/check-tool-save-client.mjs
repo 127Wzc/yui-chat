@@ -212,7 +212,9 @@ const pageApp = pageRenderer.createApp({
   },
   setup(...args) { page = ToolsTab.setup(...args); return page },
 })
-pageApp.component("TabBar", (await import("../output/runtime/web/client/ui/page-controls.js")).TabBar)
+const { TabBar, PageHeader } = await import("../output/runtime/web/client/ui/page-controls.js")
+pageApp.component("TabBar", TabBar)
+pageApp.component("PageHeader", PageHeader)
 pageApp.component("SideDrawer", popup)
 pageApp.component("Panel", { setup(_props, { slots }) { return () => h("section", [slots.actions?.(), slots.default?.()]) } })
 for (const name of ["Icon", "UiButton", "Checkbox", "Field", "Switch", "PillList", "JsonBlock", "IconButton", "EmptyState", "EmptyHint", "PaginationBar"]) pageApp.component(name, empty)

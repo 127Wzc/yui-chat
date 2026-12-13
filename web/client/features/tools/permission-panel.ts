@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { PermissionPresetPanel } from "./permission-preset-panel.js"
 import { PermissionUserPanel } from "./permission-user-panel.js"
 import { PermissionOverview } from "./permission-overview.js"
@@ -29,6 +30,7 @@ export const BoundaryAccessPanel = {
   name: "BoundaryAccessPanel",
   components: { PermissionPresetPanel, PermissionUserPanel, PermissionOverview, PermissionPreviewDrawer, PermissionRoleDrawer },
   setup() {
+    const section = useSection("permissions", ["overview", "query", "users", "presets"])
     const current = normalizeBoundaryAccess(asRecord<PermissionConfigRoot>(store.config).tools?.boundaryAccess || {})
     const draft = reactive<PermissionDraft>({
       previewRole: "user",
@@ -162,7 +164,7 @@ export const BoundaryAccessPanel = {
       return (m.rows || []).filter(row => row.tool?.enabled && roles.some(role => !row.decisions?.[role]?.allowed)).slice(0, 28)
     })
     return {
-      store,
+      store, section,
       editingBlocked,
       draft,
       previewResult,
@@ -192,10 +194,18 @@ export const BoundaryAccessPanel = {
     }
   },
   template: `
-    <Panel title="使用权限" icon="key">
-      <template #actions>
-        <UiButton variant="outline" small icon="sliders" @click="openRole(draft.previewRole)">配置角色权限</UiButton>
-      </template>
+    <div class="section-page">
+      <PageHeader>
+        <TabBar class="section-nav" label="使用权限分区" v-model="section" :items="[
+          { value: 'overview', label: '权限总览', icon: 'key' },
+          { value: 'query', label: '权限查询', icon: 'search' },
+          { value: 'users', label: '用户单独权限', icon: 'user' },
+          { value: 'presets', label: '推荐方案', icon: 'list' },
+        ]" />
+        <template #actions>
+          <UiButton variant="outline" icon="sliders" @click="openRole(draft.previewRole)">配置角色权限</UiButton>
+        </template>
+      </PageHeader>
       <PermissionRoleDrawer
         :open="showDrawer"
         :editing-role="editingRole"
@@ -231,9 +241,11 @@ export const BoundaryAccessPanel = {
         @close="closePreviewDrawer"
         @preview-matrix="previewMatrix"
       />
-      <PermissionPresetPanel :editing-blocked="editingBlocked" />
-      <PermissionUserPanel />
-      <PermissionOverview :editing-blocked="editingBlocked" @open-role="openRole" />
-    </Panel>
+      <Panel>
+        <PermissionOverview v-show="section === 'overview' || section === 'query'" :mode="section === 'query' ? 'query' : 'overview'" :editing-blocked="editingBlocked" @open-role="openRole" />
+        <PermissionUserPanel v-show="section === 'users'" />
+        <PermissionPresetPanel v-show="section === 'presets'" :editing-blocked="editingBlocked" />
+      </Panel>
+    </div>
   `,
 }

@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { MemoryGroupPicker } from "./memory-group-picker.js"
 import { MemoryPortraitWorkspace } from "./memory-portrait.js"
 import { MemoryMaintenanceDialog } from "./memory-maintenance.js"
@@ -8,6 +9,9 @@ export const MemoryManageWorkspace = {
   components: { MemoryPortraitWorkspace, MemoryGroupPicker, MemoryMaintenanceDialog },
   props: {
     view: { type: Object, required: true },
+  },
+  setup() {
+    return { publicList: useSection("memory.public", ["expanded", "collapsed"]) }
   },
   template: `
     <template v-if="view.activeWorkspace === 'manage'">
@@ -21,22 +25,30 @@ export const MemoryManageWorkspace = {
       <div v-if="view.selectedGroupId && view.groupWorkspace" class="group-memory-body">
         <section class="group-memory-section">
           <div class="memory-section-head group-memory-section-head">
-            <div><h2>群公共记忆</h2><p>展示本群记忆，归档历史可勾选查看；只有有效记忆参与召回。</p></div>
-            <div class="row"><MemoryMaintenanceDialog :group-id="view.selectedGroupId" name="本群公共记忆" @submitted="view.openMaintenanceTasks" /><MemoryMaintenanceDialog :group-id="view.selectedGroupId" :batch="true" name="本群已记录成员及公共记忆" @submitted="view.openMaintenanceTasks" /><UiButton variant="primary" small icon="plus" @click="view.openMemoryEditor(null, view.targetForGroup())">添加群记忆</UiButton></div>
+            <h2>
+              <button type="button" class="memory-list-toggle" :aria-expanded="publicList === 'expanded'" aria-controls="group-memory-list"
+                @click="publicList = publicList === 'expanded' ? 'collapsed' : 'expanded'">
+                <Icon name="chevron-down" :size="15" />群公共记忆
+                <span class="muted small">{{ view.groupMemoryQuery ? '匹配 ' : '' }}{{ view.groupMemory.total }} 条</span>
+              </button>
+            </h2>
+            <span class="muted small">仅有效记忆参与召回</span>
           </div>
-          <div class="memory-list-tools">
-            <SearchInput v-model="view.groupMemoryQuery" placeholder="搜索群公共记忆" />
-            <span class="muted tiny">{{ view.groupMemory.total }} 条</span>
+          <div id="group-memory-list" v-show="publicList === 'expanded'">
+            <div class="list-toolbar memory-list-tools">
+              <SearchInput v-model="view.groupMemoryQuery" placeholder="搜索群公共记忆" />
+              <div class="row"><MemoryMaintenanceDialog :group-id="view.selectedGroupId" name="本群公共记忆" @submitted="view.openMaintenanceTasks" /><MemoryMaintenanceDialog :group-id="view.selectedGroupId" :batch="true" name="本群已记录成员及公共记忆" @submitted="view.openMaintenanceTasks" /><UiButton variant="primary" small icon="plus" @click="view.openMemoryEditor(null, view.targetForGroup())">添加群记忆</UiButton></div>
+            </div>
+            <div v-if="view.groupMemory.items.length" class="memory-row-list">
+              <article v-for="item in view.groupMemory.items" :key="item.id" class="memory-summary-row" tabindex="0" role="button" :title="item.text" @click="view.openMemoryEditor(item, view.targetForGroup())" @keydown.enter.self.prevent="view.openMemoryEditor(item, view.targetForGroup())" @keydown.space.self.prevent="view.openMemoryEditor(item, view.targetForGroup())">
+                <span class="memory-bullet">•</span><div class="memory-row-copy"><p>{{ item.text }}</p><div class="memory-row-meta"><span>置信度 {{ view.memoryPercent(item.confidence) }}</span><span v-if="item.lifecycle">{{ item.lifecycle.halfLifeDays === null ? '不随时间衰减' : '活跃度 ' + view.memoryPercent(item.lifecycle.decay) }}</span><span v-if="item.lifecycle?.previouslyHiddenByAge">长期未提及，仍可检索</span><span v-if="item.evidenceCount">{{ item.evidenceCount }} 条来源</span></div></div><span class="memory-lifecycle" :class="view.memoryLifecycle(item).tone" :title="view.memoryLifecycle(item).title">{{ view.memoryLifecycle(item).label }}</span><span class="muted tiny">{{ view.timeLabel(item.updatedAt || item.createdAt) }}</span>
+                <IconButton icon="trash" :size="14" class="sm" tip="删除记忆" @click.stop="view.deleteMemory(item, view.targetForGroup())" />
+              </article>
+            </div>
+            <EmptyState v-else compact icon="database" class="memory-list-empty" description="这里还没有群公共记忆。" />
+            <PaginationBar v-if="view.groupMemory.total > view.groupMemory.pageSize" label="群公共记忆" :page="view.groupMemory.page" :page-size="view.groupMemory.pageSize"
+              :total="view.groupMemory.total" @page-change="view.changeGroupPage" />
           </div>
-          <div v-if="view.groupMemory.items.length" class="memory-row-list">
-            <article v-for="item in view.groupMemory.items" :key="item.id" class="memory-summary-row" tabindex="0" role="button" :title="item.text" @click="view.openMemoryEditor(item, view.targetForGroup())" @keydown.enter.self.prevent="view.openMemoryEditor(item, view.targetForGroup())" @keydown.space.self.prevent="view.openMemoryEditor(item, view.targetForGroup())">
-              <span class="memory-bullet">•</span><div class="memory-row-copy"><p>{{ item.text }}</p><div class="memory-row-meta"><span>置信度 {{ view.memoryPercent(item.confidence) }}</span><span v-if="item.lifecycle">{{ item.lifecycle.halfLifeDays === null ? '不随时间衰减' : '活跃度 ' + view.memoryPercent(item.lifecycle.decay) }}</span><span v-if="item.lifecycle?.previouslyHiddenByAge">长期未提及，仍可检索</span><span v-if="item.evidenceCount">{{ item.evidenceCount }} 条来源</span></div></div><span class="memory-lifecycle" :class="view.memoryLifecycle(item).tone" :title="view.memoryLifecycle(item).title">{{ view.memoryLifecycle(item).label }}</span><span class="muted tiny">{{ view.timeLabel(item.updatedAt || item.createdAt) }}</span>
-              <IconButton icon="trash" :size="14" class="sm" tip="删除记忆" @click.stop="view.deleteMemory(item, view.targetForGroup())" />
-            </article>
-          </div>
-          <EmptyState v-else compact icon="database" class="memory-list-empty" description="这里还没有群公共记忆。" />
-          <PaginationBar v-if="view.groupMemory.total > view.groupMemory.pageSize" label="群公共记忆" :page="view.groupMemory.page" :page-size="view.groupMemory.pageSize"
-            :total="view.groupMemory.total" @page-change="view.changeGroupPage" />
         </section>
 
         <div class="group-member-area">
@@ -55,7 +67,7 @@ export const MemoryManageWorkspace = {
               :options="[{value:'user_group', label:'本群记忆', count:view.memberWorkspace.groupMemory.total}, {value:'user', label:'全局记忆', count:view.memberWorkspace.globalMemory.total}, {value:'portrait', label:'聊天画像'}]" />
             <MemoryPortraitWorkspace v-if="view.memberScope === 'portrait'" :group-id="view.selectedGroupId" :user-id="view.selectedMember.userId" :name="view.selectedMemberName" :enabled="Boolean(view.selectedPolicy?.enabled)" />
             <template v-else>
-            <div class="memory-list-tools"><SearchInput v-model="view.memberMemoryQuery" placeholder="搜索该成员的记忆" /><span class="muted tiny">{{ view.currentMemberMemory.total }} 条</span></div>
+            <div class="list-toolbar memory-list-tools"><SearchInput v-model="view.memberMemoryQuery" placeholder="搜索该成员的记忆" /><span class="muted tiny">{{ view.currentMemberMemory.total }} 条</span></div>
             <div v-if="view.currentMemberMemory.items.length" class="memory-row-list">
               <article v-for="item in view.currentMemberMemory.items" :key="item.id" class="memory-summary-row" tabindex="0" role="button" :title="item.text" @click="view.openMemoryEditor(item, view.targetForMember())" @keydown.enter.self.prevent="view.openMemoryEditor(item, view.targetForMember())" @keydown.space.self.prevent="view.openMemoryEditor(item, view.targetForMember())"><span class="memory-bullet">•</span><div class="memory-row-copy"><p>{{ item.text }}</p><div class="memory-row-meta"><span>置信度 {{ view.memoryPercent(item.confidence) }}</span><span v-if="item.lifecycle">{{ item.lifecycle.halfLifeDays === null ? '不随时间衰减' : '活跃度 ' + view.memoryPercent(item.lifecycle.decay) }}</span><span v-if="item.lifecycle?.previouslyHiddenByAge">长期未提及，仍可检索</span><span v-if="item.evidenceCount">{{ item.evidenceCount }} 条来源</span></div></div><span class="memory-lifecycle" :class="view.memoryLifecycle(item).tone" :title="view.memoryLifecycle(item).title">{{ view.memoryLifecycle(item).label }}</span><span class="muted tiny">{{ view.timeLabel(item.updatedAt || item.createdAt) }}</span><IconButton icon="trash" :size="14" class="sm" tip="删除记忆" @click.stop="view.deleteMemory(item, view.targetForMember())" /></article>
             </div>

@@ -22,6 +22,7 @@ interface ClientStore {
   dirtyScopes: Record<string, boolean>
   pendingTab: string
   systemSettingsSection: string
+  openProviderChannels: boolean
   config: DataSlice
   schema: DataSlice
   schemaManifest: DataSlice
@@ -76,6 +77,7 @@ export const store = reactive<ClientStore>({
   dirtyScopes: {},
   pendingTab: "",
   systemSettingsSection: "",
+  openProviderChannels: false,
   // 数据切片（与后端 /api/* 一一对应）
   config: null,
   schema: null,
@@ -343,6 +345,11 @@ export function hasUnsavedChanges(): boolean {
 }
 
 export function cancelPendingNavigation() {
+  // 取消时一并丢弃本次跳转携带的目标，避免下次从侧栏进入时误用。
+  if (store.pendingTab === "advanced") store.systemSettingsSection = ""
+  if (store.pendingTab === "providers") store.openProviderChannels = false
+  if (store.pendingTab === "tools") store.toolDetailSeed = null
+  if (store.pendingTab === "actions") store.actionSeed = null
   store.pendingTab = ""
 }
 

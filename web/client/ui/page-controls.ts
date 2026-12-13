@@ -1,17 +1,13 @@
 import { defineComponent, type PropType } from "vue"
 import { paginate } from "../shared/format.js"
 
-// 标题旁放总开关等状态控件，默认插槽放操作，窄屏时整组换行。
+// 页面标题和说明由顶栏显示，操作区独立于 tablist，避免按钮参与标签键盘导航。
 export const PageHeader = defineComponent({
   name: "PageHeader",
-  props: { title: { type: String, required: true }, description: String },
   template: `
     <header class="ui-page-header">
-      <div class="ui-page-title">
-        <div class="row"><h2>{{ title }}</h2><slot name="title-extra" /></div>
-        <p v-if="description" class="muted small">{{ description }}</p>
-      </div>
-      <div v-if="$slots.default" class="row"><slot /></div>
+      <slot />
+      <div v-if="$slots.actions" class="row"><slot name="actions" /></div>
     </header>
   `,
 })
@@ -36,19 +32,22 @@ export const SaveBar = defineComponent({
   props: {
     label: { type: String, default: "保存当前分区" },
     dirty: Boolean,
+    inline: Boolean,
+    discardable: Boolean,
     saving: Boolean,
     disabled: Boolean,
   },
-  emits: ["save"],
+  emits: ["save", "discard"],
   template: `
-    <footer class="ui-save-bar">
+    <div class="ui-save-bar" :class="{ inline }">
       <slot>
-        <span class="muted small" role="status">
+        <span v-if="dirty || !inline" class="muted small" role="status">
           <span v-if="dirty" class="dot warn"></span>{{ dirty ? '有未保存的更改' : '设置已同步' }}
         </span>
       </slot>
-      <UiButton variant="primary" icon="save" :disabled="disabled" :busy="saving" @click="$emit('save')">{{ saving ? '保存中…' : label }}</UiButton>
-    </footer>
+      <UiButton v-if="discardable && dirty" variant="outline" :disabled="disabled || saving" @click="$emit('discard')">放弃修改</UiButton>
+      <UiButton variant="primary" icon="save" :disabled="disabled || !dirty" :busy="saving" @click="$emit('save')">{{ saving ? '保存中…' : label }}</UiButton>
+    </div>
   `,
 })
 
@@ -123,10 +122,9 @@ export const TabBar = defineComponent({
         @click="$emit('update:modelValue', item[valueKey])">
         <Icon v-if="item.icon" :name="item.icon" :size="14" />
         <slot :item="item" :index="index">
-          <span>{{ item.label }}</span><b v-if="item.badge != null && item.badge !== ''" :class="item.tone">{{ item.badge }}</b>
+          <span>{{ item.label }}</span><b v-if="item.dirty" class="warn">未保存</b><b v-else-if="item.badge != null && item.badge !== ''" :class="item.tone">{{ item.badge }}</b>
         </slot>
       </button>
-      <slot name="actions" />
     </nav>
   `,
 })
@@ -135,23 +133,19 @@ export const RailGroup = defineComponent({
   name: "RailGroup",
   props: {
     label: { type: String, required: true },
-    icon: String,
-    description: String,
-    active: Boolean,
-    items: Array,
+    items: { type: Array, required: true },
     selected: String,
   },
   emits: ["select"],
   template: `
-    <button type="button" class="settings-rail-group" :class="{ active }" :aria-current="active ? 'page' : undefined" @click="$emit('select')">
-      <span class="settings-rail-icon"><Icon :name="icon" :size="16" /></span>
-      <span class="settings-rail-copy"><strong>{{ label }}</strong><small>{{ description }}</small></span>
-      <slot />
-    </button>
-    <nav v-if="items?.length" class="settings-rail-subnav" :aria-label="label + '分区'">
-      <button v-for="child in items" :key="child.value" class="settings-rail-subitem" type="button"
-        :class="{ active: active && selected === child.value }" :aria-current="active && selected === child.value ? 'page' : undefined"
-        @click="$emit('select', child.value)"><Icon :name="child.icon" :size="14" /><span>{{ child.label }}</span></button>
+    <nav class="settings-rail-subnav" :aria-label="label + '分区'">
+      <strong class="settings-rail-kicker">{{ label }}</strong>
+      <button v-for="item in items" :key="item.value" class="settings-rail-subitem" type="button"
+        :class="{ active: selected === item.value }" :aria-current="selected === item.value ? 'page' : undefined"
+        @click="$emit('select', item.value)">
+        <Icon v-if="item.icon" :name="item.icon" :size="14" /><span>{{ item.label }}</span>
+        <small v-if="item.dirty" class="warn">未保存</small><small v-else-if="item.badge != null">{{ item.badge }}</small>
+      </button>
     </nav>
   `,
 })

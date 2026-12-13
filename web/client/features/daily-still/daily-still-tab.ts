@@ -1,7 +1,8 @@
+import { useSection } from "../../shared/section.js"
 import { computed, reactive, ref, watch } from "vue"
-import { request, saveConfigPatch, setDirtyScope, setTab, store, toast } from "../../app/store/store.js"
-import { asRecord, asRecords, errorMessage, type UnknownRecord } from "../../shared/data.js"
-import { DEFAULT_TOOL, buildConfig, initDraft, list, moodDraft, objectJson, parseObjectJson, text } from "./daily-still-draft.js"
+import { confirmAction, request, saveConfigPatch, setDirtyScope, setTab, store, toast } from "../../app/store/store.js"
+import { asRecord, asRecords, errorMessage, sameJsonValue, type UnknownRecord } from "../../shared/data.js"
+import { DEFAULT_TOOL, buildConfig, initDraft, list, text } from "./daily-still-draft.js"
 import { DailyStillMoodsPanel } from "./daily-still-moods-panel.js"
 import { DailyStillTriggers } from "./daily-still-triggers.js"
 import { LogsTab } from "../logs/logs-tab.js"
@@ -42,19 +43,31 @@ export const DailyStillTab = {
   setup() {
     const status = computed(() => asRecord(store.dailyStill))
     const defaultMoods = computed(() => Array.isArray(status.value.defaultMoods) ? status.value.defaultMoods as unknown[] : [])
-    const effectiveMoods = computed(() => Array.isArray(status.value.moods) ? status.value.moods as unknown[] : defaultMoods.value)
+    // 自定义分组随配置保存。状态接口可能晚到，也可能仍是上一次打开页面时的缓存。
+    const effectiveMoods = computed(() => {
+      const custom = asRecord(asRecord(asRecord(store.config).persona).stickerExpression).moods
+      if (Array.isArray(custom) && custom.length) return custom
+      return defaultMoods.value.length ? defaultMoods.value : (Array.isArray(status.value.moods) ? status.value.moods : [])
+    })
+    const ready = computed(() => !!store.config && !store.sliceErrors.config && !store.sliceLoading.config && !store.sliceLoading.dailyStill
+      && effectiveMoods.value.length > 0)
     const draft = reactive(initDraft(asRecord(store.config), effectiveMoods.value))
-    const saved = ref(JSON.stringify(buildConfig(draft, defaultMoods.value)))
+    const snapshot = (source = draft): typeof draft => JSON.parse(JSON.stringify(source))
+    const saved = ref(snapshot())
     const busy = ref(false)
+    const section = useSection("daily-still", ["triggers", "moods", "limits", "test"])
     const historyOpen = ref(false)
     const statusOpen = ref(false)
-    const isDirty = computed(() => JSON.stringify(buildConfig(draft, defaultMoods.value)) !== saved.value)
-    watch(isDirty, value => setDirtyScope("daily-still", value))
-    // 状态接口晚于配置到达时，用服务端给出的分组补齐草稿，不覆盖已编辑内容。
-    watch(effectiveMoods, moods => {
-      if (draft.moods.length || !moods.length) return
-      draft.moods = moods.map(moodDraft)
-      saved.value = JSON.stringify(buildConfig(draft, defaultMoods.value))
+    const isDirty = computed(() => !sameJsonValue(draft, saved.value))
+    watch(isDirty, value => setDirtyScope("daily-still", value), { flush: "sync" })
+    // 切页时可能先显示缓存。配置和分组到达后，只更新尚未编辑的字段。
+    watch([() => store.config, effectiveMoods], () => {
+      if (busy.value || !store.config) return
+      const next = initDraft(asRecord(store.config), effectiveMoods.value)
+      for (const key of Object.keys(next) as (keyof typeof next)[]) {
+        if (sameJsonValue(draft[key], saved.value[key])) Object.assign(draft, { [key]: next[key] })
+      }
+      saved.value = snapshot(next)
     })
 
     const scheduler = computed(() => asRecord(asRecord(status.value.status).scheduler))
@@ -68,11 +81,6 @@ export const DailyStillTab = {
       return options.length ? options : [{ value: DEFAULT_TOOL, label: DEFAULT_TOOL }]
     })
     const fallbackOptions = computed(() => [{ value: "", label: "不设置" }, ...channelOptions.value.filter(item => item.value !== draft.primaryTool)])
-    watch(() => draft.primaryTool, (next, previous) => {
-      const previousConfig = parseObjectJson(draft.adapterConfigJson)
-      if (previous && previousConfig) draft.adapterConfigs[previous] = previousConfig
-      draft.adapterConfigJson = objectJson(draft.adapterConfigs[next])
-    })
 
     // 决策模型只引用“渠道与模型”里用途为决策的模型，密钥在那里维护。
     const decisionModels = computed(() => asRecords(asRecord(store.config).models).filter(item => text(item.purpose) === "decision"))
@@ -97,15 +105,26 @@ export const DailyStillTab = {
     const usesImagePick = computed(() => draft.conversationPick === "image" || draft.ambientPick === "image")
     const moodNames = computed(() => draft.moods.map(item => item.name.trim()).filter(Boolean))
 
+    async function resetDraft() {
+      if (busy.value || !isDirty.value) return
+      if (!await confirmAction({
+        title: "放弃日常定格的修改？", message: "所有分区都将恢复到上次保存的设置。", confirmText: "放弃修改", tone: "warn",
+      })) return
+      Object.assign(draft, snapshot(saved.value))
+    }
+
     async function save() {
+      if (busy.value || !isDirty.value) return
+      if (!ready.value) return toast("日常定格配置尚未加载完成，请刷新后再保存")
       busy.value = true
       try {
-        if (!parseObjectJson(draft.adapterConfigJson)) throw new Error("渠道适配规则不是有效的 JSON 对象")
-        const invalid = draft.moods.find(item => item.name.trim() && !list(item.tags).length)
+        const unnamed = draft.moods.findIndex(item => !item.name.trim())
+        if (unnamed >= 0) throw new Error(`请填写情绪字典第 ${unnamed + 1} 个分组的名称`)
+        const invalid = draft.moods.find(item => !list(item.tags).length)
         if (invalid) throw new Error(`情绪“${invalid.name}”至少需要一个检索标签`)
-        await saveConfigPatch({ "persona.stickerExpression": buildConfig(draft, defaultMoods.value) }, "daily-still")
-        saved.value = JSON.stringify(buildConfig(draft, defaultMoods.value))
-        setDirtyScope("daily-still", false)
+        const submitted = snapshot()
+        await saveConfigPatch({ "persona.stickerExpression": buildConfig(submitted, defaultMoods.value) }, "daily-still")
+        saved.value = submitted
       } catch (error) {
         toast(errorMessage(error))
       } finally {
@@ -158,24 +177,34 @@ export const DailyStillTab = {
     }
 
     return {
-      draft, busy, isDirty, save, refresh, scheduler, lastOutcome, defaultMoods, moodNames, historyOpen, statusOpen,
+      section, draft, busy, isDirty, save, resetDraft, refresh, scheduler, lastOutcome, defaultMoods, moodNames, historyOpen, statusOpen,
       channelOptions, fallbackOptions, decisionModels, decisionOptions, suggestedModel, decisionTest, testDecisionModel, usesDecision, usesImagePick,
       test, testResult, testDecision, testSelection, testImage, testProbabilities, testNotes, runTest,
-      reasonLabel, percent, time, PICK_LABELS, TEST_MODE_OPTIONS, MODE_LABELS, openProviders: () => setTab("providers"),
+      reasonLabel, percent, time, PICK_LABELS, TEST_MODE_OPTIONS, MODE_LABELS,
+      openProviders() {
+        store.openProviderChannels = true
+        setTab("providers")
+      },
     }
   },
   template: `
-    <div class="ds-page">
-      <PageHeader title="日常定格">
-        <template #title-extra><Switch :model-value="draft.enabled" tip="总开关" @update:model-value="draft.enabled = $event" /></template>
-        <UiButton variant="ghost" small icon="activity" @click="historyOpen = true">历史记录</UiButton>
-        <span v-if="isDirty" class="muted tiny">未保存</span>
-        <UiButton variant="primary" small icon="save" :disabled="busy || !isDirty" @click="save">{{ busy ? '保存中' : '保存' }}</UiButton>
+    <div class="section-page ds-page">
+      <PageHeader :class="{ 'sticky-save-bar': isDirty }">
+        <TabBar class="section-nav" label="日常定格分区" v-model="section" :items="[
+          { value: 'triggers', label: '触发与决策', icon: 'zap' },
+          { value: 'moods', label: '情绪字典', icon: 'book' },
+          { value: 'limits', label: '范围与图库', icon: 'sliders' },
+          { value: 'test', label: '试运行', icon: 'play' },
+        ]" />
+        <template #actions>
+          <div class="heading-switch"><span>总开关</span><Switch :model-value="draft.enabled" tip="总开关" @update:model-value="draft.enabled = $event" /></div>
+          <UiButton variant="ghost" small icon="activity" @click="historyOpen = true">历史记录</UiButton>
+          <SaveBar inline discardable label="保存" :dirty="isDirty" :saving="busy" @discard="resetDraft" @save="save" />
+        </template>
       </PageHeader>
+      <DailyStillTriggers v-show="section === 'triggers'" :draft="draft" :mood-names="moodNames" :decision-ready="!!draft.decisionModel" />
 
-      <DailyStillTriggers :draft="draft" :mood-names="moodNames" :decision-ready="!!draft.decisionModel" />
-
-      <section class="ds-card" :class="{ 'is-muted': !usesDecision }">
+      <section v-show="section === 'triggers'" class="ds-card" :class="{ 'is-muted': !usesDecision }">
         <h3>决策<HelpTip tip="按情绪和精选选图时使用：一次请求同时判断是否发送和发哪种情绪。只用最新上传的入口不会调用。" /></h3>
         <div class="ds-decision">
           <div class="field">
@@ -196,9 +225,9 @@ export const DailyStillTab = {
         </div>
       </section>
 
-      <DailyStillMoodsPanel :draft="draft" :default-moods="defaultMoods" />
+      <DailyStillMoodsPanel v-show="section === 'moods'" :draft="draft" :default-moods="defaultMoods" />
 
-      <section class="ds-card">
+      <section v-show="section === 'test'" class="ds-card">
         <div class="ds-card-head">
           <h3>试运行</h3>
           <RadioGroup v-model="test.mode" :options="TEST_MODE_OPTIONS" label="试运行入口" />
@@ -233,7 +262,7 @@ export const DailyStillTab = {
         </div>
       </section>
 
-      <div class="ds-extras">
+      <div v-show="section === 'limits'" class="ds-extras">
         <Collapse title="范围" :hint="(draft.allowlist ? draft.allowlist.split('\\n').filter(Boolean).length : 0) + ' 个群' + (draft.privateEnabled ? ' · 含私聊' : '')">
           <div class="form-grid two">
             <Field v-model="draft.allowlist" label="白名单" type="textarea" :rows="2" placeholder="每行一个群号" tip="留空表示所有群都不触发。" />
@@ -256,7 +285,7 @@ export const DailyStillTab = {
             <Field v-model="draft.candidateCount" label="每个标签取几张" type="number" tip="最多 50。" />
             <Field v-model="draft.topK" label="从最新几张随机" type="number" />
           </div>
-          <Field v-model="draft.adapterConfigJson" label="适配规则（JSON）" type="textarea" :rows="5" tip="inputMapping 支持 keyword、tags、count、sort、match、page。通常不用改。" />
+          <Field v-model="draft.adapterRules[draft.primaryTool]" label="适配规则（JSON）" type="textarea" :rows="5" tip="inputMapping 支持 keyword、tags、count、sort、match、page。通常不用改。" />
         </Collapse>
       </div>
 

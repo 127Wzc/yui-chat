@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { BehaviorDrawer, type BehaviorTarget } from "./behavior-drawer.js"
 import { BehaviorConfigButton } from "./behavior-config-button.js"
 import { InstallationPanel } from "./installation-panel.js"
@@ -53,7 +54,7 @@ export const ToolsTab = {
     watch([accessKey, () => store.sliceLoading.tools, accessSaving], () => {
       if (store.tools && !store.sliceLoading.tools && !accessSaving.value) void reloadAccess()
     }, { immediate: true })
-    const activeCapabilityView = ref("discover")
+    const activeCapabilityView = useSection("tools", ["discover", "extensions", "mcp", "installations"])
     const showGlobalSettings = ref(false)
     const showToolDetail = ref(false)
     const selectedTool = ref<ToolRecord | null>(null)
@@ -68,7 +69,7 @@ export const ToolsTab = {
       { value: "discover", label: "内置能力", icon: "sparkles", badge: `${enabledToolCount.value}/${allTools.value.length}` },
       { value: "extensions", label: "扩展能力", icon: "cpu", badge: customCount.value + skillCount.value },
       { value: "mcp", label: "MCP 服务", icon: "link", badge: mcpCount.value },
-      { value: "installations", tabClass: "capability-installation-tab", label: "安装记录", icon: "download", badge: "" },
+      { value: "installations", label: "安装记录", icon: "download", badge: "" },
     ])
     // 内置能力的查看与运行配置留在内置页；只有 Custom 编辑才进入扩展工作区。
     async function openToolDetail(payload: { name?: string; action?: string }) {
@@ -109,14 +110,14 @@ export const ToolsTab = {
     }
   },
   template: `
-    <div class="stack capability-page">
-      <TabBar v-if="!isPermissionPage" class="capability-mode-tabs" label="能力类型" :items="capabilityViewItems" v-model="activeCapabilityView">
+    <div class="section-page">
+      <PageHeader v-if="!isPermissionPage">
+        <TabBar class="section-nav" label="能力类型" :items="capabilityViewItems" v-model="activeCapabilityView" />
         <template #actions>
-          <span class="capability-mode-spacer" aria-hidden="true"></span>
-          <button class="capability-global-settings" type="button" :aria-label="globalToolsEnabled ? '打开全局工具设置' : '打开全局工具设置，当前已关闭'" @click="showGlobalSettings = true"><Icon name="gear" :size="15" /><span>全局配置</span><b>{{ globalToolsEnabled ? '已启用' : '已关闭' }}</b></button>
+          <UiButton variant="outline" class="capability-global-settings" icon="gear" @click="showGlobalSettings = true">全局配置 · {{ globalToolsEnabled ? '已启用' : '已关闭' }}</UiButton>
           <BehaviorConfigButton label="批量配置" />
         </template>
-      </TabBar>
+      </PageHeader>
       <p v-if="!isPermissionPage && activeCapabilityView !== 'installations'" class="muted small">点击角色圆点切换权限；实心表示允许，空心表示禁止，半实心表示部分可用，虚线表示仍有限制。悬停查看角色和原因，↺ 恢复默认。</p>
       <div v-if="!isPermissionPage" class="section-stage capability-workspace">
         <div v-if="activeCapabilityView === 'discover'" class="section-stage capability-source-stage">
@@ -134,9 +135,7 @@ export const ToolsTab = {
       <BehaviorDrawer v-if="!isPermissionPage" :open="behaviorOpen" :target="behaviorTarget" @close="behaviorOpen = false" />
       <ToolDetailModal v-if="!isPermissionPage" :open="showToolDetail" :tool="selectedTool" @close="showToolDetail = false" />
 
-      <div v-else class="section-stage capability-permission-workspace">
-        <BoundaryAccessPanel />
-      </div>
+      <BoundaryAccessPanel v-else />
     </div>
   `,
 }

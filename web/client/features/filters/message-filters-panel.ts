@@ -583,7 +583,7 @@ export const MessageFiltersPanel = {
         <div class="message-processing-hero-main">
           <span class="message-processing-hero-icon"><Icon name="filter" :size="20" /></span>
           <div class="message-processing-hero-copy">
-            <div class="row-title"><h2>代码过滤器</h2><span class="badge" :class="enabled ? 'on' : 'risk-medium'">{{ enabled ? '运行中' : '已暂停' }}</span></div>
+            <div class="row-title"><h2>规则链</h2><span class="badge" :class="enabled ? 'on' : 'risk-medium'">{{ enabled ? '运行中' : '已暂停' }}</span></div>
             <p>像一条确定性流水线，在消息进入模型前或回复发出前，依次整理、拦截或转换正文或媒体链接。</p>
             <div class="message-processing-stats"><span><b>{{ activeFilterCount }}</b> 条规则生效</span><span><b>{{ implementationCount }}</b> 个代码实现可选</span></div>
           </div>
@@ -591,7 +591,7 @@ export const MessageFiltersPanel = {
         </div>
       </Panel>
 
-      <Panel title="规则链" :subtitle="filters.length ? '输入过滤器永远在前；每组内数字越小越先执行，拖动后自动按 100 递增重排。' : '还没有规则，推荐先从示例开始。'" icon="filter">
+      <Panel title="过滤规则" :subtitle="filters.length ? '输入过滤器永远在前；每组内数字越小越先执行，拖动后自动按 100 递增重排。' : '还没有规则，推荐先从示例开始。'" icon="filter">
         <template #actions><UiButton variant="primary" icon="plus" :disabled="busy" @click="createFilter">新建规则</UiButton></template>
         <div v-if="templates.length" class="message-template-strip"><span class="message-template-icon"><Icon name="sparkles" :size="16" /></span><div><strong>第一次使用？试试「{{ templates[0].name }}」</strong><p>{{ templates[0].description }}</p></div><UiButton variant="outline" small icon="copy" :icon-size="13" :disabled="busy" @click="startFromTemplate(templates[0])">使用示例</UiButton></div>
         <EmptyState v-if="loading" compact description="正在读取过滤器…" />

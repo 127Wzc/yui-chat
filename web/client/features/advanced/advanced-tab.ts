@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { LangfusePanel } from "./langfuse-panel.js"
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from "vue"
 import { applyConfigResponse, confirmAction, useDataSlices, refreshSlices, request, saveConfigPatch, setDeveloperMode, setDirtyScope, setTab, store, toast } from "../../app/store/store.js"
@@ -106,7 +107,6 @@ export const AdvancedTab = {
       memoryRerankCache: config.value.memory?.retrieval?.rerankCacheTtlMs ?? 300000,
       memoryRerankMinScore: config.value.memory?.retrieval?.rerankMinScore ?? "",
     })
-    const activeSection = ref("status")
     const subsections: Record<string, Array<{ value: string; label: string; icon: string; description: string }>> = {
       status: [
         { value: "overview", label: "运行状态", icon: "activity", description: "查看配置状态、运行诊断与建议处理项。" },
@@ -140,15 +140,18 @@ export const AdvancedTab = {
         { value: "diagnostics", label: "结构与诊断", icon: "info", description: "查看配置结构、运行路径与原始诊断信息。" },
       ],
     }
-    const selectedSubsections = reactive<Record<string, string>>(Object.fromEntries(Object.entries(subsections).map(([key, items]) => [key, items[0].value])))
-    const activeSubsection = computed(() => selectedSubsections[activeSection.value])
+    const activeSection = useSection("advanced", Object.keys(subsections))
+    const selectedSubsections = Object.fromEntries(Object.entries(subsections).map(([key, items]) =>
+      [key, useSection("advanced." + key, items.map(item => item.value))],
+    ))
+    const activeSubsection = computed(() => selectedSubsections[activeSection.value].value)
     const subsection = computed(() => subsections[activeSection.value]?.find(item => item.value === activeSubsection.value) || subsections.status[0])
     function selectSection(value: string, child?: string): void {
       const [section, nested] = value.split("/")
       if (!subsections[section]) return
       activeSection.value = section
       const target = child || nested
-      if (target && subsections[section].some(item => item.value === target)) selectedSubsections[section] = target
+      if (target && subsections[section].some(item => item.value === target)) selectedSubsections[section].value = target
     }
     const showJsonDrawer = ref(false)
     const webTokenVisible = ref(false)
@@ -173,21 +176,22 @@ export const AdvancedTab = {
       developer: ["developer-logs", "developer-render", "config-json"],
     }
     const groupsFor = (group: string): string[] => sectionGroups[group] || [group]
-    function groupForKey(key: string): string { return draftGroups.find(group => fieldGroups[group].includes(key)) || "" }
-    function draftState(group: string): string {
-      const fields: UnknownRecord = Object.fromEntries(Object.entries(draft).filter(([key]) => groupForKey(key) === group))
+    const savingGroup = ref("")
+    function groupValues(group: string, source: UnknownRecord = draft): UnknownRecord {
+      const fields: UnknownRecord = Object.fromEntries(fieldGroups[group].map(key => [key, source[key]]))
       if (group === "developer-render") fields.render = systemRenderPanel.value?.getPatch?.() || {
         "response.render.system.engine": String(asRecord(asRecord(asRecord(config.value.response).render).system).engine || "html"),
       }
-      return JSON.stringify(fields)
+      return fields
     }
+    const draftState = (group: string, source?: UnknownRecord) => JSON.stringify(groupValues(group, source))
     const baselines = reactive<Record<string, string>>(Object.fromEntries(draftGroups.map(group => [group, draftState(group)])))
-    function markClean(group: string): void {
-      baselines[group] = draftState(group)
-      setDirtyScope(`system:${group}`, false)
+    const isDirty = (group: string): boolean => groupsFor(group).some(key => fieldGroups[key] && draftState(key) !== baselines[key])
+    function setBaseline(group: string, source: UnknownRecord = draft) {
+      baselines[group] = draftState(group, source)
+      setDirtyScope(`system:${group}`, isDirty(group))
     }
-    const isDirty = (group: string): boolean => groupsFor(group).some(key => draftState(key) !== baselines[key])
-    for (const group of draftGroups) watch(() => [draftState(group), baselines[group]], () => setDirtyScope(`system:${group}`, isDirty(group)), { flush: "sync", immediate: true })
+    for (const group of draftGroups) watch(() => isDirty(group), dirty => setDirtyScope(`system:${group}`, dirty), { flush: "sync", immediate: true })
     onBeforeUnmount(() => { for (const group of draftGroups) setDirtyScope(`system:${group}`, false) })
     function sectionDirty(section: string): boolean {
       return groupsFor(section).some(group => store.dirtyScopes[`system:${group}`])
@@ -247,13 +251,14 @@ export const AdvancedTab = {
       { label: "警告", value: diagSummary.value.warnCount || 0, icon: "info", tone: diagSummary.value.warnCount ? "orange" : "green" },
     ])
     const systemSectionItems = computed(() => [
-      { value: "status", label: "运行与登录", description: "运行状态与 Web 登录", icon: "activity", badge: systemState.value === "good" ? "正常" : (systemState.value === "bad" ? "错误" : "警告"), tone: systemState.value === "good" ? "on" : (systemState.value === "bad" ? "bad" : "warn") },
-      { value: "langfuse", label: "Langfuse 观测", description: "模型观测与额度", icon: "activity", badge: "Cloud" },
-      { value: "link-safety", label: "链接安全", description: "私网、DNS 与截图", icon: "shield", badge: config.value.security?.linkSafety?.allowPrivateHosts ? "私网已开" : "默认拦截", tone: config.value.security?.linkSafety?.allowPrivateHosts ? "warn" : "on" },
-      { value: "backup", label: "备份与恢复", description: "手动备份与恢复", icon: "restore", badge: backups.value.length || 0 },
-      { value: "memory-capture", label: "群记忆默认", description: "采集、提炼与召回", icon: "database", badge: "默认" },
-      { value: "developer", label: "开发者设置", description: "日志、预算与 JSON", icon: "sliders", badge: store.developerMode ? "已开启" : "已隐藏", tone: store.developerMode ? "warn" : "" },
-    ])
+      { value: "status", label: "运行与登录", icon: "activity", badge: systemState.value === "good" ? "正常" : (systemState.value === "bad" ? "错误" : "警告"), tone: systemState.value === "good" ? "on" : (systemState.value === "bad" ? "bad" : "warn") },
+      { value: "langfuse", label: "Langfuse 观测", icon: "activity" },
+      { value: "link-safety", label: "链接安全", icon: "shield", badge: config.value.security?.linkSafety?.allowPrivateHosts ? "私网已开" : "默认拦截", tone: config.value.security?.linkSafety?.allowPrivateHosts ? "warn" : "on" },
+      { value: "backup", label: "备份与恢复", icon: "restore", badge: backups.value.length || 0 },
+      { value: "memory-capture", label: "群记忆默认", icon: "database" },
+      { value: "developer", label: "开发者设置", icon: "sliders", badge: store.developerMode ? "已开启" : "已隐藏", tone: store.developerMode ? "warn" : "" },
+    ].map(item => ({ ...item, dirty: sectionDirty(item.value) })))
+    const sectionLabel = computed(() => systemSectionItems.value.find(item => item.value === activeSection.value)?.label || "")
     const captureSummary = computed(() => asRecord<MemorySummary["capture"] & UnknownRecord>(store.captureDefaults || asRecord<MemorySummary>(store.memory).capture))
     const captureDefaults = computed<CaptureDefaults>(() => captureSummary.value.defaultPolicy ? {
       retentionDays: Number(captureSummary.value.defaultPolicy.retentionDays ?? 30),
@@ -303,8 +308,11 @@ export const AdvancedTab = {
       ]
     })
 
-    async function syncDraft(forceGroup = "") {
-      const groups = draftGroups.filter(group => forceGroup === "all" || groupsFor(forceGroup).includes(group) || !isDirty(group))
+    function syncDraft(forceGroup = "", submitted?: UnknownRecord) {
+      const groups = draftGroups.filter(group => {
+        if (group === savingGroup.value && !submitted) return false
+        return forceGroup === "all" || groupsFor(forceGroup).includes(group) || !isDirty(group)
+      })
       const next = { ...draft }
       next.configJson = toJson(store.config)
       next.webPublicBaseUrl = String(config.value.web?.publicBaseUrl || "")
@@ -344,10 +352,25 @@ export const AdvancedTab = {
       next.memoryRerankTimeout = config.value.memory?.retrieval?.rerankTimeoutMs ?? 10000
       next.memoryRerankCache = config.value.memory?.retrieval?.rerankCacheTtlMs ?? 300000
       next.memoryRerankMinScore = config.value.memory?.retrieval?.rerankMinScore ?? ""
-      for (const [key, value] of Object.entries(next)) {
-        if (groups.includes(groupForKey(key))) Object.assign(draft, { [key]: value })
+      for (const group of groups) {
+        for (const key of fieldGroups[group]) {
+          // 只回填仍与提交时相同的字段，新输入继续与服务端返回值比较。
+          if (submitted && group === forceGroup && (draft as UnknownRecord)[key] !== submitted[key]) continue
+          Object.assign(draft, { [key]: (next as UnknownRecord)[key] })
+        }
+        setBaseline(group, next)
       }
-      for (const group of groups) markClean(group)
+    }
+    async function saveGroup(group: string, patch: UnknownRecord) {
+      if (savingGroup.value) return
+      savingGroup.value = group
+      const submitted = groupValues(group)
+      try {
+        await saveConfigPatch(patch, group)
+        syncDraft(group, submitted)
+      } finally {
+        savingGroup.value = ""
+      }
     }
     async function saveDeveloperSettings() {
       const child = activeSubsection.value
@@ -357,13 +380,11 @@ export const AdvancedTab = {
         if (child === "logs" && ![memory, knowledge].every(value => Number.isInteger(value) && value >= 0 && value <= 100000000)) {
           throw new Error("Embedding 每日预算必须是 0 到 100000000 之间的整数")
         }
-        await saveConfigPatch(child === "render" ? systemRenderPanel.value?.getPatch?.() || {} : {
+        await saveGroup(`developer-${child}`, child === "render" ? systemRenderPanel.value?.getPatch?.() || {} : {
           "logging.level": draft.loggingLevel,
           "memory.retrieval.embeddingTokensPerDay": memory,
           "knowledge.indexing.globalEmbeddingTokensPerDay": knowledge,
-        }, "developer-settings")
-        await syncDraft(`developer-${child}`)
-        toast("开发者设置已保存", "success")
+        })
       } catch (err) { toast(errorMessage(err)) }
     }
     async function loadWebAuthToken(force = false) {
@@ -373,7 +394,7 @@ export const AdvancedTab = {
       try {
         const result = await request("/api/config/auth-token")
         draft.webAuthToken = String(result.authToken || "")
-        markClean("web-token")
+        setBaseline("web-token")
         webTokenLoaded.value = true
       } catch (err) { toast(errorMessage(err)) }
       finally { webTokenBusy.value = false }
@@ -399,7 +420,7 @@ export const AdvancedTab = {
         const result = await request("/api/config/auth-token", { method: "PUT", body: JSON.stringify({ authToken }) })
         if (result.config) applyConfigResponse(result)
         draft.webAuthToken = String(result.authToken || authToken)
-        markClean("web-token")
+        setBaseline("web-token")
         webTokenLoaded.value = true
         toast(authToken ? "Web 静态访问令牌已更新" : "静态 Token 登录已禁用", "success")
       } catch (err) { toast(errorMessage(err)) }
@@ -419,10 +440,7 @@ export const AdvancedTab = {
         }
       }
       try {
-        await saveConfigPatch({ "web.publicBaseUrl": normalized }, "web-public-base-url")
-        draft.webPublicBaseUrl = normalized
-        markClean("web-address")
-        toast(normalized ? "服务器地址前缀已保存" : "已恢复自动获取服务器地址", "success")
+        await saveGroup("web-address", { "web.publicBaseUrl": normalized })
       } catch (err) { toast(errorMessage(err)) }
     }
     async function saveLinkSafety() {
@@ -444,12 +462,10 @@ export const AdvancedTab = {
         if (!accepted) return
       }
       try {
-        await saveConfigPatch(child === "screenshot" ? { "security.linkSafety.screenshotAllowedHosts": screenshotAllowedHosts } : {
+        await saveGroup(`link-${child}`, child === "screenshot" ? { "security.linkSafety.screenshotAllowedHosts": screenshotAllowedHosts } : {
           "security.linkSafety.allowPrivateHosts": draft.linkAllowPrivateHosts,
           "security.linkSafety.trustedPrivateDnsBypass": draft.linkTrustedPrivateDnsBypass,
-        }, "link-safety")
-        await syncDraft(`link-${child}`)
-        toast("链接安全策略已保存", "success")
+        })
       } catch (err) { toast(errorMessage(err)) }
     }
     async function copyWebAuthToken() {
@@ -468,12 +484,10 @@ export const AdvancedTab = {
         if (!Number.isInteger(maxAgeDays) || maxAgeDays < 30 || maxAgeDays > 3650) {
           throw new Error("备份保留天数必须是 30 到 3650 之间的整数")
         }
-        await saveConfigPatch({
+        await saveGroup("backup", {
           "system.backups.maxFiles": maxFiles,
           "system.backups.maxAgeDays": maxAgeDays,
-        }, "backup-retention")
-        await syncDraft("backup")
-        toast("备份保留策略已保存并生效")
+        })
       } catch (err) { toast(errorMessage(err)) }
     }
     async function createBackup() {
@@ -539,14 +553,12 @@ export const AdvancedTab = {
           recall: ["memory.retrieval.resultLimit", "memory.retrieval.promptTokenBudget", "memory.retrieval.embeddingModel"],
           rerank: Object.keys(patch).filter(key => key.startsWith("memory.retrieval.rerank")),
         }
-        await saveConfigPatch(Object.fromEntries((paths[child] || []).map(key => [key, patch[key]])))
-        await syncDraft(`memory-${child}`)
-        toast("群记忆系统默认已保存；继承默认的群会自动同步", "success")
+        await saveGroup(`memory-${child}`, Object.fromEntries((paths[child] || []).map(key => [key, patch[key]])))
       } catch (err) { toast(errorMessage(err)) }
     }
     async function refreshSystem(forceGroup = "") {
       await refreshSlices(["diagnostics"])
-      await syncDraft(forceGroup)
+      syncDraft(forceGroup)
     }
     async function saveJson() {
       try {
@@ -624,7 +636,7 @@ export const AdvancedTab = {
     async function closeJsonDrawer(): Promise<void> {
       if (isDirty("config-json")) {
         if (!await confirmAction({ title: "放弃未保存的 JSON 修改？", message: "关闭后恢复为当前已保存的配置。", confirmText: "放弃修改", tone: "warn" })) return
-        await syncDraft("config-json")
+        syncDraft("config-json")
       }
       showJsonDrawer.value = false
     }
@@ -635,9 +647,9 @@ export const AdvancedTab = {
       if (!next) {
         showJsonDrawer.value = false
         await nextTick()
-        await syncDraft("developer")
-        await syncDraft("config-json")
-      } else await syncDraft()
+        syncDraft("developer")
+        syncDraft("config-json")
+      } else syncDraft()
     }
     function sectionPills(tab: ManifestTab) {
       return (tab.sections || []).map(id => {
@@ -668,8 +680,8 @@ export const AdvancedTab = {
       } else if (item.sqliteAvailable === false) parts.push("未包含 SQLite 配置")
       return parts.join(" · ")
     }
-    watch(config, () => { void syncDraft() })
-    watch(captureDefaults, () => { void syncDraft() })
+    watch(config, () => { syncDraft() })
+    watch(captureDefaults, () => { syncDraft() })
     watch(() => store.systemSettingsSection, section => {
       if (!section) return
       selectSection(section)
@@ -678,14 +690,14 @@ export const AdvancedTab = {
     watch(() => [activeSection.value, activeSubsection.value], ([section, child]) => {
       if (section === "status" && child === "credentials") void loadWebAuthToken()
       if (section === "backup" && child === "manage") void loadBackupDetails()
-      void syncDraft()
+      syncDraft()
     }, { immediate: true })
     useDataSlices(() => activeSection.value === "memory-capture" && activeSubsection.value === "extraction" ? ["captureDefaults"]
       : activeSection.value === "developer" && store.developerMode && activeSubsection.value === "diagnostics" ? ["output", "diagnostics"]
         : activeSection.value === "langfuse" && activeSubsection.value === "status" ? ["diagnostics"] : [])
 
     return {
-      draft, showJsonDrawer, webTokenVisible, webTokenLoaded, webTokenBusy, systemRenderPanel, webAddressPreview, configMeta, backups, manifest, activeSection, systemSectionItems, subsections, activeSubsection, subsection, selectSection, selectedSubsections, isDirty, sectionDirty,
+      draft, savingGroup, showJsonDrawer, webTokenVisible, webTokenLoaded, webTokenBusy, systemRenderPanel, webAddressPreview, configMeta, backups, manifest, activeSection, systemSectionItems, sectionLabel, subsections, activeSubsection, subsection, selectSection, langfuseSection: selectedSubsections.langfuse, isDirty, sectionDirty,
       systemState, systemTitle, systemDescription, systemMetrics, diagnosticRows, manifestMetrics,
       captureDefaults, captureModelOptions, memoryEmbeddingModelOptions, memoryRerankModelOptions, defaultReplyModelName,
       sectionPills, saveJson, saveDeveloperSettings, loadWebAuthToken, saveWebAddress, saveWebAuthToken, copyWebAuthToken, saveLinkSafety, saveBackupPolicy, createBackup, loadBackupDetails, saveCaptureDefaults, requestRestore, requestDeleteBackup,
@@ -693,57 +705,51 @@ export const AdvancedTab = {
     }
   },
   template: `
-    <div class="settings-workspace system-settings-workspace">
-      <aside class="settings-rail" aria-label="系统设置导航">
-        <div class="settings-rail-kicker">系统设置</div>
-        <RailGroup v-for="item in systemSectionItems" :key="item.value" :label="item.label" :description="item.description" :icon="item.icon"
-          :active="activeSection === item.value" :selected="activeSubsection" @select="selectSection(item.value, $event)"
-          :items="activeSection === item.value && (item.value !== 'developer' || store.developerMode) ? subsections[item.value] : []">
-          <span v-if="item.value !== 'langfuse' || sectionDirty(item.value)" class="settings-rail-badge" :class="sectionDirty(item.value) ? 'warn' : item.tone">{{ sectionDirty(item.value) ? '未保存' : item.badge }}</span>
-        </RailGroup>
+    <div class="section-page">
+      <TabBar class="section-nav" label="系统设置导航" :items="systemSectionItems" :model-value="activeSection" @update:model-value="selectSection" />
+      <div class="settings-workspace system-settings-workspace">
+      <aside v-if="activeSection !== 'developer' || store.developerMode" class="settings-rail">
+        <RailGroup :label="sectionLabel"
+          :items="subsections[activeSection]" :selected="activeSubsection" @select="selectSection(activeSection, $event)" />
       </aside>
       <div class="settings-content system-settings-content">
         <header v-if="activeSection !== 'langfuse'" class="settings-content-head">
-          <div><div class="eyebrow">{{ systemSectionItems.find(item => item.value === activeSection)?.label }}</div><h2>{{ activeSection === 'developer' && !store.developerMode ? '开发者模式' : subsection.label }}</h2><p>{{ activeSection === 'developer' && !store.developerMode ? '开启后可管理日志、渲染与完整配置。' : subsection.description }}</p></div>
+          <template v-if="activeSection === 'status' && activeSubsection === 'overview'">
+            <div>
+              <h2 class="row"><span class="dot" :class="systemState === 'good' ? 'on' : systemState"></span>{{ systemTitle }}</h2>
+              <p>{{ systemDescription }}</p>
+            </div>
+            <span class="muted small">最近应用：{{ shortTime(configMeta.lastReloadedAt) }}</span>
+          </template>
+          <div v-else><h2>{{ activeSection === 'developer' && !store.developerMode ? '开发者模式' : subsection.label }}</h2><p>{{ activeSection === 'developer' && !store.developerMode ? '开启后可管理日志、渲染与完整配置。' : subsection.description }}</p></div>
           <Field v-if="activeSection === 'developer'" class="system-developer-toggle" label="开发者模式" type="switch" :model-value="store.developerMode" :hint="store.developerMode ? '已开启' : '已关闭'" @update:model-value="toggleDeveloperMode" />
         </header>
-        <LangfusePanel v-show="activeSection === 'langfuse'" :section="selectedSubsections.langfuse" />
+        <LangfusePanel v-show="activeSection === 'langfuse'" :section="langfuseSection" />
 
         <div v-show="activeSection === 'status'" class="system-settings-pane">
           <div v-show="activeSubsection === 'overview'" class="settings-stack">
-            <section class="system-hero" :class="systemState">
-        <div class="system-hero-copy">
-          <span class="eyebrow"><span class="dot" :class="systemState === 'good' ? 'on' : (systemState === 'bad' ? 'bad' : 'warn')"></span>系统状态</span>
-          <h2>{{ systemTitle }}</h2>
-          <p>{{ systemDescription }}</p>
-          <span class="muted small">最近应用：{{ shortTime(configMeta.lastReloadedAt) }}</span>
-        </div>
-      </section>
-
-      <MetricGrid :items="systemMetrics" compact />
-      <Panel v-if="diagnosticRows.length" title="建议处理项" icon="alert">
-        <PagedList :rows="diagnosticRows" :page-size="6" label="问题" empty="当前没有需要处理的问题。" v-slot="{ item }">
-          <div class="diagnostic-action-card" :class="item.level">
-            <span class="diagnostic-action-icon"><Icon :name="item.level === 'error' ? 'alert' : 'info'" :size="16" /></span>
-            <div class="diagnostic-action-copy"><b>{{ item.message }}</b><p>{{ item.advice }}</p><span>{{ item.area }}</span></div>
-            <UiButton v-if="item.action" small :class="item.patch ? 'primary' : 'outline'" @click="applyDiagnosticAction(item)">{{ item.action }}<Icon name="chevron-right" :size="13" /></UiButton>
-          </div>
-        </PagedList>
-      </Panel>
-
-
+            <MetricGrid :items="systemMetrics" compact />
+            <Panel v-if="diagnosticRows.length" title="建议处理项" icon="alert">
+              <PagedList :rows="diagnosticRows" :page-size="6" label="问题" empty="当前没有需要处理的问题。" v-slot="{ item }">
+                <div class="diagnostic-action-card" :class="item.level">
+                  <span class="diagnostic-action-icon"><Icon :name="item.level === 'error' ? 'alert' : 'info'" :size="16" /></span>
+                  <div class="diagnostic-action-copy"><b>{{ item.message }}</b><p>{{ item.advice }}</p><span>{{ item.area }}</span></div>
+                  <UiButton v-if="item.action" small :class="item.patch ? 'primary' : 'outline'" @click="applyDiagnosticAction(item)">{{ item.action }}<Icon name="chevron-right" :size="13" /></UiButton>
+                </div>
+              </PagedList>
+            </Panel>
           </div>
           <div v-show="activeSubsection === 'address'" class="settings-stack">
             <Field label="服务器地址" type="text" v-model="draft.webPublicBaseUrl" placeholder="https://bot.example.com 或 https://bot.example.com/admin" description="留空时自动使用 Yunzai 已知地址，并保留 localhost 后备地址" />
             <div class="web-address-preview"><span>管理台入口预览</span><code>{{ webAddressPreview }}</code></div>
             <p class="muted small">主人通过 #yui面板 获取一次性快捷链接；这里设置链接使用的服务器地址。</p>
-            <SaveBar :dirty="isDirty('web-address')" label="保存访问地址" @save="saveWebAddress" />
+            <SaveBar :dirty="isDirty('web-address')" :disabled="!!savingGroup" :saving="savingGroup === 'web-address'" label="保存访问地址" @save="saveWebAddress" />
           </div>
           <div v-show="activeSubsection === 'credentials'" class="settings-stack">
             <p class="muted small">长期令牌用于管理台首次登录与脚本请求头；一次性快捷登录仍由主人通过 #yui面板 发起。</p>
             <div class="action-bar"><UiButton variant="outline" small icon="refresh" :disabled="webTokenBusy" @click="loadWebAuthToken(true)">重新读取</UiButton></div>
             <Field label="长期登录令牌" :type="webTokenVisible ? 'text' : 'password'" v-model="draft.webAuthToken" :disabled="webTokenBusy" description="留空关闭静态登录；启用时填写 16–512 个字符" />
-            <SaveBar label="保存登录凭证" :disabled="webTokenBusy || !webTokenLoaded" @save="saveWebAuthToken">
+            <SaveBar :dirty="isDirty('web-token')" label="保存登录凭证" :disabled="webTokenBusy || !webTokenLoaded" @save="saveWebAuthToken">
               <div class="action-bar"><UiButton variant="outline" :icon="webTokenVisible ? 'eye-off' : 'eye'" :disabled="!webTokenLoaded" @click="webTokenVisible = !webTokenVisible">{{ webTokenVisible ? '隐藏' : '显示' }}</UiButton><UiButton variant="outline" icon="copy" :disabled="!webTokenLoaded" @click="copyWebAuthToken">复制</UiButton></div>
             </SaveBar>
           </div>
@@ -758,7 +764,7 @@ export const AdvancedTab = {
             </div>
           </div>
           <div v-show="activeSubsection === 'screenshot'"><Field label="URL 截图允许域名" type="textarea" :rows="8" v-model="draft.linkScreenshotAllowedHosts" placeholder="*\nexample.com\n*.example.com" hint="* 允许全部域名；也可用精确域名或 *.example.com 子域通配，每行或逗号分隔。" /></div>
-          <SaveBar :dirty="isDirty('link-' + activeSubsection)" @save="saveLinkSafety" />
+          <SaveBar :dirty="isDirty('link-' + activeSubsection)" :disabled="!!savingGroup" :saving="savingGroup === 'link-' + activeSubsection" @save="saveLinkSafety" />
         </div>
 
         <div v-show="activeSection === 'backup'" class="system-settings-pane">
@@ -786,7 +792,7 @@ export const AdvancedTab = {
           <div v-show="activeSubsection === 'retention'" class="settings-stack">
             <p class="muted small">至少保留最新指定份数；只有更早的备份同时超过保留天数时，才会在创建手动备份时清理。</p>
             <div class="form-grid"><Field label="最少保留份数" type="number" v-model="draft.backupMaxFiles" hint="3–1000 个" /> <Field label="保护天数" type="number" v-model="draft.backupMaxAgeDays" hint="30–3650 天" /></div>
-            <SaveBar :dirty="isDirty('backup')" label="保存保留策略" @save="saveBackupPolicy" />
+            <SaveBar :dirty="isDirty('backup')" :disabled="!!savingGroup" :saving="savingGroup === 'backup'" label="保存保留策略" @save="saveBackupPolicy" />
           </div>
         </div>
 
@@ -819,7 +825,7 @@ export const AdvancedTab = {
             </div></details>
 
           </div>
-          <SaveBar :dirty="isDirty('memory-' + activeSubsection)" @save="saveCaptureDefaults" />
+          <SaveBar :dirty="isDirty('memory-' + activeSubsection)" :disabled="!!savingGroup" :saving="savingGroup === 'memory-' + activeSubsection" @save="saveCaptureDefaults" />
         </div>
 
         <div v-show="activeSection === 'developer'" class="system-settings-pane">
@@ -829,7 +835,7 @@ export const AdvancedTab = {
               <Field label="本地日志等级" type="select" v-model="draft.loggingLevel" :options="[{ value: 'off', label: '关闭' }, { value: 'error', label: '仅错误' }, { value: 'warn', label: '警告' }, { value: 'info', label: '常规' }, { value: 'debug', label: '调试' }]" description="控制模型、工具链和 Token 汇总日志。" />
               <div class="form-grid"><Field label="记忆 embedding Token / 天" type="number" v-model="draft.memoryEmbeddingTokensPerDay" hint="默认 200000" /> <Field label="知识库 embedding Token / 天" type="number" v-model="draft.knowledgeEmbeddingTokensPerDay" hint="默认 2000000" /></div>
             </div>
-            <div v-show="activeSubsection === 'render'"><SystemRenderStrategyPanel ref="systemRenderPanel" :show-save="false" /></div>
+            <div v-show="activeSubsection === 'render'"><SystemRenderStrategyPanel ref="systemRenderPanel" :disabled="savingGroup === 'developer-render'" :show-save="false" /></div>
             <div v-show="activeSubsection === 'config'" class="settings-stack">
               <div class="developer-warning"><Icon name="alert" :size="16" /><span>完整 JSON 适合批量修改配置。保存前仍会执行后端校验；需要回滚时请先手动备份。</span></div>
               <div class="action-bar"><UiButton variant="primary" icon="pencil" @click="showJsonDrawer = true">编辑完整 JSON</UiButton></div>
@@ -849,13 +855,14 @@ export const AdvancedTab = {
 
               <JsonBlock title="原始调试数据 · Schema / 输出 / 诊断" :value="{ schema: store.schema, output: store.output, diagnostics: store.diagnostics }" />
             </div>
-            <SaveBar v-if="activeSubsection === 'logs' || activeSubsection === 'render'" :dirty="isDirty('developer-' + activeSubsection)" @save="saveDeveloperSettings" />
+            <SaveBar v-if="activeSubsection === 'logs' || activeSubsection === 'render'" :dirty="isDirty('developer-' + activeSubsection)" :disabled="!!savingGroup" :saving="savingGroup === 'developer-' + activeSubsection" @save="saveDeveloperSettings" />
           </div>
           <SideDrawer v-if="store.developerMode" :open="showJsonDrawer && activeSection === 'developer'" title="完整配置 JSON" subtitle="保存时执行完整配置校验；关闭未保存草稿前会提醒。" icon="sliders" width="760px" @close="closeJsonDrawer">
             <Field type="textarea" v-model="draft.configJson" :rows="22" />
             <template #actions><UiButton variant="primary" small icon="save" @click="saveJson">保存 JSON</UiButton></template>
           </SideDrawer>
         </div>
+      </div>
       </div>
     </div>
   `,

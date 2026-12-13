@@ -14,8 +14,12 @@ export const MemoryExtractionWorkspace = {
         <IconButton icon="refresh" :size="16" :busy="view.captureBusy" tip="刷新消息和提炼任务" @click="view.loadExtractionWorkspace()" />
       </header>
 
-      <div v-if="view.selectedPolicy" class="extraction-workspace">
-        <TabBar class="section-nav extraction-subtabs" v-model="view.extractionPane" label="提炼数据视图" :items="[{ value: 'timeline', label: '按日提炼' }, { value: 'messages', label: '原始消息', badge: view.captureMessages.total }, { value: 'tasks', label: '运行记录', badge: view.extractionCounts.windows }]" />
+      <div v-if="view.selectedPolicy" class="settings-workspace extraction-layout">
+        <aside class="settings-rail">
+          <RailGroup label="提炼数据" :selected="view.extractionPane" @select="view.extractionPane = $event"
+            :items="[{ value: 'timeline', icon: 'clock', label: '按日提炼' }, { value: 'messages', icon: 'message', label: '原始消息', badge: view.captureMessages.total }, { value: 'tasks', icon: 'list', label: '运行记录', badge: view.extractionCounts.windows }]" />
+        </aside>
+        <div class="extraction-workspace">
         <p v-if="view.capture?.dailyBudget" class="extraction-boundary-note">今日全部群后台提炼已计入 {{ view.capture.dailyBudget.used }} Token<span v-if="view.capture.dailyBudget.limit"> / {{ view.capture.dailyBudget.limit }}</span><span v-else>，未设置每日上限</span><span v-if="view.capture.dailyBudget.reserved">；在途或中断预留 {{ view.capture.dailyBudget.reserved }} Token</span>。上游缺失用量时保守估算，含失败重试。</p><p class="extraction-boundary-note"><Icon name="info" :size="14" />原始消息用于核对与提炼；只有提炼结果会进入记忆管理和正常召回。</p>
         <div v-if="view.extractionPane !== 'messages'" class="window-selection-toolbar" :class="{ active: view.windowSelectionMode }">
           <UiButton variant="outline" small :icon="view.windowSelectionMode ? 'x' : 'check'" @click="view.toggleWindowSelectionMode">{{ view.windowSelectionMode ? '退出选择' : '选择窗口' }}</UiButton>
@@ -97,7 +101,7 @@ export const MemoryExtractionWorkspace = {
             <p v-else-if="view.selectedPolicy.backfill?.status === 'completed'">{{ view.timeLabel(view.selectedPolicy.backfill?.at) }} · 请求 {{ view.selectedPolicy.backfill?.requested || 0 }} 条，返回 {{ view.selectedPolicy.backfill?.received || 0 }} 条，新增 {{ view.selectedPolicy.backfill?.saved || 0 }} 条。</p>
             <p v-else>{{ view.selectedPolicy.backfill?.error || '最近一次补录未完成。' }}</p>
           </div>
-          <div class="memory-list-tools raw-message-list-tools"><SearchInput v-model="view.captureMessageQuery" placeholder="搜索发言人、消息 ID 或正文" /><div class="raw-message-list-controls"><SegmentedControl class="raw-message-order" label="原始消息时间顺序" :model-value="view.captureMessageOrder" :disabled="view.captureBusy" :options="[{value:'asc', label:'正序 · 最早在前'}, {value:'desc', label:'倒序 · 最新在前'}]" @update:model-value="view.changeCaptureMessageOrder" /><span class="muted tiny">{{ view.captureMessages.total }} 条</span></div></div>
+          <div class="list-toolbar memory-list-tools raw-message-list-tools"><SearchInput v-model="view.captureMessageQuery" placeholder="搜索发言人、消息 ID 或正文" /><div class="raw-message-list-controls"><SegmentedControl class="raw-message-order" label="原始消息时间顺序" :model-value="view.captureMessageOrder" :disabled="view.captureBusy" :options="[{value:'asc', label:'正序 · 最早在前'}, {value:'desc', label:'倒序 · 最新在前'}]" @update:model-value="view.changeCaptureMessageOrder" /><span class="muted tiny">{{ view.captureMessages.total }} 条</span></div></div>
           <div class="raw-message-table"><div class="raw-message-table-head"><span>时间</span><span>发言人</span><span>消息摘要</span><span>消息段</span><span>规范状态</span></div><details v-for="item in view.captureMessages.items" :key="item.id"><summary><time>{{ view.timeLabel(item.sentAt) }}</time><b>{{ item.senderName || item.senderId }}</b><p>{{ item.text || '非文本消息' }}</p><span class="segment-chip-list"><small v-for="segment in view.segmentSummary(item)" :key="segment">{{ segment }}</small></span><span class="badge" :class="view.normalizationView(item).tone">{{ view.normalizationView(item).label }}</span></summary><div class="raw-message-detail"><span>消息 ID：{{ item.messageId }}</span><UiButton variant="outline" small icon="download" :icon-size="13" :disabled="view.captureAction === 'backfill' || view.captureBusy || !view.selectedPolicy.enabled" title="以这条消息为起点，按上方设置的条数向前拉取更早历史" @click="view.backfillFromMessage(item)">从此消息向前补录</UiButton><span v-if="item.replyMessageId">回复：{{ item.replyMessageId }}</span><p v-if="item.normalization?.issues?.length">{{ item.normalization.issues.join('；') }}</p><pre class="code-block">{{ JSON.stringify(item.segments, null, 2) }}</pre></div></details></div>
           <PaginationBar v-if="view.captureMessages.total > view.captureMessages.pageSize" label="原始消息" :page="view.captureMessages.page" :page-size="view.captureMessages.pageSize"
             :total="view.captureMessages.total" :loading="view.captureBusy" @page-change="view.changeCaptureMessagePage">
@@ -120,6 +124,7 @@ export const MemoryExtractionWorkspace = {
           <PaginationBar v-if="view.captureWindowPage.total > view.captureWindowPage.pageSize" label="提炼任务" :page="view.captureWindowPage.page" :page-size="view.captureWindowPage.pageSize"
             :total="view.captureWindowPage.total" :loading="view.captureBusy" @page-change="view.changeCaptureWindowPage" />
         </section>
+        </div>
       </div>
       <EmptyState v-else icon="message" title="还没有群聊采集配置" description="通过右上角“采集设置”添加群号并开启采集；Token、模型和提示词统一在“全局设置”中维护。" class="member-memory-empty group-memory-empty"><UiButton variant="primary" small icon="plus" @click="view.openCaptureSettings()">新增采集配置</UiButton></EmptyState>
     </template>

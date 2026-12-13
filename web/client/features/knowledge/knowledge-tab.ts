@@ -1,3 +1,4 @@
+import { useSection } from "../../shared/section.js"
 import { computed, onUnmounted, reactive, ref, watch } from "vue"
 import { confirmAction, store, request, toast, saveConfigPatch, refreshSlices, setDirtyScope } from "../../app/store/store.js"
 import { asRecord, asRecords, errorMessage, type UnknownRecord } from "../../shared/data.js"
@@ -204,7 +205,7 @@ export const KnowledgeTab = {
     let detailRevision = 0
     const selectedBaseId = ref("")
     const baseQuery = ref("")
-    const activeBasePane = ref("documents")
+    const activeBasePane = useSection("knowledge", ["documents", "retrieval", "grants", "index"])
     const documents = ref<KnowledgeDocument[]>([])
     const grants = ref<KnowledgeGrant[]>([])
     const indexJobs = ref<IndexJob[]>([])
@@ -357,7 +358,7 @@ export const KnowledgeTab = {
         : null
     })
     const basePaneItems = computed(() => [
-      { value: "documents", label: "内容", icon: "file", badge: selectedBase.value?.stats?.documents || 0 },
+      { value: "documents", label: "内容", icon: "file" },
       { value: "retrieval", label: "召回测试", icon: "search" },
       { value: "grants", label: "授权", icon: "key", badge: grants.value.length },
       { value: "index", label: "索引", icon: "activity", badge: indexJobs.value.length },
@@ -843,7 +844,8 @@ export const KnowledgeTab = {
       } catch (err) { toast(errorMessage(err)) }
     }
     onUnmounted(() => { stopIndexPolling(); setDirtyScope("knowledge-global-settings", false); setDirtyScope("knowledge-base-editor", false); setDirtyScope("knowledge-document-editor", false); setDirtyScope("knowledge-grant-editor", false); setDirtyScope("knowledge-command-editor", false); setDirtyScope("knowledge-command-retrieval", false); setDirtyScope("knowledge-command-capture", false) })
-    loadBases()
+    const initialLoading = ref(true)
+    void loadBases().finally(() => { initialLoading.value = false })
 
     function recConfidenceTone(confidence: string): string {
       return confidence === "high" ? "" : confidence === "low" ? "risk-medium" : ""
@@ -852,7 +854,7 @@ export const KnowledgeTab = {
       cfg, knowledge, digest, quality, recommendation, draft, rerankModelOptions, showEvaluation,
       globalSettingsOpen, globalSettingsBusy, globalSettingsDirty, globalResultLimit, saveGlobalSettings, openGlobalSettings, closeGlobalSettings,
       showManualDrawer, currentCommand, commandRevision, commandDescriptionChanged, commandAvailabilityChanged, showBaseDrawer, showDocumentDrawer, showGrantDrawer, showCommandMaintenanceDrawer,
-      activeMaintenancePane, maintenancePaneItems, bases, selectedBaseId, selectedBase, baseQuery, filteredBases, activeBasePane, basePaneItems,
+      activeMaintenancePane, maintenancePaneItems, initialLoading, bases, selectedBaseId, selectedBase, baseQuery, filteredBases, activeBasePane, basePaneItems,
       documents, grants, indexJobs, indexJobPagination, retrievalResults, retrievalDiagnostics, retrievalTrace, documentQuery, documentSort, baseBusy, embeddingModelOptions, activeIndexJob, latestIndexJob, visibleIndexJob,
       digestMetrics, commandModelDimensions, currentCommandDimensions, selectCommandEmbeddingModel, syncCommandDimensions, refreshKnowledgeContent,
       documentOrigin, canEditBuiltinCommand, shortId, recConfidenceTone, baseHealth, jobLabel, jobProgress, jobProgressLabel, jobProgressTone,
@@ -972,6 +974,7 @@ export const KnowledgeTab = {
         :global-settings-busy="globalSettingsBusy"
         :global-settings-dirty="globalSettingsDirty"
         :global-result-limit="globalResultLimit"
+        :initial-loading="initialLoading"
         :filtered-bases="filteredBases"
         :bases="bases"
         :selected-base-id="selectedBaseId"

@@ -649,6 +649,7 @@ try {
   const primitives = await import("../output/runtime/web/client/ui/primitives.js")
   const controls = await import("../output/runtime/web/client/ui/page-controls.js")
   const components={}
+  const clientSection=await import("../output/runtime/web/client/shared/section.js")
   const clientFormat=await import("../output/runtime/web/client/shared/format.js")
   vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/ui/components.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:components,require:spec=>spec==="vue"?vue:spec.includes("primitives")?primitives:spec.includes("page-controls")?controls:spec.includes("shared/format")?clientFormat:{}})
   function registerUi(app) {
@@ -678,9 +679,9 @@ try {
       registerUi(detailApp)
       const detailHtml=await renderToString(detailApp)
       assert(detailHtml.includes("扣分明细"));assert(detailHtml.includes(allQuality.at(-1).qualityDeductions[0].reason));assert(detailHtml.includes(allQuality.at(-1).qualityDeductions[0].suggestion))
-      const healthFixture={id:base,name:"可用性测试",protected:true,config:{embeddingModel:"embedding"},stats:{documents:1},index:{status:"failed",error:"historical-rebuild-error"}}
-      const renderHealthPane=async(activeBasePane,indexJobs=[])=>{
-        const page=vue.createSSRApp(component,{draft:{},filteredBases:[healthFixture],selectedBase:healthFixture,selectedBaseId:base,activeBasePane,indexJobs,
+      const healthFixture={id:base,name:"可用性测试",protected:true,config:{embeddingModel:"embedding"},stats:{documents:1,searchableDocuments:1},index:{status:"failed",error:"historical-rebuild-error"}}
+      const renderHealthPane=async(activeBasePane,indexJobs=[],initialLoading=false)=>{
+        const page=vue.createSSRApp(component,{draft:{},initialLoading,filteredBases:initialLoading?[]:[healthFixture],selectedBase:initialLoading?null:healthFixture,selectedBaseId:base,activeBasePane,indexJobs,
           indexInspection:{state:"ready",total:1,indexed:1,missing:0},baseHealth:()=>({state:"on",label:"可检索",tip:"检索可用性说明"}),documentOrigin:()=>null,canEditBuiltinCommand:()=>false,jobLabel:String,jobProgress:()=>100,jobProgressTone:()=>"done",jobProgressLabel:String,shortId:String})
         for(const name of ["Icon","IconButton","SearchInput","PagedList"])page.component(name,{template:"<span />"})
         page.component("StatusDot",components.StatusDot);page.component("Field",components.Field)
@@ -688,9 +689,12 @@ try {
         registerUi(page)
         return renderToString(page)
       }
+      const loadingHtml=await renderHealthPane("documents",[],true)
+      assert(loadingHtml.includes("正在加载知识库") && !loadingHtml.includes("没有匹配的知识库") && !loadingHtml.includes("选择一个知识库"))
       const healthHtml=await renderHealthPane("documents")
-      assert.equal((healthHtml.match(/>可检索</g)||[]).length,2,"sidebar and header share the retrieval availability label")
-      assert.equal((healthHtml.match(/data-tip="检索可用性说明"/g)||[]).length,2)
+      assert.equal((healthHtml.match(/>可检索</g)||[]).length,1,"retrieval availability is shown once")
+      assert.equal((healthHtml.match(/data-tip="检索可用性说明"/g)||[]).length,1)
+      assert.match(healthHtml, /检索可用性说明[\s\S]*<\/aside>[\s\S]*knowledge-health-row[\s\S]*可检索 1 \/ 1 条指令/, "sidebar shows availability and the header shows the document count")
       assert(!healthHtml.includes("historical-rebuild-error"));assert(!healthHtml.includes("索引完整。"),"integrity results stay inside the index pane")
       const integrityHtml=await renderHealthPane("index")
       assert(integrityHtml.includes("索引完整。"));assert(integrityHtml.includes("暂无重建任务记录"))
@@ -772,9 +776,12 @@ try {
       async request(url,options){if(options){writes.push({url,body:JSON.parse(options.body)});return url.endsWith("/search")?searchResponse():{base:builtin}}return url==="/api/knowledge/bases"?{bases:listedBases}:{documents:[],grants:[],jobs:[],pagination:{page:1,pageSize:10,total:0}}},
       async saveConfigPatch(patch){if(failSave)throw Error("fixture save failed");patches.push(patch);for(const [key,value] of Object.entries(patch))uiStore.config.knowledge.retrieval[key.split(".").at(-1)]=value}}
     const exports={}
-    vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/features/knowledge/knowledge-tab.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,setInterval,clearInterval,require:spec=>spec==="vue"?{...vue,onUnmounted:fn=>cleanup.push(fn)}:spec.includes("app/store")?uiBoundary:spec.includes("shared/data")?{asRecord:v=>v||{},asRecords:v=>Array.isArray(v)?v:[],errorMessage:e=>e.message}:spec.includes("shared/format")?{splitTokens:v=>String(v).split(/[,\n]/),shortId:String}:{}})
+    vm.runInNewContext(ts.transpileModule(await fs.readFile(new URL("../web/client/features/knowledge/knowledge-tab.ts",import.meta.url),"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports,setInterval,clearInterval,require:spec=>spec==="vue"?{...vue,onUnmounted:fn=>cleanup.push(fn)}:spec.includes("app/store")?uiBoundary:spec.includes("shared/section")?clientSection:spec.includes("shared/data")?{asRecord:v=>v||{},asRecords:v=>Array.isArray(v)?v:[],errorMessage:e=>e.message}:spec.includes("shared/format")?{splitTokens:v=>String(v).split(/[,\n]/),shortId:String}:{}})
     const scope=vue.effectScope(),ui=scope.run(()=>exports.KnowledgeTab.setup())
     try{
+      assert(ui.initialLoading.value)
+      await new Promise(resolve=>setImmediate(resolve))
+      assert(!ui.initialLoading.value)
       const healthBase={id:base,stats:{documents:1},config:{embeddingModel:"embedding"},index:{status:"failed",error:"historical failure"}}
       for(const [retrievalState,label] of Object.entries({fts_ready:"全文可用",unavailable:"向量异常",missing:"待构建",incompatible:"需重建",updating:"更新中",update_failed:"更新异常",ready:"可检索"})){
         const health=ui.baseHealth({...healthBase,retrievalState})

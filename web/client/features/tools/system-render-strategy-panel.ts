@@ -21,6 +21,7 @@ export const SystemRenderStrategyPanel = {
   props: {
     embedded: { type: Boolean, default: false },
     showSave: { type: Boolean, default: true },
+    disabled: Boolean,
   },
   setup(_props: unknown, { expose }: { expose: (exposed: Record<string, unknown>) => void }) {
     const response = computed(() => asRecord<ResponseConfig>(asRecord(store.config).response))
@@ -58,7 +59,7 @@ export const SystemRenderStrategyPanel = {
         <UiButton v-if="showSave" variant="outline" small icon="save" @click="saveSettings">保存</UiButton>
       </div>
       <div class="form-grid">
-        <Field label="系统引擎" type="select" :options="[{ value: 'html', label: 'HTML' }, { value: 'svg', label: 'SVG' }]" v-model="settings.engine" />
+        <Field label="系统引擎" type="select" :options="[{ value: 'html', label: 'HTML' }, { value: 'svg', label: 'SVG' }]" v-model="settings.engine" :disabled="disabled" />
       </div>
       <div v-if="embedded && showSave" class="action-bar"><UiButton variant="outline" small icon="save" @click="saveSettings">保存</UiButton></div>
     </div>

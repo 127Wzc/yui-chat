@@ -1,4 +1,5 @@
-import { reactive, computed, ref, watch } from "vue"
+import { useSection } from "../../shared/section.js"
+import { reactive, computed, ref, shallowRef, watch } from "vue"
 import { accessListDraft, accessListValue } from "./access-list-editor.js"
 import { confirmAction, store, request, toast, saveConfigPatch, setDirtyScope } from "../../app/store/store.js"
 import { splitNames, parseJsonText, toJson, shortTime } from "../../shared/format.js"
@@ -209,20 +210,29 @@ function parseIntervalRange(value: unknown = "") {
 export const PersonaTab = {
   name: "PersonaTab",
   setup() {
-    const draft = reactive(initDraft(asRecord<PersonaConfig>(store.config)))
-    const savedSnapshot = ref(JSON.stringify(draft))
-    const activeSection = ref("basic")
-    const interactionMenu = ref("trigger")
-    const triggerMenu = ref("active")
-    const replyMenu = ref("overview")
+    const saved = shallowRef(initDraft(asRecord<PersonaConfig>(store.config)))
+    const draft = reactive(structuredClone(saved.value))
+    const activeSection = useSection("persona", ["basic", "advanced", "poke"])
+    const interactionMenu = useSection("persona.interaction", ["trigger", "reply"])
     const greeting = computed<InitiativeGreeting>(() => asRecord<OutputSlice>(store.output).initiativeGreeting
       ? asRecord<InitiativeGreeting>(asRecord<OutputSlice>(store.output).initiativeGreeting)
       : {})
-    const isDirty = computed(() => JSON.stringify(draft) !== savedSnapshot.value)
+    const savingScope = ref("")
+    const dirtyScopes = computed(() => {
+      const scopes = new Set<string>()
+      for (const [key, value] of Object.entries(draft)) {
+        if (!sameJsonValue(value, (saved.value as UnknownRecord)[key])) scopes.add(draftScope(key))
+      }
+      return scopes
+    })
+    const isDirty = computed(() => dirtyScopes.value.size > 0)
+    const currentDirty = computed(() => dirtyScopes.value.has(currentScope()))
+    const savingCurrent = computed(() => savingScope.value === currentScope())
     const sectionItems = computed(() => [
       {
         value: "basic",
         label: "基础人格",
+        dirty: dirtyScopes.value.has("basic"),
         icon: "bot",
         badge: draft.personaEnabled ? "开启" : "关闭",
         tone: draft.personaEnabled ? "on" : "",
@@ -230,34 +240,42 @@ export const PersonaTab = {
       {
         value: "advanced",
         label: "互动与输出",
+        dirty: [...dirtyScopes.value].some(scope => scope.includes(":")),
         icon: "sliders",
       },
       {
         value: "poke",
         label: "戳一戳",
+        dirty: dirtyScopes.value.has("poke"),
         icon: "zap",
         badge: draft.personaPokeEnabled ? "开启" : "关闭",
         tone: draft.personaPokeEnabled ? "on" : "",
       },
     ])
-    const triggerItems = [
-      { value: "active", label: "主动", icon: "activity", description: "伪人参与与主动问候" },
-      { value: "passive", label: "被动", icon: "bot", description: "称呼、别名和冷却策略" },
-      { value: "at", label: "艾特", icon: "message", description: "回应 @ 机器人" },
-      { value: "command", label: "指令", icon: "book", description: "命令前缀与处理优先级" },
+    const triggers = [
+      { value: "active", label: "主动", icon: "activity" },
+      { value: "passive", label: "被动", icon: "bot" },
+      { value: "at", label: "艾特", icon: "message" },
+      { value: "command", label: "指令", icon: "book" },
     ]
-    const replyItems = [
-      { value: "overview", label: "默认方式", icon: "sliders", description: "选择常用交付形式" },
-      { value: "text", label: "文本", icon: "message", description: "正文与分段策略" },
-      { value: "picture", label: "图片", icon: "eye", description: "长文本转图和卡片" },
-      { value: "voice", label: "语音", icon: "activity", description: "语音合成参数" },
-      { value: "context", label: "上下文", icon: "database", description: "最近消息与媒体" },
+    const replies = [
+      { value: "overview", label: "默认方式", icon: "sliders" },
+      { value: "text", label: "文本", icon: "message" },
+      { value: "picture", label: "图片", icon: "eye" },
+      { value: "voice", label: "语音", icon: "activity" },
+      { value: "context", label: "上下文", icon: "database" },
     ]
 
-    watch(isDirty, dirty => setDirtyScope("tab:persona", dirty), { immediate: true })
+    const triggerMenu = useSection("persona.trigger", triggers.map(item => item.value))
+    const replyMenu = useSection("persona.reply", replies.map(item => item.value))
+
+    const triggerItems = computed(() => triggers.map(item => ({ ...item, dirty: dirtyScopes.value.has("trigger:" + item.value) })))
+    const replyItems = computed(() => replies.map(item => ({ ...item, dirty: dirtyScopes.value.has("reply:" + item.value) })))
+
+    watch(isDirty, dirty => setDirtyScope("tab:persona", dirty), { immediate: true, flush: "sync" })
     const greetingPreviewResult = computed<InitiativePreview | null>(() => {
       const previews = greeting.value.scheduler?.lastPreview
-      return Array.isArray(previews) ? asRecord<InitiativePreview>(previews[0]) : null
+      return Array.isArray(previews) && previews[0]?.text ? previews[0] : null
     })
     const responseModeLabel = computed(() => RESPONSE_MODE_OPTIONS.find(item => item.value === draft.responseMode)?.label || "文本回复")
     const personaPromptDigest = computed(() => asRecord(asRecord<OutputSlice>(store.output).persona?.prompt))
@@ -292,18 +310,6 @@ export const PersonaTab = {
 
     const currentScope = () => activeSection.value !== "advanced" ? activeSection.value
       : `${interactionMenu.value}:${interactionMenu.value === "trigger" ? triggerMenu.value : replyMenu.value}`
-    function pathScope(path: string): string {
-      if (path.startsWith("persona.trigger.poke.")) return "poke"
-      if (path.startsWith("persona.trigger.ambient.") || path.startsWith("persona.initiativeGreeting.")) return "trigger:active"
-      if (path === "persona.respondToAt") return "trigger:at"
-      if (path === "persona.respondToFirstPersonCall" || path.startsWith("persona.trigger.") || path.startsWith("chat.access.")) return "trigger:passive"
-      if (path.startsWith("response.segmentation.") || path.startsWith("persona.output.")) return "reply:text"
-      if (path === "response.defaultMode") return "reply:overview"
-      if (path.startsWith("response.autoUsePicture")) return "reply:picture"
-      if (path.startsWith("response.tts.")) return "reply:voice"
-      if (path.startsWith("context.") || path.startsWith("mediaRecognition.") || path.startsWith("response.render.")) return "reply:context"
-      return "basic"
-    }
     function draftScope(key: string): string {
       if (key.startsWith("personaPoke")) return "poke"
       if (key.startsWith("personaAmbient") || key.startsWith("initiativeGreeting")) return "trigger:active"
@@ -317,52 +323,63 @@ export const PersonaTab = {
       if (key.startsWith("context") || key.startsWith("media") || key.startsWith("render")) return "reply:context"
       return "basic"
     }
-    watch(() => store.config, () => {
-      const before = JSON.parse(savedSnapshot.value) as UnknownRecord
-      const next = initDraft(asRecord<PersonaConfig>(store.config))
-      for (const [key, value] of Object.entries(next)) if (sameJsonValue((draft as UnknownRecord)[key], before[key])) Object.assign(draft, { [key]: value })
-      savedSnapshot.value = JSON.stringify(next)
-    })
-
-    async function save() {
-      try {
+    // 只转换当前分区，其他分区尚未写完的 JSON 和名单不参与校验。
+    function sectionPatch(scope: string): UnknownRecord {
+      if (scope === "basic") return {
+        "persona.enabled": draft.personaEnabled,
+        "persona.firstPerson": draft.personaFirstPerson,
+        "persona.aliases": splitNames(draft.personaAliases),
+        "persona.assistantLabel": draft.personaLabel,
+        "persona.characterPrompt": draft.personaCharacterPrompt,
+        "persona.runtimePrompt": draft.personaRuntimePrompt,
+      }
+      if (scope === "poke") return {
+        "persona.trigger.poke.enabled": draft.personaPokeEnabled,
+        "persona.trigger.poke.respondToBotPoke": draft.personaPokeBotOnly,
+        "persona.trigger.poke.responseMode": draft.personaPokeResponseMode,
+        "persona.trigger.poke.probabilityPercent": Number(draft.personaPokeProbability ?? 100),
+        "persona.trigger.poke.cooldownMs": Number(draft.personaPokeCooldown || 0),
+        "persona.trigger.poke.groupCooldownMs": Number(draft.personaPokeGroupCooldown || 0),
+        "persona.trigger.poke.prompt": draft.personaPokePrompt,
+        "persona.trigger.poke.fallbackMessages": parseJsonText(draft.personaPokeFallbackMessages, "戳一戳 fallback", []),
+      }
+      if (scope === "trigger:active") return {
+        "persona.trigger.ambient.enabled": draft.personaAmbientEnabled,
+        "persona.trigger.ambient.groupOnly": draft.personaAmbientGroupOnly,
+        "persona.trigger.ambient.minMessageChars": Number(draft.personaAmbientMinChars ?? 2),
+        "persona.trigger.ambient.probabilityPercent": Number(draft.personaAmbientProbability ?? 10),
+        "persona.initiativeGreeting.enabled": draft.initiativeGreetingEnabled,
+        "persona.initiativeGreeting.scheduledEnabled": draft.initiativeGreetingScheduled,
+        "persona.initiativeGreeting.groups": splitNames(draft.initiativeGreetingGroups),
+        "persona.initiativeGreeting.intervalHours": Number(draft.initiativeGreetingInterval || 3),
+        "persona.initiativeGreeting.probabilityPercent": Number(draft.initiativeGreetingProbability ?? 50),
+        "persona.initiativeGreeting.maxChars": Number(draft.initiativeGreetingMaxChars || 60),
+        "persona.initiativeGreeting.prompt": draft.initiativeGreetingPrompt,
+        "persona.initiativeGreeting.fallbackMessages": parseJsonText(draft.initiativeGreetingFallbackMessages, "主动问候 fallback", []),
+      }
+      if (scope === "trigger:passive") return {
+        "persona.respondToFirstPersonCall": draft.firstPersonEnabled,
+        "persona.trigger.probabilityPercent": Number(draft.personaTriggerProbability ?? 100),
+        "persona.trigger.cooldownMs": Number(draft.personaTriggerCooldown || 0),
+        "persona.trigger.groupCooldownMs": Number(draft.personaGroupCooldown || 0),
+        "persona.trigger.disabledGroupIds": splitNames(draft.personaDisabledGroups),
+        "persona.trigger.enhanceKeywords": splitNames(draft.personaEnhanceKeywords),
+        "persona.trigger.enhancePrompt": draft.personaEnhancePrompt,
+        "persona.trigger.enhanceRecallMs": Number(draft.personaEnhanceRecallMs || 0),
+        "chat.access.privateChatEnabled": draft.privateChatEnabled,
+        "chat.access.masterBypass": draft.accessMasterBypass,
+        "chat.access.whitelist": accessListValue(draft.accessWhitelist, "对话白名单"),
+        "chat.access.blacklist": accessListValue(draft.accessBlacklist, "对话黑名单"),
+      }
+      if (scope === "trigger:at") return {
+        "persona.respondToAt": draft.respondToAt,
+      }
+      if (scope === "reply:overview") return {
+        "response.defaultMode": draft.responseMode,
+      }
+      if (scope === "reply:text") {
         const interval = parseIntervalRange(draft.segmentationIntervalRange)
-        const scope = currentScope()
-        const submitted = JSON.parse(JSON.stringify(draft)) as UnknownRecord
-        const patch = {
-          "persona.enabled": draft.personaEnabled,
-          "persona.firstPerson": draft.personaFirstPerson,
-          "persona.aliases": splitNames(draft.personaAliases),
-          "persona.assistantLabel": draft.personaLabel,
-          "persona.respondToFirstPersonCall": draft.firstPersonEnabled,
-          "persona.respondToAt": draft.respondToAt,
-          "persona.trigger.ambient.enabled": draft.personaAmbientEnabled,
-          "persona.trigger.ambient.groupOnly": draft.personaAmbientGroupOnly,
-          "persona.trigger.ambient.minMessageChars": Number(draft.personaAmbientMinChars ?? 2),
-          "persona.trigger.ambient.probabilityPercent": Number(draft.personaAmbientProbability ?? 10),
-          "persona.trigger.poke.enabled": draft.personaPokeEnabled,
-          "persona.trigger.poke.respondToBotPoke": draft.personaPokeBotOnly,
-          "persona.trigger.poke.responseMode": draft.personaPokeResponseMode,
-          "persona.trigger.poke.probabilityPercent": Number(draft.personaPokeProbability ?? 100),
-          "persona.trigger.poke.cooldownMs": Number(draft.personaPokeCooldown || 0),
-          "persona.trigger.poke.groupCooldownMs": Number(draft.personaPokeGroupCooldown || 0),
-          "persona.trigger.poke.prompt": draft.personaPokePrompt,
-          "persona.trigger.poke.fallbackMessages": scope === "poke" ? parseJsonText(draft.personaPokeFallbackMessages, "戳一戳 fallback", []) : [],
-          "persona.initiativeGreeting.enabled": draft.initiativeGreetingEnabled,
-          "persona.initiativeGreeting.scheduledEnabled": draft.initiativeGreetingScheduled,
-          "persona.initiativeGreeting.groups": splitNames(draft.initiativeGreetingGroups),
-          "persona.initiativeGreeting.intervalHours": Number(draft.initiativeGreetingInterval || 3),
-          "persona.initiativeGreeting.probabilityPercent": Number(draft.initiativeGreetingProbability ?? 50),
-          "persona.initiativeGreeting.maxChars": Number(draft.initiativeGreetingMaxChars || 60),
-          "persona.initiativeGreeting.prompt": draft.initiativeGreetingPrompt,
-          "persona.initiativeGreeting.fallbackMessages": scope === "trigger:active" ? parseJsonText(draft.initiativeGreetingFallbackMessages, "主动问候 fallback", []) : [],
-          "persona.trigger.probabilityPercent": Number(draft.personaTriggerProbability ?? 100),
-          "persona.trigger.cooldownMs": Number(draft.personaTriggerCooldown || 0),
-          "persona.trigger.groupCooldownMs": Number(draft.personaGroupCooldown || 0),
-          "persona.trigger.disabledGroupIds": splitNames(draft.personaDisabledGroups),
-          "persona.trigger.enhanceKeywords": splitNames(draft.personaEnhanceKeywords),
-          "persona.trigger.enhancePrompt": draft.personaEnhancePrompt,
-          "persona.trigger.enhanceRecallMs": Number(draft.personaEnhanceRecallMs || 0),
+        return {
           "persona.output.omitChannelPrefixInFirstPerson": draft.personaOmitChannelPrefix,
           "response.segmentation.enabled": draft.segmentationEnabled === true,
           "response.segmentation.intervalMethod": draft.segmentationIntervalMethod,
@@ -372,56 +389,76 @@ export const PersonaTab = {
           "response.segmentation.mode": draft.segmentationMode,
           "response.segmentation.regex": draft.segmentationRegex,
           "response.segmentation.contentFilterRegex": draft.segmentationContentFilterRegex,
-          "persona.characterPrompt": draft.personaCharacterPrompt,
-          "persona.runtimePrompt": draft.personaRuntimePrompt,
-          "response.defaultMode": draft.responseMode,
-          "response.autoUsePicture": draft.pictureAutoEnabled,
-          "response.autoUsePictureThreshold": Number(draft.pictureThreshold || 1200),
-          "response.tts.enabled": draft.ttsEnabled,
-          "response.tts.alsoSendText": draft.ttsAlsoSendText,
-          "response.tts.model": draft.ttsModel,
-          "response.tts.voice": draft.ttsVoice,
-          "response.tts.format": draft.ttsFormat,
-          "response.tts.maxChars": Number(draft.ttsMaxChars || 300),
-          "chat.access.privateChatEnabled": draft.privateChatEnabled,
-          "chat.access.masterBypass": draft.accessMasterBypass,
-          "chat.access.whitelist": scope === "trigger:passive" ? accessListValue(draft.accessWhitelist, "对话白名单") : [],
-          "chat.access.blacklist": scope === "trigger:passive" ? accessListValue(draft.accessBlacklist, "对话黑名单") : [],
-          "context.recentMessageCount": Number(draft.contextRecentMessageCount ?? 20),
-          "mediaRecognition.enabled": draft.mediaEnabled,
-          "mediaRecognition.remoteFetch.enabled": draft.mediaRemoteFetch,
-          "mediaRecognition.remoteFetch.maxBytes": Number(draft.mediaMaxBytes || 4194304),
-          "response.render.mediaThumbnails": draft.renderMediaThumbnails,
-          "response.render.mediaThumbnail.enabled": draft.renderMediaThumbnailEnabled,
-          "response.render.mediaThumbnailMaxCount": Number(draft.renderMediaThumbnailCount || 3),
         }
-        await saveConfigPatch(Object.fromEntries(Object.entries(patch).filter(([path]) => pathScope(path) === scope)))
-        const next = initDraft(asRecord<PersonaConfig>(store.config))
-        for (const [key, value] of Object.entries(next)) {
-          if (draftScope(key) === scope && sameJsonValue((draft as UnknownRecord)[key], submitted[key])) Object.assign(draft, { [key]: value })
-        }
-        savedSnapshot.value = JSON.stringify(next)
-        setDirtyScope("tab:persona", isDirty.value)
+      }
+      if (scope === "reply:picture") return {
+        "response.autoUsePicture": draft.pictureAutoEnabled,
+        "response.autoUsePictureThreshold": Number(draft.pictureThreshold || 1200),
+      }
+      if (scope === "reply:voice") return {
+        "response.tts.enabled": draft.ttsEnabled,
+        "response.tts.alsoSendText": draft.ttsAlsoSendText,
+        "response.tts.model": draft.ttsModel,
+        "response.tts.voice": draft.ttsVoice,
+        "response.tts.format": draft.ttsFormat,
+        "response.tts.maxChars": Number(draft.ttsMaxChars || 300),
+      }
+      if (scope === "reply:context") return {
+        "context.recentMessageCount": Number(draft.contextRecentMessageCount ?? 20),
+        "mediaRecognition.enabled": draft.mediaEnabled,
+        "mediaRecognition.remoteFetch.enabled": draft.mediaRemoteFetch,
+        "mediaRecognition.remoteFetch.maxBytes": Number(draft.mediaMaxBytes || 4194304),
+        "response.render.mediaThumbnails": draft.renderMediaThumbnails,
+        "response.render.mediaThumbnail.enabled": draft.renderMediaThumbnailEnabled,
+        "response.render.mediaThumbnailMaxCount": Number(draft.renderMediaThumbnailCount || 3),
+      }
+      return {}
+    }
+
+    // 保存返回时只替换提交后没再编辑的字段，即使用户恰好改回保存前的值。
+    function syncDraft(scope = "", submitted: UnknownRecord = {}) {
+      const next = initDraft(asRecord<PersonaConfig>(store.config))
+      for (const [key, value] of Object.entries(next)) {
+        const before = draftScope(key) === scope ? submitted : saved.value as UnknownRecord
+        if (sameJsonValue((draft as UnknownRecord)[key], before[key])) Object.assign(draft, { [key]: value })
+      }
+      saved.value = structuredClone(next)
+    }
+    watch(() => store.config, () => {
+      if (!savingScope.value) syncDraft()
+    })
+
+    async function save() {
+      if (savingScope.value || !currentDirty.value) return false
+      const scope = currentScope()
+      savingScope.value = scope
+      try {
+        const submitted = JSON.parse(JSON.stringify(draft)) as UnknownRecord
+        await saveConfigPatch(sectionPatch(scope))
+        syncDraft(scope, submitted)
         return true
       } catch (err) {
         toast(errorMessage(err))
         return false
+      } finally {
+        savingScope.value = ""
       }
     }
     async function resetDraft() {
-      if (!isDirty.value) return
+      if (!currentDirty.value || savingScope.value) return
+      const scope = currentScope()
       const accepted = await confirmAction({
-        title: "放弃尚未保存的人设修改？",
-        message: "本页草稿会恢复为最近一次保存的配置，刚才填写的内容无法找回。",
+        title: "放弃当前分区的修改？",
+        message: "当前分区将恢复到已保存的配置，其他分区的草稿会保留。",
         confirmText: "确认放弃修改",
         tone: "warn",
         icon: "restore",
       })
       if (!accepted) return
-      Object.assign(draft, initDraft(asRecord<PersonaConfig>(store.config)))
-      savedSnapshot.value = JSON.stringify(draft)
-      setDirtyScope("tab:persona", false)
-      toast("已放弃未保存修改")
+      for (const [key, value] of Object.entries(structuredClone(saved.value))) {
+        if (draftScope(key) === scope) Object.assign(draft, { [key]: value })
+      }
+      toast("已放弃当前分区的修改")
     }
 
     async function previewGreeting(all: boolean) {
@@ -438,7 +475,6 @@ export const PersonaTab = {
         } else if (result.result?.text) {
           scheduler.lastPreview = [{
             groupId: result.result.groupId,
-            target: `群 ${result.result.groupId}`,
             text: result.result.text,
             time: new Date().toISOString(),
           }]
@@ -453,7 +489,7 @@ export const PersonaTab = {
     return {
       draft, activeSection, interactionMenu, triggerMenu, replyMenu,
       sectionItems, triggerItems, replyItems,
-      isDirty, greetingPreviewResult, responseModeLabel, defaultPersonaRuntimePrompt, personaPromptPreview,
+      isDirty, currentDirty, savingScope, savingCurrent, greetingPreviewResult, responseModeLabel, defaultPersonaRuntimePrompt, personaPromptPreview,
       POKE_RESPONSE_MODE_OPTIONS, RESPONSE_MODE_OPTIONS,
       SEGMENTATION_INTERVAL_OPTIONS, SEGMENTATION_MODE_OPTIONS, shortTime,
       selectInteractionMenu, save, resetDraft, resetRuntimePrompt, previewGreeting,
@@ -461,12 +497,13 @@ export const PersonaTab = {
   },
   template: `
     <div class="persona-page">
-      <div class="section-stage persona-page-stage">
-        <PageHeader title="助手人设" description="称呼、触发与回复策略。">
-          <UiButton variant="primary" small icon="save" :disabled="!isDirty" @click="save">保存当前分区</UiButton>
+      <div class="section-page persona-page-stage">
+        <PageHeader :class="{ 'sticky-save-bar': isDirty }">
+          <TabBar class="section-nav" v-model="activeSection" :items="sectionItems" label="助手人设分区" />
+          <template #actions>
+            <SaveBar inline discardable :dirty="currentDirty" :saving="savingCurrent" :disabled="!!savingScope" @discard="resetDraft" @save="save" />
+          </template>
         </PageHeader>
-
-        <TabBar class="section-nav" v-model="activeSection" :items="sectionItems" label="助手人设分区" />
 
         <Panel flush>
           <div v-if="activeSection === 'basic'" class="persona-section-body">
@@ -495,11 +532,10 @@ export const PersonaTab = {
           <div v-else-if="activeSection === 'advanced'" class="persona-section-body settings-stack persona-interaction-body">
             <div class="persona-interaction-workspace">
               <aside class="settings-rail" aria-label="互动与输出设置导航">
-                <div class="settings-rail-kicker">互动与输出</div>
-                <RailGroup label="触发设置" description="决定什么时候进入回复流程" icon="zap" :active="interactionMenu === 'trigger'"
-                  :items="triggerItems" :selected="triggerMenu" @select="selectInteractionMenu('trigger', $event)" />
-                <RailGroup label="回复设置" description="选择默认交付和内容形式" icon="message" :active="interactionMenu === 'reply'"
-                  :items="replyItems" :selected="replyMenu" @select="selectInteractionMenu('reply', $event)" />
+                <RailGroup label="触发设置" :items="triggerItems" :selected="interactionMenu === 'trigger' ? triggerMenu : undefined"
+                  @select="selectInteractionMenu('trigger', $event)" />
+                <RailGroup label="回复设置" :items="replyItems" :selected="interactionMenu === 'reply' ? replyMenu : undefined"
+                  @select="selectInteractionMenu('reply', $event)" />
               </aside>
 
               <div class="persona-interaction-content">
@@ -546,7 +582,7 @@ export const PersonaTab = {
                         <div v-if="greetingPreviewResult" class="preview-result-card">
                           <div class="item-head"><div class="item-title"><Icon name="check" :size="14" />测试结果</div></div>
                           <p>{{ greetingPreviewResult.text }}</p>
-                          <span class="muted tiny">{{ greetingPreviewResult.target || ('群 ' + greetingPreviewResult.groupId) }} · {{ shortTime(greetingPreviewResult.time) }}</span>
+                          <span class="muted tiny">{{ greetingPreviewResult.target || (greetingPreviewResult.groupId ? '群 ' + greetingPreviewResult.groupId : '问候预览') }} · {{ shortTime(greetingPreviewResult.time) }}</span>
                         </div>
                       </section>
                     </div>
@@ -714,10 +750,6 @@ export const PersonaTab = {
             </div>
           </div>
         </Panel>
-      </div>
-      <div v-if="isDirty" class="sticky-save-bar" role="status">
-        <div><span class="dot warn"></span><b>未保存</b></div>
-        <div class="row"><UiButton variant="outline" @click="resetDraft">放弃</UiButton><UiButton variant="primary" icon="save" @click="save">保存当前分区</UiButton></div>
       </div>
     </div>
   `,

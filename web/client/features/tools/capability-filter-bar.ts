@@ -15,13 +15,13 @@ export const CapabilityFilterBar = {
   emits: ["update:category", "update:query", "update:status", "reset"],
   template: `
     <div class="list-filter capability-filter-bar">
+      <SearchInput :model-value="query" :placeholder="placeholder" @update:model-value="$emit('update:query', $event)" />
       <label v-if="categoryOptions.length" class="capability-category-select">
         <Icon name="list" :size="14" />
         <SelectInput :model-value="category" :aria-label="categoryLabel" :options="categoryOptions.map(([value, label]) => ({ value, label }))"
           @update:model-value="$emit('update:category', $event)" />
       </label>
       <slot name="leading" />
-      <SearchInput :model-value="query" :placeholder="placeholder" @update:model-value="$emit('update:query', $event)" />
       <slot name="extra" />
       <SegmentedControl label="能力状态筛选" :model-value="status" :options="statusOptions.map(([value, label]) => ({ value, label }))" @update:model-value="$emit('update:status', $event)" />
       <IconButton icon="x" :size="15" tip="清空筛选" @click="$emit('reset')" />

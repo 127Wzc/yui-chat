@@ -13,7 +13,7 @@ global.location = { pathname: "/yui-chat", hash: "", search: "" }
 global.localStorage = { getItem: () => null, setItem() {} }
 const panelUrl = new URL("../output/runtime/web/client/features/advanced/langfuse-panel.js", import.meta.url)
 const storeImport = (await fs.readFile(panelUrl, "utf8")).match(/from "([^\"]*store\/store\.js[^\"]*)"/)[1]
-const { store, confirmState, settleConfirm, hasUnsavedChanges, loadInitial, refreshSlices, refreshTab, applyConfigResponse } = await import(new URL(storeImport, panelUrl))
+const { store, confirmState, settleConfirm, cancelPendingNavigation, openSystemSettings, hasUnsavedChanges, loadInitial, refreshSlices, refreshTab, applyConfigResponse } = await import(new URL(storeImport, panelUrl))
 const { LangfusePanel } = await import(panelUrl)
 const { AdvancedTab } = await import("../output/runtime/web/client/features/advanced/advanced-tab.js")
 const { components } = await import("../output/runtime/web/client/ui/components.js")
@@ -118,6 +118,13 @@ try {
   const unchangedCalls = apiCalls.length
   await state.save()
   assert.equal(apiCalls.length, unchangedCalls, "unchanged settings do not issue requests")
+  state.draft.sampleRate = 0.6
+  await saveWhileSwitching(() => state.save(), () => { state.draft.sampleRate = 0.5 })
+  assert.equal(state.draft.sampleRate, 0.5)
+  assert(state.dirty.value, "edits that revert to the original sampling rate still differ from the submitted value")
+  await state.save()
+  await nextTick()
+  assert(!state.dirty.value)
 } finally { mounted.unmount(); global.fetch = nativeFetch }
 
 const render = async (component, props = {}) => {
@@ -136,6 +143,14 @@ const choices = await render(components.Field, { type: "select", options: ["默�
 assert.match(choices, /<select[^>]*disabled/)
 assert.match(choices, /<option value="默认">默认<\/option>/)
 assert.match(choices, /<option value="skip" disabled>跳过<\/option>/)
+const header = await render({
+  template: `<PageHeader>
+    <TabBar class="section-nav" label="分区" :items="[{value: 0, label: '内容'}]" :model-value="0" />
+    <template #actions><UiButton>保存</UiButton></template>
+  </PageHeader>`,
+})
+assert.match(header, /<header[^>]*>[\s\S]*role="tablist"[\s\S]*<\/nav>[\s\S]*保存[\s\S]*<\/header>/)
+assert.doesNotMatch(header, /<h[12]\b/, "the top bar already provides the page title")
 const tabs = await render(components.TabBar, {
   class: "section-nav", label: "分区", modelValue: 0,
   items: [{ value: 0, label: "内容", badge: 0 }, { value: 1, label: "设置", badge: "开启", tone: "on" }],
@@ -180,6 +195,8 @@ store.systemSettingsSection = "langfuse"
 const advanced = await render(AdvancedTab)
 assert.doesNotMatch(advanced, /<svg[^>]*>\s*<\/svg>/, "系统设置图标应有可见图形")
 assert(advanced.includes('aria-label="系统设置导航"') && advanced.includes('aria-label="Langfuse 观测分区"'))
+assert.equal((advanced.match(/role="tab"/g) || []).length, 6, "all six system sections are top-level tabs inside the page")
+assert(advanced.indexOf('role="tablist"') < advanced.indexOf('class="settings-rail-subnav"'))
 assert.match(advanced, /class="[^"]*settings-rail-subitem[^"]*"[^>]*aria-current="page"/)
 assert(!advanced.includes('label="系统与诊断分区"'))
 
@@ -190,7 +207,7 @@ store.config = structuredClone(saved)
 store.systemSettingsSection = "status"
 store.memory = { capture: { defaultPromptTemplate: "fixture extraction prompt" } }
 store.developerMode = false
-const settleUi = async () => { await nextTick(); await new Promise(resolve => setImmediate(resolve)) }
+async function settleUi() { await nextTick(); await new Promise(resolve => setImmediate(resolve)) }
 let page
 const pageApp = renderer.createApp({ setup() { page = AdvancedTab.setup(); return () => null } })
 const authReadsBefore = apiCalls.filter(call => call.url.endsWith("/auth-token")).length
@@ -342,7 +359,7 @@ async function saveWhileSwitching(save, switchSection) {
     return response
   }
   const saving = save()
-  try { await began; switchSection(); await settleUi() }
+  try { await began; await switchSection(); await settleUi() }
   finally { release(); await saving; global.fetch = async (url, options) => responseFor(url, options) }
   await settleUi()
 }
@@ -377,7 +394,169 @@ try {
   assert.equal(switchingPage.isDirty("link-screenshot"), true)
   assert.equal(switchingPage.isDirty("link-network"), false)
   assert(Object.keys(patches.at(-1)).every(key => !key.includes("screenshot")))
+
+  switchingPage.selectSection("backup", "retention")
+  const previous = switchingPage.draft.backupMaxFiles
+  switchingPage.draft.backupMaxFiles = 11
+  await saveWhileSwitching(() => switchingPage.saveBackupPolicy(), () => {
+    switchingPage.draft.backupMaxFiles = 12
+    return switchingPage.saveBackupPolicy()
+  })
+  assert.equal(saved.system.backups.maxFiles, 11)
+  assert.equal(switchingPage.draft.backupMaxFiles, 12)
+  assert(switchingPage.isDirty("backup"))
+  switchingPage.draft.backupMaxFiles = previous
+  await saveWhileSwitching(() => switchingPage.saveBackupPolicy(), () => { switchingPage.draft.backupMaxFiles = 11 })
+  assert.equal(switchingPage.draft.backupMaxFiles, 11, "returning to the old value is also a new edit")
+  assert(switchingPage.isDirty("backup"))
+  switchingPage.draft.backupMaxFiles = previous
+  assert(!switchingPage.isDirty("backup"))
 } finally { switchingApp.unmount(); global.fetch = nativeFetch }
+
+{
+  const { useSection } = await import("../output/runtime/web/client/shared/section.js")
+  const sessionDescriptor = Object.getOwnPropertyDescriptor(global, "sessionStorage")
+  const selections = new Map()
+  try {
+    Object.defineProperty(global, "sessionStorage", { configurable: true, value: {
+      getItem: key => selections.get(key) ?? null,
+      setItem: (key, value) => selections.set(key, value),
+    } })
+    const menu = () => useSection("fixture", ["first", "second"])
+    const choice = menu()
+    choice.value = "second"
+    assert.equal(menu().value, "second")
+    assert.equal(useSection("fixture", ["first"]).value, "first")
+    choice.value = "unexpected"
+    assert.deepEqual([...selections.values()], ["second"])
+    Object.defineProperty(global, "sessionStorage", { configurable: true, get() { throw new Error("storage disabled") } })
+    const fallback = menu()
+    assert.equal(fallback.value, "first")
+    fallback.value = "second"
+    assert.equal(fallback.value, "second")
+  } finally {
+    if (sessionDescriptor) Object.defineProperty(global, "sessionStorage", sessionDescriptor)
+    else delete global.sessionStorage
+  }
+
+  const { DailyStillTab } = await import("../output/runtime/web/client/features/daily-still/daily-still-tab.js")
+  const previousDaily = store.dailyStill
+  const previousSticker = saved.persona.stickerExpression
+  store.dailyStill = {}
+  store.config.persona.stickerExpression = { enabled: false, binding: { primaryTool: "one", adapterConfigs: { one: { count: 1 } } } }
+  let daily
+  const dailyApp = renderer.createApp({ setup() { daily = DailyStillTab.setup(); return () => null } })
+  dailyApp.mount({})
+  try {
+    const discardDaily = async accepted => {
+      const pending = daily.resetDraft()
+      settleConfirm(accepted)
+      await pending
+      await nextTick()
+    }
+    global.fetch = async (url, options) => responseFor(url, options)
+    daily.draft.enabled = true
+    const beforeLoad = patches.length
+    await daily.save()
+    assert.equal(patches.length, beforeLoad, "missing mood data must not overwrite the existing configuration")
+    store.dailyStill = { moods: [{ name: "初始", tags: ["day"] }] }
+    await nextTick()
+    assert.equal(daily.isDirty.value, true, "late moods cannot mark unrelated edits as saved")
+    daily.draft.adapterRules.one = '{"count":2}'
+    daily.draft.primaryTool = "two"
+    await nextTick()
+    assert.equal(store.config.persona.stickerExpression.binding.adapterConfigs.one.count, 1)
+    await discardDaily(false)
+    assert.equal(daily.draft.primaryTool, "two")
+    await discardDaily(true)
+    assert.equal(daily.draft.primaryTool, "one")
+    assert.equal(daily.isDirty.value, false)
+    daily.draft.enabled = !daily.draft.enabled
+    const submittedEnabled = daily.draft.enabled
+    await saveWhileSwitching(() => daily.save(), () => { daily.draft.moods[0].name = "稍后输入" })
+    assert.equal(daily.isDirty.value, true)
+    assert.equal(daily.draft.moods[0].name, "稍后输入")
+    await discardDaily(true)
+    assert.equal(daily.draft.moods[0].name, "初始")
+    assert.equal(daily.draft.enabled, submittedEnabled)
+    assert.equal(daily.isDirty.value, false)
+    daily.draft.adapterRules.one = '{"count":2}'
+    await daily.save()
+    assert.equal(patches.at(-1)["persona.stickerExpression"].binding.adapterConfigs.one.count, 2)
+    daily.draft.primaryTool = "two"
+    await nextTick()
+    daily.draft.primaryTool = "one"
+    await nextTick()
+    assert(!daily.isDirty.value, "channel switching preserves the original JSON text")
+    const beforeInvalid = patches.length
+    daily.draft.adapterRules.one = '{"count":'
+    daily.draft.primaryTool = "two"
+    await nextTick()
+    await daily.save()
+    assert.equal(patches.length, beforeInvalid, "invalid rules in another channel block saving")
+    daily.draft.primaryTool = "one"
+    await nextTick()
+    assert.equal(daily.draft.adapterRules.one, '{"count":')
+    await discardDaily(true)
+    daily.draft.moods.push({ ...daily.draft.moods[0], name: " " })
+    await daily.save()
+    assert.equal(patches.length, beforeInvalid)
+    assert(daily.isDirty.value, "unnamed groups stay editable")
+    await discardDaily(true)
+
+    // A fresh config takes precedence over cached moods even when the status endpoint is unavailable.
+    store.config.persona.stickerExpression = {
+      ...store.config.persona.stickerExpression, moods: [{ name: "自定义", tags: ["fixture"] }],
+    }
+    await nextTick()
+    assert.equal(daily.draft.moods[0].name, "自定义")
+    store.dailyStill = null
+    await nextTick()
+    daily.draft.enabled = !daily.draft.enabled
+    await daily.save()
+    assert.equal(patches.at(-1)["persona.stickerExpression"].moods[0].name, "自定义")
+    assert(!daily.isDirty.value)
+
+    const { ProvidersTab } = await import("../output/runtime/web/client/features/providers/providers-tab.js")
+    const { activeTab, ready } = store
+    const hash = location.hash
+    try {
+      store.activeTab = "daily-still"
+      store.ready = false
+      location.hash = "#daily-still"
+      Object.defineProperty(global, "sessionStorage", { configurable: true, value: {
+        getItem: key => key.endsWith(":section:providers") ? "reply" : null, setItem() {},
+      } })
+      daily.draft.enabled = !daily.draft.enabled
+      daily.openProviders()
+      assert.equal(store.pendingTab, "providers")
+      cancelPendingNavigation()
+      assert.equal(store.openProviderChannels, false)
+      openSystemSettings("memory-capture")
+      assert.equal(store.pendingTab, "advanced")
+      cancelPendingNavigation()
+      assert.equal(store.systemSettingsSection, "")
+      await discardDaily(true)
+      location.hash = "#providers"
+      daily.openProviders()
+      assert.equal(store.activeTab, "providers")
+      assert.equal(ProvidersTab.setup().section.value, "channels")
+      assert.equal(store.openProviderChannels, false)
+    } finally {
+      Object.assign(store, { activeTab, ready })
+      location.hash = hash
+      if (sessionDescriptor) Object.defineProperty(global, "sessionStorage", sessionDescriptor)
+      else delete global.sessionStorage
+    }
+  } finally {
+    dailyApp.unmount()
+    global.fetch = nativeFetch
+    saved.persona.stickerExpression = previousSticker
+    store.config = structuredClone(saved)
+    store.dailyStill = previousDaily
+    delete store.dirtyScopes["daily-still"]
+  }
+}
 
 global.fetch = async (url, options) => responseFor(url, options)
 const { PersonaTab } = await import("../output/runtime/web/client/features/persona/persona-tab.js")
@@ -387,7 +566,8 @@ personaApp.mount({})
 try {
   const renderPersona = () => render({ ...PersonaTab, setup: () => persona })
   const basicHtml = await renderPersona()
-  assert(basicHtml.includes("<h2>助手人设</h2>") && basicHtml.includes('aria-label="基础人格"'))
+  assert(!basicHtml.includes("<h2>助手人设</h2>") && basicHtml.includes('aria-label="基础人格"'))
+  assert.match(basicHtml, /aria-label="助手人设分区"[\s\S]*<\/nav>[\s\S]*保存当前分区[\s\S]*<\/header>/)
   persona.draft.personaFirstPerson = "fixture-persona"
   persona.draft.ttsVoice = "pending-voice"
   const calls = apiCalls.length
@@ -397,7 +577,28 @@ try {
   assert.deepEqual(apiCalls.slice(calls).map(call => call.method), ["PATCH"])
   assert.equal(persona.draft.ttsVoice, "pending-voice")
   assert.equal(persona.isDirty.value, true)
+  assert.equal(persona.currentDirty.value, false)
+  assert.match(buttonsWithText(await renderPersona(), "保存当前分区")[0], /disabled/)
+  assert.equal(persona.sectionItems.value.find(item => item.value === "advanced").dirty, true)
   persona.activeSection.value = "advanced"
+  assert.equal(persona.replyItems.value.find(item => item.value === "voice").dirty, true)
+  persona.selectInteractionMenu("trigger", "at")
+  const previousAt = persona.draft.respondToAt
+  persona.draft.respondToAt = !previousAt
+  assert.equal(persona.currentDirty.value, true)
+  const discardAt = persona.resetDraft()
+  settleConfirm(true)
+  await discardAt
+  assert.equal(persona.draft.respondToAt, previousAt)
+  assert.equal(persona.currentDirty.value, false)
+  assert.equal(persona.draft.ttsVoice, "pending-voice")
+  persona.selectInteractionMenu("trigger", "active")
+  const previousOutput = store.output
+  store.output = { initiativeGreeting: { scheduler: { lastPreview: [] } } }
+  assert(!(await renderPersona()).includes("preview-result-card"), "empty greetings should not render an empty card")
+  store.output.initiativeGreeting.scheduler.lastPreview = [{ text: "你好", groupId: "123" }]
+  assert((await renderPersona()).includes("群 123"))
+  store.output = previousOutput
   persona.interactionMenu.value = "reply"
   for (const mode of ["text", "picture", "voice", "context"]) {
     persona.replyMenu.value = mode
@@ -424,27 +625,20 @@ try {
   await persona.save()
   assert.equal(apiCalls.length, normalizedCalls, "format-only edits normalize without a request")
   assert.equal(persona.isDirty.value, false)
-  const savedFetch = global.fetch
-  let releaseSave, saveStarted
-  const saveGate = new Promise(resolve => { releaseSave = resolve })
-  const started = new Promise(resolve => { saveStarted = resolve })
-  global.fetch = async (url, options) => {
-    const response = responseFor(url, options)
-    if (options?.method === "PATCH") { saveStarted(); await saveGate }
-    return response
-  }
+  const previousEnabled = persona.draft.personaEnabled
+  persona.draft.personaEnabled = !previousEnabled
   persona.draft.personaFirstPerson = "submitted-name"
-  const pendingSave = persona.save()
-  await started
-  persona.draft.personaFirstPerson = "newer-draft"
-  persona.draft.ttsVoice = "another-pending-voice"
-  releaseSave()
-  await pendingSave
-  await settleUi()
+  await saveWhileSwitching(() => persona.save(), async () => {
+    assert.equal(await persona.save(), false, "a second click must not submit the same draft")
+    persona.draft.personaEnabled = previousEnabled
+    persona.draft.personaFirstPerson = "newer-draft"
+    persona.draft.ttsVoice = "another-pending-voice"
+  })
+  assert.equal(persona.draft.personaEnabled, previousEnabled)
+  assert.equal(saved.persona.enabled, !previousEnabled)
   assert.equal(persona.draft.personaFirstPerson, "newer-draft", "a save response preserves input typed while saving")
   assert.equal(persona.draft.ttsVoice, "another-pending-voice")
   assert.equal(persona.isDirty.value, true)
-  global.fetch = savedFetch
 } finally { personaApp.unmount(); global.fetch = nativeFetch; delete store.dirtyScopes["tab:persona"] }
 
 // A provider edit consumes its own response, with no config/provider re-fetch.
@@ -767,7 +961,7 @@ for (const [section, child, heading] of [["status", "address", "访问地址"], 
   store.developerMode = true
   const html = await render(AdvancedTab)
   assert(html.includes(`<h2>${heading}</h2>`), heading)
-  assert.equal((html.match(/class="settings-rail-subnav"/g) || []).length, 1, "only the active primary expands")
+  assert.equal((html.match(/class="settings-rail-subnav"/g) || []).length, 1, "only the selected section shows its left navigation")
 }
 store.developerMode = false
 store.systemSettingsSection = "developer"

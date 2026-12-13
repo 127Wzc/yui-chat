@@ -384,22 +384,24 @@ label, .field { display: grid; gap: 4px; min-width: 0; }
 .stack { display: grid; gap: 12px; align-content: start; }
 .settings-stack { display: grid; gap: 12px; }
 
-/* 页面内二级导航：配置按任务分组，默认只展示一个分区。 */
+/* 页头、二级标签和内容区共享左边界。宽度不足时仅标签行滚动。 */
+.section-page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; min-width: 0; }
+.section-page > * { min-width: 0; }
 .section-nav { display: flex; gap: 3px; width: fit-content; max-width: 100%; overflow-x: auto; padding: 4px; border-radius: var(--radius); background: var(--secondary); scrollbar-width: none; }
 .section-nav::-webkit-scrollbar { display: none; }
+.section-nav > button:focus-visible { outline-offset: -2px; }
 .section-nav > button { display: inline-flex; flex: 1 0 auto; align-items: center; justify-content: center; gap: 7px; min-height: 30px; padding: 0 12px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--muted-foreground); font-size: 12.5px; font-weight: 500; white-space: nowrap; cursor: pointer; }
 .section-nav > button:hover { background: var(--muted); }
 .section-nav > button.active { background: var(--card); color: var(--foreground); box-shadow: var(--shadow-sm); }
 .section-nav > button > .icon { width: 16px; height: 16px; margin-inline: 2px; }
 .section-nav > button.active > .icon { color: var(--primary); }
 .section-nav > button > b { color: var(--muted-foreground); font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.section-nav > button > b.warn { color: var(--warn); }
+.section-nav > button > b.bad { color: var(--bad); }
 .section-nav > button > b.on { color: var(--good); }
 .section-stage { display: grid; gap: 12px; align-content: start; }
 
-/* 各领域共用页首；标题、动作和窄屏换行采用同一节奏。 */
-.ui-page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; min-width: 0; padding: 4px 0; }
-.ui-page-header h2 { margin: 0; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
-.ui-page-title { display: grid; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.ui-page-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
 .ui-page-header > .row { min-width: 0; }
 .ui-page-header .btn { height: var(--control-height); }
 
@@ -414,23 +416,10 @@ label, .field { display: grid; gap: 4px; min-width: 0; }
 
 .ui-save-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-top: 16px; border-top: 1px solid var(--border); }
 .ui-save-bar > [role="status"] { display: inline-flex; align-items: center; gap: 8px; }
-.ui-save-bar > .btn { margin-left: auto; }
+.ui-save-bar.inline { padding: 0; border: 0; gap: 8px; }
+.ui-save-bar > .btn:first-of-type { margin-left: auto; }
 
-/* 能力中心：一条紧凑工作栏，避免重复展示总览和步骤说明。 */
-.capability-workspace, .capability-permission-workspace { gap: 11px; }
-.capability-mode-tabs { display: flex; flex-wrap: wrap; min-width: 0; align-items: center; gap: 3px; padding: 4px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); scrollbar-width: thin; }
-.capability-mode-tabs > [role="tab"] > .icon { width: 15px; height: 15px; }
-.capability-mode-tabs > button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; flex: 0 0 auto; padding: 5px 9px; border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--muted-foreground); font: inherit; font-size: 11.5px; white-space: nowrap; cursor: pointer; }
-.capability-mode-tabs > button:hover { color: var(--foreground); background: var(--muted); }
-.capability-mode-tabs > button.active { background: var(--card); color: var(--primary); font-weight: 700; box-shadow: 0 1px 2px rgba(0, 0, 0, .12); }
-.capability-mode-tabs > button > b { min-width: 18px; padding: 1px 5px; border-radius: 5px; background: var(--muted); color: var(--foreground); font-size: 9.5px; text-align: center; }
-.capability-mode-tabs > button.active > b { background: var(--primary-weak); color: var(--primary); }
-.capability-mode-tabs > button.capability-installation-tab { position: relative; margin-inline-start: 8px; }
-.capability-mode-tabs > button.capability-installation-tab::before { content: ""; position: absolute; inset-inline-start: -6px; top: 6px; bottom: 6px; width: 1px; background: var(--border); pointer-events: none; }
-.capability-mode-spacer { flex: 1 1 auto; min-width: 8px; }
-.capability-global-settings { flex: 0 0 auto !important; border: 1px solid var(--ring) !important; background: var(--card) !important; color: var(--primary) !important; font-weight: 700 !important; }
-.capability-global-settings:hover { background: var(--primary-weak) !important; }
-.capability-global-settings > b { background: var(--primary-weak) !important; color: var(--primary) !important; }
+.capability-workspace { gap: 11px; }
 .capability-source-stage { animation: capability-stage-in .18s ease-out; }
 @keyframes capability-stage-in { from { opacity: .55; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -732,17 +721,23 @@ label, .field { display: grid; gap: 4px; min-width: 0; }
 .data-table .cell-sub { color: var(--muted-foreground); font-size: 11px; }
 .data-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
-/* 列表过滤栏 */
-.list-filter {
+@media (min-width: 1101px) {
+  .ui-page-header.sticky-save-bar { position: sticky; top: 56px; z-index: 15; background: var(--background); box-shadow: 0 8px var(--background), 0 -8px var(--background); }
+  .sticky-save-bar ~ .panel .settings-rail { top: 116px; }
+}
+
+/* 列表工具栏统一按搜索、筛选、操作排列，独立筛选区保留背景。 */
+.list-toolbar, .list-filter {
   display: flex;
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--muted);
+  min-width: 0;
 }
+.list-toolbar { justify-content: space-between; }
+.list-toolbar > .ui-search { flex: 1 1 200px; min-width: 0; max-width: 420px; }
+.list-toolbar > .segmented { max-width: 100%; flex-wrap: wrap; }
+.list-filter { padding: 8px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--muted); }
 .list-filter > .ui-search { flex: 1 1 200px; min-width: min(160px, 100%); }
 .filter-count { color: var(--muted-foreground); font-size: 12px; font-weight: 600; white-space: nowrap; }
 

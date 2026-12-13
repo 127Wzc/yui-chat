@@ -35,7 +35,7 @@ const renderer = createRenderer({
 function mount(config) {
   let view
   const app = renderer.createApp({ setup() {
-    view = ModelRoutingBuilder.setup({ cfg: config, modelNames: ["mock"], compact: false })
+    view = ModelRoutingBuilder.setup({ cfg: config, modelNames: ["mock"] })
     return () => null
   } })
   app.mount({})
@@ -116,7 +116,7 @@ const app = createSSRApp({ ...ModelRoutingBuilder, setup(props) {
   const state = ModelRoutingBuilder.setup(props)
   state.showDrawer.value = true
   return state
-} }, { cfg: defaults, modelNames: ["mock"], compact: false })
+} }, { cfg: defaults, modelNames: ["mock"] })
 for (const [name, component] of Object.entries(components)) app.component(name, name === "Dialog"
   ? { props: ["open"], template: '<div v-if="open"><slot /><slot name="footer" /></div>' } : component)
 const html = await renderToString(app)

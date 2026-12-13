@@ -40,7 +40,8 @@ export const PermissionPresetPanel = {
     return { role, busy, rows, apply, BOUNDARY_ROLE_OPTIONS }
   },
   template: `
-    <Collapse title="内置工具推荐权限" hint="先预览，再按角色应用；不会自动启用工具">
+    <section class="section-stage">
+      <SectionHeading title="内置工具推荐权限" description="先预览，再按角色应用；不会自动启用工具" />
       <p class="muted small">内置工具按下表作为默认角色范围：允许项默认开放，按需项默认不开放。禁言、群名片和头衔：开启后默认允许本人操作，明确禁止可关闭。每个角色独立配置；未单独设置时遵循下表；应用方案会写入明确的角色规则。保存权限立即生效，具体操作仍受功能开关、对象身份和平台权限限制。</p>
       <Field label="预览角色" type="select" :options="BOUNDARY_ROLE_OPTIONS" v-model="role" />
       <PagedList :rows="rows" :page-size="40" label="内置工具" empty="正在加载推荐方案" v-slot="{item}">
@@ -51,6 +52,6 @@ export const PermissionPresetPanel = {
       </PagedList>
       <p v-if="editingBlocked" class="danger small">请先保存角色编辑中的更改，再应用推荐方案。</p>
       <UiButton variant="primary" small :disabled="busy || editingBlocked || !rows.length" @click="apply">{{busy ? '处理中…' : '应用此角色推荐方案'}}</UiButton>
-    </Collapse>
+    </section>
   `,
 }

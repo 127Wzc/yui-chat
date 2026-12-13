@@ -79,7 +79,7 @@ export const MemoryMaintenanceWorkspace={
       <div v-if="view.selectedGroupId" class="maintenance-task-body">
         <header class="maintenance-task-heading"><div><h2>整理任务</h2><p>分析与记忆分开管理，只有你应用后才会修改记忆。</p></div><span class="muted small">预览保留 24 小时 · 应用记录保留 7 天</span></header>
         <div v-if="submission.failures?.length" class="maintenance-failures" role="alert"><strong>部分任务未创建</strong><p v-for="item in submission.failures" :key="item.userId">{{ item.userId || '群公共记忆' }}：{{ item.error }}</p></div>
-        <div class="maintenance-task-tools"><TabBar class="section-nav" v-model="filter" :items="filters" label="整理任务状态" /><SearchInput v-model="query" placeholder="搜索成员或任务编号" /></div>
+        <div class="list-toolbar"><SearchInput v-model="query" placeholder="搜索成员或任务编号" /><SegmentedControl v-model="filter" :options="filters" label="整理任务状态" /></div>
         <p v-if="error" class="error-text" role="alert">{{ error }}</p>
         <p v-if="loading && !jobs.length" class="muted" role="status">正在读取整理任务…</p>
         <PagedList v-else :key="filter + query" :rows="visible" :page-size="8" label="个任务" list-class="maintenance-task-list" :empty="empty">

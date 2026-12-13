@@ -10,6 +10,7 @@ export const KnowledgeBaseWorkspace = {
     globalSettingsDirty: { type: Boolean, default: false },
     globalResultLimit: { type: Number, default: 5 },
     rerankModelOptions: { type: Array, default: () => [] },
+    initialLoading: Boolean,
     filteredBases: { type: Array, default: () => [] },
     bases: { type: Array, default: () => [] },
     selectedBaseId: { type: String, default: "" },
@@ -72,12 +73,15 @@ export const KnowledgeBaseWorkspace = {
     "change-job-page",
   ],
   template: `
-    <div class="section-stage knowledge-stage">
-      <PageHeader title="知识库">
-        <UiButton variant="outline" small icon="search" @click="$emit('open-evaluation')">检索评测</UiButton>
-        <UiButton variant="outline" small icon="sliders" aria-haspopup="dialog" :aria-expanded="globalSettingsOpen" @click="$emit('open-global-settings')">全局配置</UiButton>
-        <UiButton variant="outline" small icon="refresh" @click="$emit('refresh-bases')">刷新</UiButton>
-        <UiButton variant="primary" small icon="plus" @click="$emit('create-base')">新建知识库</UiButton>
+    <div class="section-page knowledge-stage">
+      <PageHeader>
+        <TabBar class="section-nav" :disabled="!selectedBase" :model-value="activeBasePane" :items="basePaneItems" label="当前知识库操作" @update:model-value="$emit('set-base-pane', $event)" />
+        <template #actions>
+          <UiButton variant="outline" small icon="search" @click="$emit('open-evaluation')">检索评测</UiButton>
+          <UiButton variant="outline" small icon="sliders" aria-haspopup="dialog" :aria-expanded="globalSettingsOpen" @click="$emit('open-global-settings')">全局配置</UiButton>
+          <UiButton variant="outline" small icon="refresh" :disabled="initialLoading" @click="$emit('refresh-bases')">刷新</UiButton>
+          <UiButton variant="primary" small icon="plus" @click="$emit('create-base')">新建知识库</UiButton>
+        </template>
       </PageHeader>
       <Dialog :open="globalSettingsOpen" title="知识库全局配置" description="所有知识库、帮助指令、AI 工具和自动召回共用。保存立即生效，无需重建索引。" size="lg" @close="$emit('close-global-settings')">
         <div class="form-grid dense knowledge-global-settings-fields">
@@ -94,7 +98,8 @@ export const KnowledgeBaseWorkspace = {
         <template #footer><UiButton variant="outline" :disabled="globalSettingsBusy" @click="$emit('close-global-settings')">取消</UiButton><UiButton variant="primary" icon="save" :disabled="globalSettingsBusy || !globalSettingsDirty" @click="$emit('save-global-settings')">{{ globalSettingsBusy ? '保存中…' : '保存全局配置' }}</UiButton></template>
       </Dialog>
       <Panel flush>
-        <div class="knowledge-console">
+        <LoadingState v-if="initialLoading" text="正在加载知识库…" />
+        <div v-else class="knowledge-console">
           <aside class="knowledge-sidebar">
             <div class="provider-sidebar-head">
               <div class="section-title">全部知识库</div>
@@ -104,8 +109,8 @@ export const KnowledgeBaseWorkspace = {
             <div v-if="filteredBases.length" class="knowledge-base-list">
               <div v-for="base in filteredBases" :key="base.id" class="knowledge-base-card-shell" :class="{ active: selectedBaseId === base.id }">
                 <button type="button" class="knowledge-base-card" :class="{ active: selectedBaseId === base.id }" :aria-current="selectedBaseId === base.id ? 'true' : undefined" @click="$emit('select-base', base.id)">
-                  <div class="knowledge-base-card-head"><div class="knowledge-base-name truncate">{{ base.name }}</div><StatusDot :state="baseHealth(base).state" :label="baseHealth(base).label" :tip="baseHealth(base).tip" /></div>
-                  <div class="knowledge-base-meta"><span>{{ base.stats?.documents || 0 }} 篇内容</span><span>{{ base.protected ? '内置' : base.config?.embeddingModel ? '语义检索' : '全文检索' }}</span></div>
+                  <div class="knowledge-base-name truncate">{{ base.name }}</div>
+                  <div class="knowledge-base-meta"><StatusDot :state="baseHealth(base).state" :label="baseHealth(base).label" :tip="baseHealth(base).tip" /><span>{{ base.protected ? '内置' : base.config?.embeddingModel ? '语义检索' : '全文检索' }}</span></div>
                 </button>
               </div>
             </div>
@@ -115,7 +120,7 @@ export const KnowledgeBaseWorkspace = {
           <section v-if="selectedBase" class="knowledge-main">
             <div class="knowledge-hero">
               <div class="knowledge-hero-head">
-                <div><div class="knowledge-hero-title">{{ selectedBase.name }}</div><p class="muted small">{{ selectedBase.description || '暂无描述；可补充收录范围和维护说明。' }}</p></div>
+                <h2 class="knowledge-hero-title">{{ selectedBase.name }}</h2>
                 <div class="row-actions">
                   <UiButton v-if="selectedBase.id === 'builtin-commands'" variant="outline" small icon="sliders" @click="$emit('open-command-maintenance', selectedBase)">维护指令</UiButton>
                   <UiButton v-if="!selectedBase.protected" variant="outline" small icon="pencil" @click="$emit('open-base-editor', selectedBase)">设置</UiButton>
@@ -123,24 +128,31 @@ export const KnowledgeBaseWorkspace = {
                 </div>
               </div>
               <div class="knowledge-health-row">
-                <StatusDot :state="baseHealth(selectedBase).state" :label="baseHealth(selectedBase).label" :tip="baseHealth(selectedBase).tip" />
-                <span>{{ selectedBase.stats?.documents || 0 }} 篇内容</span>
-                <details class="knowledge-index-summary"><summary>索引详情<Icon name="chevron-down" :size="12" /></summary><div class="knowledge-index-facts">
-                <span class="badge">{{ selectedBase.stats?.chunks || 0 }} 个分块</span>
-                <span v-if="selectedBase.id === 'builtin-commands'" class="badge on">可检索 {{ selectedBase.stats?.searchableDocuments || 0 }} 篇 / {{ selectedBase.stats?.searchableChunks || 0 }} 块</span>
-                <span v-else class="badge">{{ selectedBase.stats?.characters || 0 }} 字符</span>
-                <span class="badge accent">{{ selectedBase.config?.embeddingModel || 'FTS5 全文检索' }}</span>
-                <span v-if="selectedBase.config?.embeddingModel" class="badge">Cosine（余弦）</span>
-                </div></details>
+                <span v-if="selectedBase.id === 'builtin-commands'">可检索 {{ selectedBase.stats?.searchableDocuments || 0 }} / {{ selectedBase.stats?.documents || 0 }} 条指令</span>
+                <span v-else>{{ selectedBase.stats?.documents || 0 }} 篇内容</span>
+                <details :key="selectedBase.id" class="knowledge-index-summary">
+                  <summary>索引详情<Icon name="chevron-down" :size="12" /></summary>
+                  <div class="knowledge-index-facts">
+                    <span class="badge">{{ selectedBase.stats?.chunks || 0 }} 个分块</span>
+                    <span v-if="selectedBase.id === 'builtin-commands'" class="badge on">可检索 {{ selectedBase.stats?.searchableChunks || 0 }} 块</span>
+                    <span v-else class="badge">{{ selectedBase.stats?.characters || 0 }} 字符</span>
+                    <span class="badge accent">{{ selectedBase.config?.embeddingModel || 'FTS5 全文检索' }}</span>
+                    <span v-if="selectedBase.config?.embeddingModel" class="badge">Cosine（余弦）</span>
+                  </div>
+                  <p v-if="selectedBase.description" class="small">{{ selectedBase.description }}</p>
+                  <p v-if="selectedBase.id === 'builtin-commands'" class="small">点击指令可编辑说明。外部整理后导入，每个 ID 含当前版本最多保留 3 个版本。</p>
+                </details>
               </div>
             </div>
 
-            <TabBar class="section-nav knowledge-pane-switch" :model-value="activeBasePane" :items="basePaneItems" label="当前知识库操作" @update:model-value="$emit('set-base-pane', $event)" />
 
-            <section v-if="activeBasePane === 'documents'" class="knowledge-pane">
-              <div class="knowledge-pane-head"><div><div class="section-title"><Icon name="file" :size="13" />内容列表</div><p class="muted tiny">指令下方显示插件、来源和方法；可按资料完整度排序，点击卡片编辑说明。</p></div><UiButton v-if="!selectedBase.protected" variant="primary" small icon="plus" @click="$emit('open-document-editor')">添加内容</UiButton></div>
-              <div v-if="selectedBase.id === 'builtin-commands'" class="command-content-summary"><span>已收录 {{ selectedBase.stats?.documents || 0 }} 条指令</span><span class="badge on">可检索 {{ selectedBase.stats?.searchableDocuments || 0 }}</span><span class="muted tiny">外部整理后导入；每个 ID 含当前最多保留 3 个版本。</span></div>
-              <div class="list-filter knowledge-content-filter"><SearchInput :model-value="documentQuery" placeholder="搜索标题或原文" @update:model-value="$emit('update-document-query', $event)" @keydown.enter="$emit('load-base-details')" /><Field v-if="selectedBase.id === 'builtin-commands'" class="knowledge-content-sort" type="select" aria-label="内容排序" :model-value="documentSort" :options="[{value:'updated',label:'最近更新'}, {value:'quality-asc',label:'完整度：低分优先'}, {value:'quality-desc',label:'完整度：高分优先'}]" @update:model-value="$emit('update-document-sort', $event)" /><UiButton variant="outline" small icon="search" @click="$emit('load-base-details')">筛选</UiButton></div>
+            <section v-if="activeBasePane === 'documents'" class="knowledge-pane" aria-label="内容列表">
+              <div class="list-filter knowledge-content-filter">
+                <SearchInput :model-value="documentQuery" placeholder="搜索标题或原文" @update:model-value="$emit('update-document-query', $event)" @keydown.enter="$emit('load-base-details')" />
+                <Field v-if="selectedBase.id === 'builtin-commands'" class="knowledge-content-sort" type="select" aria-label="内容排序" :model-value="documentSort" :options="[{value:'updated',label:'最近更新'}, {value:'quality-asc',label:'完整度：低分优先'}, {value:'quality-desc',label:'完整度：高分优先'}]" @update:model-value="$emit('update-document-sort', $event)" />
+                <UiButton variant="outline" small icon="search" @click="$emit('load-base-details')">筛选</UiButton>
+                <UiButton v-if="!selectedBase.protected" variant="primary" small icon="plus" @click="$emit('open-document-editor')">添加内容</UiButton>
+              </div>
               <PagedList v-if="documents.length" :key="selectedBase.id + ':' + documentSort" :rows="documents" :page-size="8" label="内容" v-slot="{ item }">
                 <article class="knowledge-document-card" :class="{ 'is-editable': canEditBuiltinCommand(item), 'is-muted': item.searchable === false }" :tabindex="canEditBuiltinCommand(item) ? 0 : undefined" :role="canEditBuiltinCommand(item) ? 'button' : undefined" @click="$emit('open-builtin-command', item)" @keydown.enter.prevent="$emit('open-builtin-command', item)" @keydown.space.prevent="$emit('open-builtin-command', item)">
                   <div class="item-head"><div><div class="knowledge-document-title-row"><div class="item-title">{{ item.title }}</div><div v-if="selectedBase.id === 'builtin-commands' && documentOrigin(item)" class="knowledge-command-origin-inline"><span><b>插件</b><strong>{{ documentOrigin(item).plugin }}</strong></span><span><b>{{ documentOrigin(item).fileLabel }}</b><code :title="documentOrigin(item).file">{{ documentOrigin(item).file }}</code></span><span><b>方法</b><code>{{ documentOrigin(item).method }}</code></span></div></div><p v-if="selectedBase.id !== 'builtin-commands'" class="muted tiny">{{ item.source_type }} · {{ item.chunks }} 个分块 · {{ item.characters }} 字符</p></div><div v-if="selectedBase.id === 'builtin-commands'" class="row-actions"><span v-if="item.qualityScore != null" class="badge" :class="item.qualityScore >= 90 ? 'on' : item.qualityScore < 60 ? 'risk-high' : 'risk-medium'" :data-tip="'用于确定整理或排除的优先级，不代表召回准确率或执行成功。' + ((item.qualityIssues || []).join('；') || '未发现扣分项')">资料完整度 {{ item.qualityScore }}%</span><IconButton v-if="item.canDelete" icon="trash" tone="danger" tip="删除手动或动态知识条目" @keydown.stop @click.stop="$emit('delete-builtin-command', { id: item.metadata?.commandId, suggestedCommand: item.title })" /></div><div v-else-if="!selectedBase.protected" class="row-actions"><IconButton icon="pencil" tone="accent" tip="编辑完整原文" @click="$emit('open-document-editor', item)" /><IconButton icon="trash" tone="danger" tip="删除内容" @click="$emit('delete-document', item)" /></div></div>
@@ -152,7 +164,7 @@ export const KnowledgeBaseWorkspace = {
                   </details>
                 </article>
               </PagedList>
-              <EmptyState v-else icon="file" :title="documentQuery ? '没有匹配内容' : '这个知识库还没有内容'" :description="selectedBase.protected ? '内置内容由机器人指令扫描维护。' : '添加第一篇内容后即可使用全文检索。'"><UiButton v-if="!selectedBase.protected && !documentQuery" variant="primary" small @click="$emit('open-document-editor')">添加内容</UiButton></EmptyState>
+              <EmptyState v-else icon="file" :title="documentQuery ? '没有匹配内容' : '这个知识库还没有内容'" :description="selectedBase.protected ? '内置内容由机器人指令扫描维护。' : '添加第一篇内容后即可使用全文检索。'" />
             </section>
 
             <section v-else-if="activeBasePane === 'retrieval'" class="knowledge-pane">
