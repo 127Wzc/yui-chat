@@ -1,4 +1,5 @@
 import crypto from "node:crypto"
+import { defaults as configDefaults } from "../config/defaults.js"
 import { configStore } from "../config/store.js"
 import { estimateTokens } from "../core/chat/token-budget.js"
 import { isCommandMessage } from "../core/message/command-prefixes.js"
@@ -272,7 +273,7 @@ function policyDefaults(config: UnknownRecord = groupConfig()): {
     modelName: cleanText(consolidation.modelName || "", 120),
     maxTokens: integer(consolidation.maxTokens, 100000, 256, 100000),
     minConfidence: number(consolidation.minConfidence, 0.7, 0, 1),
-    retrievalResultLimit: integer(retrieval.resultLimit, 3, 1, 20),
+    retrievalResultLimit: integer(retrieval.resultLimit, configDefaults.memory.retrieval.resultLimit, 1, 20),
   }
 }
 function retentionDays(config: UnknownRecord = groupConfig()): number { return policyDefaults(config).retentionDays }

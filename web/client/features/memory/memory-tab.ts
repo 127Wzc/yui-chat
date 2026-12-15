@@ -62,6 +62,7 @@ function pageUrl(base: string, params: MemoryRecord = {}): string {
 
 function debounce(fn: (...args: any[]) => void, delay = 300): (...args: any[]) => void {
   let timer: ReturnType<typeof setTimeout> | null = null
+  onUnmounted(() => { if (timer) clearTimeout(timer) })
   return (...args: any[]) => {
     if (timer) clearTimeout(timer)
     timer = setTimeout(() => { timer = null; fn(...args) }, delay)
@@ -233,7 +234,7 @@ export const MemoryTab = {
     const captureDraft = reactive<MemoryRecord>({
       scopeId: "", enabled: true,
       useDefault: { retentionDays: true, tokenLimit: true, modelName: true, promptTemplate: true, maxTokens: true, minConfidence: true, retrievalResultLimit: true },
-      retentionDays: 30, tokenLimit: 200000, modelName: "", promptTemplate: "", maxTokens: 100000, minConfidence: 0.7, retrievalResultLimit: 3,
+      retentionDays: 30, tokenLimit: 200000, modelName: "", promptTemplate: "", maxTokens: 100000, minConfidence: 0.7, retrievalResultLimit: 5,
     })
     // 从既有配置进入为编辑模式，锁定群号；新增模式下命中已有群号时阻止保存以免覆盖。
     const captureDraftEditing = ref(false)
@@ -259,7 +260,7 @@ export const MemoryTab = {
         modelName: String(consolidation.modelName || ""),
         maxTokens: Number(consolidation.maxTokens) || 100000,
         minConfidence: Number(consolidation.minConfidence ?? 0.7),
-        retrievalResultLimit: Number(retrieval.resultLimit) || 3,
+        retrievalResultLimit: Number(retrieval.resultLimit) || 5,
       }
     })
     const backfillLimitMax = computed(() => Number(capture.value.historyBackfillMaxMessages || 500))
@@ -294,7 +295,11 @@ export const MemoryTab = {
       if (!memberWorkspace.value) return { items: [], total: 0, page: 1, pageSize: PAGE_SIZE }
       return memberScope.value === "user" ? memberWorkspace.value.globalMemory : memberWorkspace.value.groupMemory
     })
-    const selectedMemberName = computed(() => memberWorkspace.value?.profile?.name || selectedMember.value?.name || selectedMember.value?.userId || "成员")
+    const selectedMemberName = computed(() => selectedMember.value?.name || memberWorkspace.value?.profile?.name || selectedMember.value?.userId || "成员")
+    const memberOutsideFilter = computed(() => Boolean(selectedMember.value && groupWorkspace.value &&
+      !members.value.some((member: MemoryRecord) => member.userId === selectedMember.value?.userId)))
+    const editingMember = computed(() => showProfileDrawer.value || showMemoryDrawer.value ||
+      Object.entries(store.dirtyScopes).some(([key, dirty]) => dirty && key.startsWith("portrait:")))
     const timelineWindows = computed(() => calendarDays.value.length ? calendarDays.value : (reextractPlan.value?.windows || []))
     const calendarWeeks = computed(() => {
       const source = calendarDays.value
@@ -402,7 +407,7 @@ export const MemoryTab = {
         promptTemplate: "直接编辑会创建本群覆盖，恢复默认后继续跟随系统。",
         maxTokens: "默认 100,000，可设 256–100,000；推理模型的思考也计入输出上限，实际受模型能力限制。",
         minConfidence: "范围 0–1，低于该值的候选记忆不会写入。",
-        retrievalResultLimit: "范围 1–20；全文命中不足时补充向量召回。",
+        retrievalResultLimit: "范围 1–20 条，控制本群每轮自动注入的记忆上限。",
       }
       return descriptions[field]
     }
@@ -986,6 +991,17 @@ export const MemoryTab = {
       }
     }
 
+    function clearMember(): void {
+      loadSeq.member++
+      selectedMember.value = null
+      memberWorkspace.value = null
+      memberWorkspaceError.value = ""
+    }
+
+    watch([memberOutsideFilter, editingMember], ([outside, editing]) => {
+      if (outside && !editing) clearMember()
+    })
+
     async function loadGroupWorkspace(options: { silent?: boolean } = {}): Promise<void> {
       const groupId = selectedGroupId.value
       if (!groupId) {
@@ -1004,7 +1020,12 @@ export const MemoryTab = {
           memberLimit: 100,
           pageSize: PAGE_SIZE,
         }))
-        if (seq === loadSeq.group && groupId === selectedGroupId.value) groupWorkspace.value = result.workspace
+        if (seq !== loadSeq.group || groupId !== selectedGroupId.value) return
+        groupWorkspace.value = result.workspace
+        if (selectedMember.value) {
+          const current = members.value.find((member: MemoryRecord) => member.userId === selectedMember.value?.userId)
+          if (current) selectedMember.value = current
+        }
       } catch (err) {
         if (seq === loadSeq.group && groupId === selectedGroupId.value) {
           groupWorkspace.value = null
@@ -1017,6 +1038,10 @@ export const MemoryTab = {
     }
 
     async function selectGroup(policy: MemoryRecord): Promise<void> {
+      if (editingMember.value) {
+        toast("请先保存或关闭当前编辑。")
+        return
+      }
       if (policy.scopeId !== selectedGroupId.value && Object.entries(store.dirtyScopes).some(([key, dirty]) => key.startsWith("memory-maintenance:") && dirty)) {
         if (!await confirmAction({ title: "切换群聊？", message: "有未提交的整理编辑，切换后将放弃本次草稿。分析建议仍会保留。", confirmText: "放弃并切换", tone: "warn" })) return
       }
@@ -1040,8 +1065,8 @@ export const MemoryTab = {
       captureMessagePage.value = 1
       captureMessagePageJump.value = 1
       memberQuery.value = ""
-      selectedMember.value = null
-      memberWorkspace.value = null
+      groupWorkspace.value = null
+      clearMember()
       await loadGroupWorkspace()
       if (activeWorkspace.value === "extract") await loadExtractionWorkspace({ resetRange: true })
     }
@@ -1067,6 +1092,13 @@ export const MemoryTab = {
     }
 
     async function selectMember(member: MemoryRecord): Promise<void> {
+      if (selectedMember.value?.userId !== member.userId) {
+        if (editingMember.value) {
+          toast("请先保存或关闭当前成员的编辑。")
+          return
+        }
+        clearMember()
+      }
       selectedMember.value = member
       memberScope.value = "user_group"
       memberMemoryQuery.value = ""
@@ -1653,16 +1685,21 @@ export const MemoryTab = {
       if (selectedMember.value) loadMemberWorkspace({ silent: true })
     })
     watch(groupMemoryQuery, () => {
+      loadSeq.group++
       groupMemoryPage.value = 1
       debouncedGroupSearch()
     })
-    watch(memberQuery, debouncedGroupSearch)
+    watch(memberQuery, () => {
+      loadSeq.group++
+      debouncedGroupSearch()
+    }, { flush: "sync" })
     watch(memberScope, () => {
       memberMemoryQuery.value = ""
       memberMemoryPage.value = 1
       if (selectedMember.value) loadMemberWorkspace({ silent: true })
     })
     watch(memberMemoryQuery, () => {
+      loadSeq.member++
       memberMemoryPage.value = 1
       debouncedMemberSearch()
     })
@@ -1721,7 +1758,7 @@ export const MemoryTab = {
       openMaintenanceTasks,
       memoryDetail, memorySources, memoryDetailLoading, memoryDetailError, loadMemoryDetail, memoryPercent, memoryTimeLabel, memorySourceLabel,
       activeWorkspace, extractionPane, busy, captureBusy, captureAction, showGroupPicker, groupPickerQuery, selectedGroupId, selectedPolicy, capture, capturePolicies, filteredPolicies, captureDefaults, captureDraftPolicy, captureDraftDirty, captureDraftEditing, historyBackfillLimit, historyBackfillFrom, backfillLimitMax, extractionModelOptions, groupWorkspace, groupMemory, groupMemoryQuery, groupMemoryPage,
-      members, memberQuery, selectedMember, selectedMemberName, memberWorkspace, memberScope, memberMemoryQuery, memberMemoryPage, currentMemberMemory,
+      members, memberOutsideFilter, memberQuery, selectedMember, selectedMemberName, memberWorkspace, memberScope, memberMemoryQuery, memberMemoryPage, currentMemberMemory,
       showMemoryDrawer, showProfileDrawer, showCaptureSettings, showReextractDialog, selectedCapture, captureMessages, captureWindows, captureWindowPage, captureMessageQuery, captureMessagePage, captureMessagePageJump, captureMessageOrder, captureMessagePageCount, captureDraft, draft, windowDetails, windowDetailLoading,
       selectedTimelineWindow, timelineWindowDetail, selectedWindowMessages, timelineWindows, reextractStart, reextractEnd, reextractPlan, reextractBusy, extractionCounts, runRecordWindows,
       calendarDays, calendarMeta, calendarRange, calendarMetric, calendarBusy, calendarWeeks, calendarMetricLabel, calendarSummary, calendarWeeksElement, timelineDetailLoading, timelineDetailError,

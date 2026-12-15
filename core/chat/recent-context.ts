@@ -1,3 +1,4 @@
+import type { RecallContext, RecallMessage } from "../../memory/recall-plan.js"
 import { estimateTokens } from "./token-budget.js"
 import { configStore, registerConfigPublishHook } from "../../config/store.js"
 import { isCommandMessage } from "../message/command-prefixes.js"
@@ -372,7 +373,7 @@ export class RecentContextStore {
   }
 
   /** 每轮提供群窗口；点名/引用仅影响预算优先级，按回复链整组裁剪。 */
-  buildReference(event: unknown, prompt: unknown, options: { history?: unknown[]; maxTokens?: number; diagnostics?: UnknownRecord } = {}): string {
+  buildReference(event: unknown, prompt: unknown, options: { history?: unknown[]; maxTokens?: number; diagnostics?: UnknownRecord; recall?: RecallContext } = {}): string {
     const e = record(event)
     const config = configStore.get()
     this.prune(config)
@@ -382,11 +383,11 @@ export class RecentContextStore {
     const currentId = messageId(e)
     const targetIds = this.referencedUsers(event, prompt)
     const targets = new Set(targetIds)
-    const quoteIds = new Set(extractMessageContext(e).replies.map(item => item.id))
+    const quote = replyContext(e, extractMessageContext({ ...e, msg: "", raw_message: "" }))?.target
     const rows = (buffers.get(scopeKey(e)) || []).filter(row => (!currentId || row.messageId !== currentId)
       && (row.attachments.images > 0 || !represented.has(row.messageId)
         && !(row.respondingToUserId === text(e.user_id) && history.some(item => item.role === "assistant" && text(item.content) === row.text))))
-    const selectedIds = new Set(rows.filter(row => targets.has(row.userId) || targets.has(row.respondingToUserId || "") || quoteIds.has(row.messageId)).map(row => row.messageId))
+    const selectedIds = new Set(rows.filter(row => targets.has(row.userId) || targets.has(row.respondingToUserId || "") || row.messageId === quote?.messageId).map(row => row.messageId))
     const candidates = rows.map((row, index) => ({
       index,
       priority: selectedIds.has(row.messageId) || selectedIds.has(row.replyTo?.messageId || "") ? 1 : 0,
@@ -453,6 +454,24 @@ export class RecentContextStore {
       includedMessages: kept.length, omittedMessages: rows.length - kept.length,
       ...(rows.length > kept.length ? { omissionReason: "参考资料超出本轮预算，按完整回复链裁剪。" } : {}),
     })
+    if (options.recall) {
+      // 只从已选中的窗口提供少量结构化线索，避免重新拉取或反解析提示词。
+      const recall = options.recall
+      const selected = kept.slice().sort((a, b) => b.index - a.index).map(item => rows[item.index])
+      const quoted = selected.find(row => row.messageId && row.messageId === quote?.messageId)
+      const messages: RecallMessage[] = []
+      let budget = Math.min(240, maxTokens)
+      for (const row of selected) {
+        if (messages.length === 6) break
+        const tokens = estimateTokens(row.text)
+        if (!row.text || row.userId === text(e.self_id) || tokens > budget) continue
+        messages.unshift({ id: row.messageId, author: row.userId, text: row.text, aliases: row.aliases, mentions: row.mentions, replyTo: row.replyTo?.messageId })
+        budget -= tokens
+      }
+      recall.messages = messages
+      recall.quote = quoted ? { id: quoted.messageId, author: quoted.userId, mentions: quoted.mentions, text: messages.find(item => item.id === quoted.messageId)?.text || "", replyTo: quoted.replyTo?.messageId }
+        : quote?.userId && quote.text && estimateTokens(quote.text) <= budget ? { id: quote.messageId, author: quote.userId, text: quote.text } : undefined
+    }
     return serialize(kept)
   }
 

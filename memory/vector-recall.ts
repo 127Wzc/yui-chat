@@ -1,3 +1,4 @@
+import { memoryEligibility, type GroupTopic } from "./eligibility.js"
 import crypto from "node:crypto"
 import { configStore } from "../config/store.js"
 import { modelLogStore } from "../core/observability/model-log.js"
@@ -255,23 +256,24 @@ export class MemoryVectorRecall {
 
   // 语义召回候选：返回形状与 memoryRepository.list 一致（原始行 + tags），并附 score = max(0, 1 - distance)。
   // 任何错误都降级为空数组，由 retrieval.js 继续走 FTS 结果。
-  async queryMemoryVectors(scopes: MemoryScope[] = [], query: unknown = "", { event = null }: { event?: unknown } = {}): Promise<UnknownRecord[]> {
-    if (!scopes.length || !this.enabled() || Date.now() < this.failUntil) return []
+  async queryMemoryVectors(scopes: MemoryScope[] = [], query: unknown = "", { event = null, topic, diagnostics }: { event?: unknown; topic?: GroupTopic; diagnostics?: UnknownRecord } = {}): Promise<UnknownRecord[]> {
+    const skip = (reason: string): UnknownRecord[] => {
+      if (diagnostics) diagnostics.vectorState = reason
+      return []
+    }
+    if (!scopes.length || !this.enabled() || Date.now() < this.failUntil) return skip("unavailable")
     try {
       const normalized = String(query).replace(/\s+/g, "")
-      if ([...normalized].length < MIN_QUERY_CHARS) return []
+      if ([...normalized].length < MIN_QUERY_CHARS) return skip("short")
       const config = await this.ensureSpace()
       const { space, modelName, dimensions, fingerprint } = config
-      if (!space) return []
-      const now = Date.now()
-      const conditions = scopes.map(() => "(scope_type=? AND owner_id=? AND group_id=?)").join(" OR ")
+      if (!space) return skip("no-index")
+      const { sql, params } = memoryEligibility(scopes, topic)
       const eligible = await sqliteClient.all<UnknownRecord>(
-        `SELECT id FROM memory_items WHERE (${conditions}) AND status IN ('active','warm','cold')
-         AND type IN ('fact','episode') AND NOT (type='episode' AND source='interaction')
-         AND TRIM(text)<>'' AND (expires_at=0 OR expires_at>?)`,
-        [...scopes.flatMap(scope => [scope.scopeType, scope.ownerId, scope.groupId || ""]), now],
+        `SELECT m.id FROM memory_items m WHERE ${sql} ${topic ? "LIMIT 1001" : ""}`, params,
       )
-      if (!eligible.length) return []
+      if (!eligible.length) return skip("empty")
+      if (topic && eligible.length > 1000) return skip("large-group")
       const vector = await this.embedQuery({ modelName, dimensions, fingerprint, normalized, query, event })
       if (!vector || !this.isCurrent(config)) return []
       const limit = Math.min(1000, Math.max(1, Number(this.retrievalConfig().vectorCandidateLimit) || 20))
@@ -279,25 +281,23 @@ export class MemoryVectorRecall {
         .filter(item => item.ownerType === OWNER_TYPE && Math.max(0, 1 - Number(item.distance)) >= MIN_VECTOR_SCORE)
       if (!owners.length) return []
       const ids = [...new Set(owners.map(item => String(item.ownerId)))]
-      const rows = await sqliteClient.all<UnknownRecord>(`SELECT * FROM memory_items WHERE id IN (${ids.map(() => "?").join(",")})`, ids)
+      const recheck = memoryEligibility(scopes, topic)
+      const rows = await sqliteClient.all<UnknownRecord>(
+        `SELECT m.* FROM memory_items m WHERE m.id IN (SELECT value FROM json_each(?)) AND ${recheck.sql}`,
+        [JSON.stringify(ids), ...recheck.params],
+      )
       const byId = new Map(rows.map(row => [String(row.id || ""), row]))
-      const scopeKeys = new Set(scopes.map(scope => `${scope.scopeType}|${scope.ownerId}|${scope.groupId || ""}`))
       if (!this.isCurrent(config)) return []
-      const checkedAt = Date.now()
       const results: UnknownRecord[] = []
       for (const owner of owners) {
         const row = byId.get(String(owner.ownerId))
         if (!row) continue
-        if (!scopeKeys.has(`${row.scope_type}|${row.owner_id}|${row.group_id || ""}`)) continue
-        if (!["active", "warm", "cold"].includes(String(row.status || ""))) continue
-        if (Number(row.expires_at || 0) > 0 && Number(row.expires_at) <= checkedAt) continue
-        if (row.type === "profile" || row.type === "short") continue
-        if (row.type === "episode" && row.source === "interaction") continue
         results.push({ ...row, tags: parseTags(row.tags_json), score: Math.max(0, 1 - Number(owner.distance)) })
         if (results.length >= limit) break
       }
       return results
     } catch (error: unknown) {
+      if (diagnostics) diagnostics.vectorState = record(error).code === "BUDGET_EXHAUSTED" ? "budget" : "failed"
       const message = errorMessage(error)
       if (record(error).code === "BUDGET_EXHAUSTED") this.failUntil = Date.now() + FAIL_COOLDOWN_MS
       if (message !== this.lastError) hostRuntime.logger?.warn?.(`[yui-chat] 记忆向量召回失败，本轮已降级为纯 FTS：${message}`)

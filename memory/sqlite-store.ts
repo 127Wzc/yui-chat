@@ -1,3 +1,4 @@
+import type { RecallContext, MemoryRecallPlan } from "./recall-plan.js"
 import { FULL_MEMORY_READ_HINT, isFullOwnMemoryRequest } from "./full-read.js"
 import { assertMemoryImageSelection, isMemoryImageRequest, limitMemoryImageSelection, MEMORY_IMAGE_HINT } from "./image-request.js"
 import type { MemoryImageRead, MemoryImageSelection } from "./image-request.js"
@@ -101,6 +102,7 @@ function toLegacy(row: MemoryRow = {}): UnknownRecord {
     type: row.type,
     text: row.text,
     ownerType: row.scope_type,
+    ...(row.memberName ? { memberName: row.memberName } : {}),
     ownerId: row.owner_id,
     groupId: row.group_id,
     tags: row.tags || [],
@@ -344,8 +346,9 @@ export class SqliteMemoryStore {
       { scopeType: "group", ownerId: key, groupId: key },
       { query: options.groupQuery, page: options.groupPage, pageSize: options.pageSize, includeCold: true,includeHistory:options.includeHistory!==false, includeArchived: options.includeArchived === true },
     )
-    const members = await memoryRepository.listGroupMembers(key, { query: options.memberQuery, limit: options.memberLimit, includeHistory:options.includeHistory!==false, includeArchived: options.includeArchived === true })
-    return { groupId: key, groupMemory: pageView(groupMemory), members }
+    const limit = Math.min(200, Math.max(1, Math.trunc(Number(options.memberLimit)) || 80))
+    const members = await memoryRepository.listGroupMembers(key, { query: options.memberQuery, limit, lookahead: true, includeHistory:options.includeHistory!==false, includeArchived: options.includeArchived === true })
+    return { groupId: key, groupMemory: pageView(groupMemory), members: members.slice(0, limit), hasMore: members.length > limit }
   }
 
   async getGroupMemberWorkspace(groupId: unknown, userId: unknown, options: StoreOptions = {}): Promise<UnknownRecord> {
@@ -404,10 +407,11 @@ export class SqliteMemoryStore {
     return rows.filter(isManagedMemory).map(toLegacy)
   }
 
-  async search(e: UnknownRecord, query: unknown, limit?: unknown): Promise<UnknownRecord[]> {
+  async search(e: UnknownRecord, query: unknown, limit?: unknown, request?: { prompt: unknown; plan?: MemoryRecallPlan }): Promise<UnknownRecord[]> {
     await this.load()
-    const retrieval = record(record(record(configStore.get()).memory).retrieval)
-    return (await retrieveMemory(e, query, { limit, candidateLimit: retrieval.ftsCandidateLimit || 20 }))
+    const plan = request ? request.plan ?? await resolveMemoryRecallPlan(e, request.prompt) : undefined
+    if (request?.plan && request.plan.prompt !== String(request.prompt || "").trim()) return []
+    return (await retrieveMemory(e, query, { plan, limit }))
       .filter(isManagedMemory)
       .map(toLegacy)
   }
@@ -429,21 +433,28 @@ export class SqliteMemoryStore {
     return memoryRepository.update(row.id, { text, normalized: text.toLowerCase(), tags: patch.tags || row.tags, importance: patch.importance ?? row.importance, confidence: patch.confidence ?? row.confidence, lastConfirmedAt: Date.now(), status: "active", source: "manual-edit" })
   }
 
-  async buildPrompt(e: UnknownRecord, query: unknown): Promise<string> {
+  async buildPrompt(e: UnknownRecord, query: unknown, recall: RecallContext = {}): Promise<string> {
     const memory = record(record(configStore.get()).memory)
     const retrieval = record(memory.retrieval)
     if (memory.enabled === false) return ""
     if (isMemoryImageRequest(query)) return MEMORY_IMAGE_HINT
     if (isFullOwnMemoryRequest(query)) return FULL_MEMORY_READ_HINT
-    const plan = await resolveMemoryRecallPlan(e, query)
-    // 明确询问其他成员时不混入提问者画像；比较双方时仍保留提问者画像。
-    const profile = memory.injectProfile === false || plan.mode === "target" ? {} : (await this.getProfile(e)).profile
+    const plan = await resolveMemoryRecallPlan(e, query, recall)
+    recall.plan = plan
+    const diagnostics = recall.diagnostics ?? {}
+    Object.assign(diagnostics, { mode: plan.mode, targetSource: plan.targetSource, targets: plan.targetUserIds.length,
+      contextMessages: recall.messages?.length || 0, quoted: Boolean(recall.quote), expanded: plan.semanticQuery !== String(query || "").trim() })
+    if (plan.mode === "unresolved") return "本轮人物或话题尚未确定。先结合可见发言确认对象，仍有歧义时简短询问，不套用提问者的个人资料。"
+    const includeSelf = plan.mode === "speaker" || plan.mode === "comparison"
+    // 管理端的 getProfile 还会加载 50 条事实，提示词只需画像本身。
+    const profile = includeSelf && memory.injectProfile !== false
+      ? (await memoryRepository.getProfileByOwner(userKey(e)))?.profile : undefined
     const memories = memory.injectRelevantFacts === false
       ? []
-      : (await retrieveMemory(e, query, { scopes: plan.scopes, allowVector: plan.allowVector, candidateLimit: retrieval.ftsCandidateLimit || 20 }))
+      : (await retrieveMemory(e, query, { plan, diagnostics }))
         .filter(isManagedMemory)
         .map(toLegacy)
-    return buildMemoryPrompt({ profile, memories, tokenBudget: Number(retrieval.promptTokenBudget) || 2000 })
+    return buildMemoryPrompt({ profile, memories, diagnostics, mode: plan.mode, tokenBudget: Number(retrieval.promptTokenBudget) || 2000 })
   }
 
   stats(): UnknownRecord { return { ...this.statsCache, storage: { format: "sqlite", worker: true, fts: true, vectors: Boolean(sqliteClient.status.vector?.available), vectorRecall: vectorRecall.stats() }, cache: {} } }

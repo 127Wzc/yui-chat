@@ -1,3 +1,5 @@
+import type { MemoryRecallPlan } from "../../memory/recall-plan.js"
+import { memoryLabel } from "../../memory/prompt.js"
 import crypto from "node:crypto"
 import { encodeMemoryCursor, isFullOwnMemoryRequest, parseMemoryCursor } from "../../memory/full-read.js"
 import type { FullMemoryReadPacket } from "../../memory/full-read.js"
@@ -15,6 +17,7 @@ function text(value: unknown): string {
 interface MemoryToolContext extends ToolExecutionContext {
   e?: unknown
   prompt?: unknown
+  memoryPlan?: MemoryRecallPlan
 }
 
 type ToolArgs = UnknownRecord
@@ -34,11 +37,11 @@ export class MemorySearchTool {
   }
 
   async execute(args: ToolArgs = {}, context: MemoryToolContext = {}): Promise<string> {
-    const results = await memoryStore.search(context.e, args.query || "", args.limit || 5)
+    const results = await memoryStore.search(context.e, args.query || "", args.limit || 5, { prompt: context.prompt, plan: context.memoryPlan })
     if (!results.length) return "没有找到相关记忆。"
     return results.map((item, index) => {
       const idLine = item.type === "memory" && item.id ? `\n   id: ${item.id}` : ""
-      return `${index + 1}. [${item.type}] ${item.text}${idLine}`
+      return `${index + 1}. [${item.type}] ${memoryLabel(item)}：${item.text}${idLine}`
     }).join("\n")
   }
 }

@@ -1,91 +1,20 @@
+import { defaults } from "../config/defaults.js"
 import { configStore } from "../config/store.js"
 import { sqliteClient } from "../core/storage/sqlite/client.js"
 import { memoryRepository } from "./repository.js"
-import { hasMemoryRecallIntent, hasSpeakerComparisonIntent, mentionedUserIds, recallScopesFor, scopesFor } from "./scopes.js"
-import type { MemoryScope } from "./scopes.js"
+import { groupKey, userKey, type MemoryScope } from "./scopes.js"
+import { containsSensitiveMemoryData } from "./write-policy.js"
+import { resolveMemoryRecallPlan, type MemoryRecallPlan } from "./recall-plan.js"
 import { statusFor } from "./decay.js"
 import { rerankCandidates } from "../models/retrieval-rerank.js"
 import { vectorRecall } from "./vector-recall.js"
 
+export { resolveMemoryRecallPlan, type MemoryRecallPlan }
+
 type UnknownRecord = Record<string, unknown>
-
-export interface MemoryRecallPlan {
-  scopes: MemoryScope[]
-  targetUserIds: string[]
-  mode: "speaker" | "target" | "comparison"
-  allowVector: boolean
-}
-
-const TARGET_AFTER_NAME = /(?:喜欢|不喜欢|讨厌|偏好|爱好|兴趣|习惯|性格|昵称|名字|称呼|年龄|几岁|生日|职业|工作|学校|专业|经历|关系|计划|打算|以前|曾经|过去|说过|提过|聊过|是谁|什么人|怎么样|近况|适合|想要|要什么|吃什么|喝什么|玩什么)/i
-const TARGET_BEFORE_NAME = /(?:关于|认识|了解|介绍|记得|知道|问问|觉得|适合|推荐给|建议给|送给|帮|替)/i
 
 function record(value: unknown): UnknownRecord {
   return value && typeof value === "object" && !Array.isArray(value) ? value as UnknownRecord : {}
-}
-
-function escapeRegExp(value: unknown): string {
-  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-}
-
-function namedTargetIsRelevant(query: string, alias: string): boolean {
-  const clean = alias.trim()
-  if ([...clean].length < 2 || /^\d+$/.test(clean)) return false
-  const name = escapeRegExp(clean)
-  return new RegExp(`${name}.{0,12}${TARGET_AFTER_NAME.source}|${TARGET_BEFORE_NAME.source}.{0,12}${name}`, "i").test(query)
-}
-
-function excludedTargetIds(event: UnknownRecord): Set<string> {
-  const bot = record(event.bot)
-  return new Set([
-    event.user_id,
-    record(event.sender).user_id,
-    event.self_id,
-    ...(Array.isArray(bot.uin) ? bot.uin : [bot.uin]),
-  ].map(value => String(value || "").trim()).filter(Boolean))
-}
-
-async function namedTargetUserIds(event: UnknownRecord, query: string): Promise<string[]> {
-  if (event.isGroup !== true || !String(event.group_id || "").trim()) return []
-  const aliases = await memoryRepository.listGroupIdentityNames(event.group_id)
-  const ownersByAlias = new Map<string, Set<string>>()
-  for (const item of aliases) {
-    const value = record(item)
-    const alias = String(value.alias || "").trim().toLocaleLowerCase("zh-CN")
-    const ownerId = String(value.ownerId || "").trim()
-    if (!alias || !ownerId || !query.toLocaleLowerCase("zh-CN").includes(alias)) continue
-    const owners = ownersByAlias.get(alias) || new Set<string>()
-    owners.add(ownerId)
-    ownersByAlias.set(alias, owners)
-  }
-  const excluded = excludedTargetIds(event)
-  const targets: string[] = []
-  for (const [alias, owners] of ownersByAlias) {
-    if (owners.size !== 1 || !namedTargetIsRelevant(query, alias)) continue
-    const ownerId = [...owners][0]
-    if (!ownerId || excluded.has(ownerId) || targets.includes(ownerId)) continue
-    targets.push(ownerId)
-    if (targets.length >= 3) break
-  }
-  return targets
-}
-
-/** 用本地规则与群内唯一称呼解析本轮该看谁的记忆，不产生模型调用。 */
-export async function resolveMemoryRecallPlan(event: UnknownRecord = {}, query: unknown = ""): Promise<MemoryRecallPlan> {
-  const text = String(query || "").trim()
-  const allowVector = hasMemoryRecallIntent(text)
-  if (!allowVector || event.isGroup !== true) return { scopes: scopesFor(event), targetUserIds: [], mode: "speaker", allowVector }
-  const targetUserIds = [...new Set([
-    ...mentionedUserIds(event),
-    ...await namedTargetUserIds(event, text),
-  ])].slice(0, 3)
-  if (!targetUserIds.length) return { scopes: scopesFor(event), targetUserIds, mode: "speaker", allowVector }
-  const comparison = hasSpeakerComparisonIntent(text)
-  return {
-    scopes: recallScopesFor(event, targetUserIds, { targetOnly: !comparison }),
-    targetUserIds,
-    mode: comparison ? "comparison" : "target",
-    allowVector,
-  }
 }
 
 function secondaryScore(item: UnknownRecord): number {
@@ -93,10 +22,18 @@ function secondaryScore(item: UnknownRecord): number {
   return Number(item.importance || 0) + Number(item.confidence || 0) + activity * 0.1
 }
 
-/** 排名融合，避免将 BM25 与余弦分数直接相加；业务权重仅在融合分相同时微调。 */
-export function fuseMemoryCandidates(lexical: UnknownRecord[], semantic: UnknownRecord[], scopes: MemoryScope[]): UnknownRecord[] {
-  const allowed = new Set(scopes.map(s => JSON.stringify([s.scopeType, s.ownerId, s.groupId || ""])))
-  const valid = (item: UnknownRecord) => allowed.has(JSON.stringify([item.scope_type, item.owner_id, item.group_id || ""]))
+function matchesCurrent(row: UnknownRecord, current: Map<string, UnknownRecord>): boolean {
+  const latest = current.get(String(row.id))
+  return !!latest && latest.text === row.text && latest.owner_id === row.owner_id
+    && latest.scope_type === row.scope_type && latest.group_id === row.group_id
+}
+
+/** 直接调用按作用域过滤，检索流程按已通过作用域和证据复核的具体记录过滤。 */
+export function fuseMemoryCandidates(lexical: UnknownRecord[], semantic: UnknownRecord[], scope: MemoryScope[] | Map<string, UnknownRecord>): UnknownRecord[] {
+  const allowed = Array.isArray(scope) ? new Set(scope.map(s => JSON.stringify([s.scopeType, s.ownerId, s.groupId || ""]))) : null
+  const valid = (item: UnknownRecord) => (scope instanceof Map
+    ? matchesCurrent(item, scope)
+    : allowed?.has(JSON.stringify([item.scope_type, item.owner_id, item.group_id || ""])))
     && ["active", "warm", "cold"].includes(statusFor(item)) && item.type !== "profile" && item.type !== "short"
     && !(item.type === "episode" && item.source === "interaction")
   const fused = new Map<string, UnknownRecord>()
@@ -115,7 +52,7 @@ export function fuseMemoryCandidates(lexical: UnknownRecord[], semantic: Unknown
   return [...fused.values()].sort((a, b) => Number(b.fusionScore) - Number(a.fusionScore) || secondaryScore(b) - secondaryScore(a) || String(a.id).localeCompare(String(b.id)))
 }
 
-function boundedRetrievalLimit(value: unknown, fallback = 3): number {
+function boundedRetrievalLimit(value: unknown, fallback: number = defaults.memory.retrieval.resultLimit): number {
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return fallback
   return Math.min(20, Math.max(1, Math.trunc(parsed)))
@@ -128,7 +65,7 @@ export async function resolveMemoryRetrievalLimit(e: UnknownRecord = {}, explici
   const root = record(configStore.get())
   const memory = record(root.memory)
   const retrieval = record(memory.retrieval)
-  const globalLimit = boundedRetrievalLimit(retrieval.resultLimit, 3)
+  const globalLimit = boundedRetrievalLimit(retrieval.resultLimit)
   if (e.isGroup !== true || !sqliteClient.status.available) return globalLimit
   const groupId = String(e.group_id || "").trim()
   if (!groupId) return globalLimit
@@ -143,31 +80,97 @@ export async function resolveMemoryRetrievalLimit(e: UnknownRecord = {}, explici
   }
 }
 
-export async function retrieveMemory(e: UnknownRecord = {}, query: unknown, options: UnknownRecord = {}): Promise<UnknownRecord[]> {
+/** 目标成员只提供事实。群内泛问和共同决策还需满足本群证据与偏好限制。 */
+function shareable(item: UnknownRecord, plan: MemoryRecallPlan): boolean {
+  if (item.scope_type === "group") return true
+  const topic = plan.mode === "group" || plan.mode === "participants"
+  if (!topic && item.owner_id === plan.speakerId) return true
+  const text = String(item.text).replace(/[。！!]+$/, "")
+  if (item.type !== "fact" || containsSensitiveMemoryData(text)
+    || /^(?:health|medical|privacy|contact)(?:\.|$)/i.test(String(item.fact_key))
+    || /(?:病|痔|疮|诊|医|药|过敏|隐私|地址|电话|住址|联系方式|账号|\d{5}|https?:)/i.test(text)) return false
+  // 没有可辨认来源或公开类别的全局自由文本可能来自私聊。
+  if (!topic) return item.scope_type === "user_group" || /^(?:group-capture$|group-window:)/.test(String(item.source))
+    || /^(?:preference\.|interest\.|hobby\.|identity\.(?:nickname|qq_nickname)$)/.test(String(item.fact_key))
+  if (!/^(用户|我)(平时|很|比较|特别|最|也|不|不能|一般|经常|非常|更|挺)*(喜欢|爱|能|会|常|讨厌|想|擅长|偏好|吃|喝|玩)/.test(text)) return false
+  if (plan.mode !== "group") return true
+  const subject = plan.lexicalQuery.replace(/^(?:我们|咱们)?(?:群里|群内|本群|咱群|群友|群中|大家)?(?:以前|之前|曾经)?(?:有谁|谁|哪些人|有人|哪位|有没有人)(?:以前|之前|曾经)?(?:说过|提过)?(?:自己)?/, "")
+  const focus = subject.replace(/^(?:不|没)?(?:喜欢|爱|能|会|想|擅长|偏好)?/, "").replace(/[吗呢呀啊？?！!。]+$/, "")
+  return focus.length >= 2 && text.includes(focus) && /不|没|讨厌/.test(subject) === /不|没|讨厌/.test(text)
+}
+
+function diverseResults(rows: UnknownRecord[], limit: number, multi: boolean): UnknownRecord[] {
+  const unique = new Map<string, UnknownRecord>()
+  for (const row of rows) {
+    const key = JSON.stringify([row.scope_type === "group", row.owner_id, String(row.text).trim(), row.expires_at])
+    const prior = unique.get(key)
+    if (!prior || (prior.scope_type === "user" && row.scope_type === "user_group")) unique.set(key, row)
+  }
+  if (!multi) return [...unique.values()].slice(0, limit)
+  const first = new Map<unknown, UnknownRecord>()
+  const rest = []
+  for (const row of unique.values()) {
+    if (row.scope_type !== "group" && !first.has(row.owner_id)) first.set(row.owner_id, row)
+    else rest.push(row)
+  }
+  return [...first.values(), ...rest].slice(0, limit)
+}
+
+export async function retrieveMemory(e: UnknownRecord = {}, query: unknown, options: UnknownRecord & { plan?: MemoryRecallPlan } = {}): Promise<UnknownRecord[]> {
   const configuredScopes = Array.isArray(options.scopes) ? options.scopes as MemoryScope[] : null
-  const plan = configuredScopes ? null : await resolveMemoryRecallPlan(e, query)
-  const scopes: MemoryScope[] = configuredScopes || plan?.scopes || scopesFor(e)
-  const allowVector = options.allowVector === true || (options.allowVector !== false && (plan?.allowVector || options.limit !== undefined))
-  const limit = await resolveMemoryRetrievalLimit(e, options.limit)
+  const plan = configuredScopes ? null : options.plan ?? await resolveMemoryRecallPlan(e, query)
+  if (plan && (plan.speakerId !== userKey(e) || plan.groupId !== groupKey(e))) return []
+  const scopes = configuredScopes || plan?.scopes || []
+  const diagnostics = record(options.diagnostics)
   const root = record(configStore.get()), memory = record(root.memory), retrieval = record(memory.retrieval)
-  if (!query) return fuseMemoryCandidates(await memoryRepository.list(scopes, { limit, includeCold: false }), [], scopes).slice(0, limit)
-  // 仅在本轮需要记忆时运行语义路；一旦运行，不再按 FTS 命中数量跳过。
-  const lexicalTask = memoryRepository.search(scopes, query, { limit: options.candidateLimit || retrieval.ftsCandidateLimit || 20 })
-  const semanticTask = allowVector && Number(retrieval.vectorCandidateLimit) !== 0 && vectorRecall.enabled()
-    ? vectorRecall.queryMemoryVectors(scopes, query, { event: e })
-    : Promise.resolve([])
-  const [lexical, semantic] = await Promise.allSettled([lexicalTask, semanticTask])
-  if (lexical.status === "rejected" && semantic.status === "rejected") throw lexical.reason
-  const candidates = fuseMemoryCandidates(lexical.status === "fulfilled" ? lexical.value : [], semantic.status === "fulfilled" ? semantic.value : [], scopes)
+  const topic = plan && (plan.mode === "group" || plan.mode === "participants") && record(memory.groupCapture).enabled !== false
+    ? { groupId: groupKey(e), participants: plan.targetUserIds } : undefined
+  if (!scopes.length || memory.enabled === false) return []
+  const limit = await resolveMemoryRetrievalLimit(e, options.limit)
+  const explicit = options.limit !== undefined
+  // 跨成员搜索沿用用户本轮话题，工具参数不能将问题改成对该成员的其他查询。
+  const rewrite = explicit && (!plan || plan.mode === "speaker")
+  const lexicalQuery = rewrite ? String(query || "") : plan?.lexicalQuery ?? String(query || "")
+  const semanticQuery = rewrite ? lexicalQuery : plan?.semanticQuery ?? lexicalQuery
+  if (!lexicalQuery.trim()) return []
+  const allowVector = options.allowVector === true || (options.allowVector !== false && (plan?.allowVector || explicit))
+  const vectorEnabled = allowVector && Number(retrieval.vectorCandidateLimit) !== 0 && vectorRecall.enabled()
+  const started = Date.now()
+  diagnostics.vectorState = vectorEnabled ? "ok" : allowVector ? "disabled" : "skipped"
+  const [lexical, semantic] = await Promise.allSettled([
+    memoryRepository.search(scopes, lexicalQuery, { topic, limit: options.candidateLimit || retrieval.ftsCandidateLimit || 20 }),
+    vectorEnabled ? vectorRecall.queryMemoryVectors(scopes, semanticQuery, { event: e, topic, diagnostics }) : Promise.resolve([]),
+  ])
+  const words = lexical.status === "fulfilled" ? lexical.value : []
+  const vectors = semantic.status === "fulfilled" ? semantic.value : []
+  if (semantic.status === "rejected") diagnostics.vectorState = "failed"
+  Object.assign(diagnostics, { lexical: words.length, semantic: vectors.length, lexicalFailed: lexical.status === "rejected", rerank: "skipped" })
+
+  // 校验具体记录，不能用某条记录的证据放行该用户的其他事实。
+  async function currentRows(rows: UnknownRecord[]) {
+    const ids = [...new Set(rows.map(row => String(row.id)))]
+    const activeMemory = record(configStore.get().memory)
+    const current = new Map<string, UnknownRecord>()
+    if (!ids.length || activeMemory.enabled === false || (topic && record(activeMemory.groupCapture).enabled === false)) return current
+    for (const row of await memoryRepository.recheck(ids, scopes, topic)) {
+      if (!plan || shareable(row, plan)) current.set(String(row.id), row)
+    }
+    return current
+  }
+  let current = await currentRows([...words, ...vectors])
+  const candidates = fuseMemoryCandidates(words, vectors, current)
   let ranked = candidates
   if (allowVector && retrieval.rerankEnabled === true && String(retrieval.rerankModel || "").trim() && candidates.length > 1) {
-    const result = await rerankCandidates(e, String(query), candidates.map(item => ({ ...item, id: String(item.id), title: "记忆", content: String(item.text || ""), score: Number(item.fusionScore) })), { ...retrieval, rerankTask: "rerank" }, options.signal as AbortSignal | undefined, false, "memory")
+    const result = await rerankCandidates(e, semanticQuery, candidates.map(item => ({ ...item, id: String(item.id), title: "记忆", content: String(item.text || ""), score: Number(item.fusionScore) })), { ...retrieval, rerankTask: "rerank" }, options.signal as AbortSignal | undefined, false, "memory")
     ranked = result.results
+    diagnostics.rerank = result.state
+    current = await currentRows(ranked)
   }
-  // 来源在外部调用期间可能撤回、改写或过期；投给模型前重新检查。
-  const current = new Map((await memoryRepository.getMany(ranked.map(item => String(item.id)))).map(item => [String(item.id), item]))
-  return ranked.filter(item => {
-    const latest = current.get(String(item.id))
-    return latest && latest.text === item.text && fuseMemoryCandidates([latest], [], scopes).length > 0
-  }).slice(0, limit)
+  const valid = ranked.filter(row => matchesCurrent(row, current)).map(row => {
+    const latest = current.get(String(row.id))!
+    return { ...row, ...latest, memberName: latest.member_name }
+  })
+  const results = diverseResults(valid, limit, Boolean(topic || plan?.mode === "comparison" || (plan?.targetUserIds.length || 0) > 1))
+  Object.assign(diagnostics, { fused: candidates.length, invalidated: ranked.length - valid.length, selected: results.length, elapsedMs: Date.now() - started })
+  return results
 }

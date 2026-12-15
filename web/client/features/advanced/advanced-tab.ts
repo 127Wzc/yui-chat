@@ -96,7 +96,7 @@ export const AdvancedTab = {
       captureScheduleMode: config.value.memory?.groupCapture?.consolidation?.schedule?.mode || "interval",
       captureScheduleTime: config.value.memory?.groupCapture?.consolidation?.schedule?.time || "03:00",
       captureScheduleCron: config.value.memory?.groupCapture?.consolidation?.schedule?.cron || "0 3 * * *",
-      captureRetrievalResultLimit: config.value.memory?.retrieval?.resultLimit ?? 3,
+      captureRetrievalResultLimit: config.value.memory?.retrieval?.resultLimit ?? 5,
       capturePromptTokenBudget: config.value.memory?.retrieval?.promptTokenBudget ?? 2000,
       captureEmbeddingModel: config.value.memory?.retrieval?.embeddingModel || "",
       memoryRerankEnabled: config.value.memory?.retrieval?.rerankEnabled === true,
@@ -267,7 +267,7 @@ export const AdvancedTab = {
       modelName: String(captureSummary.value.defaultPolicy.modelName || ""),
       maxTokens: Number(captureSummary.value.defaultPolicy.maxTokens) || 100000,
       minConfidence: Number(captureSummary.value.defaultPolicy.minConfidence ?? 0.7),
-      retrievalResultLimit: Number(captureSummary.value.defaultPolicy.retrievalResultLimit) || 3,
+      retrievalResultLimit: Number(captureSummary.value.defaultPolicy.retrievalResultLimit) || 5,
     } : {
       retentionDays: Number(config.value.memory?.groupCapture?.defaultRetentionDays ?? 30),
       tokenLimit: Number(config.value.memory?.groupCapture?.defaultTokenLimit) || 200000,
@@ -275,7 +275,7 @@ export const AdvancedTab = {
       modelName: String(config.value.memory?.groupCapture?.consolidation?.modelName || ""),
       maxTokens: Number(config.value.memory?.groupCapture?.consolidation?.maxTokens) || 100000,
       minConfidence: Number(config.value.memory?.groupCapture?.consolidation?.minConfidence ?? 0.7),
-      retrievalResultLimit: Number(config.value.memory?.retrieval?.resultLimit) || 3,
+      retrievalResultLimit: Number(config.value.memory?.retrieval?.resultLimit) || 5,
     })
     const defaultReplyModelName = computed(() => String(config.value.modelTasks?.replyer?.modelList?.[0] || config.value.models?.find(model => model.capabilities?.chat !== false)?.name || "").trim())
     const captureModelOptions = computed(() => [
@@ -342,7 +342,7 @@ export const AdvancedTab = {
       next.captureScheduleMode = consolidation.schedule?.mode || "interval"
       next.captureScheduleTime = consolidation.schedule?.time || "03:00"
       next.captureScheduleCron = consolidation.schedule?.cron || "0 3 * * *"
-      next.captureRetrievalResultLimit = Number(config.value.memory?.retrieval?.resultLimit) || 3
+      next.captureRetrievalResultLimit = Number(config.value.memory?.retrieval?.resultLimit) || 5
       next.capturePromptTokenBudget = Number(config.value.memory?.retrieval?.promptTokenBudget) || 2000
       next.captureEmbeddingModel = String(config.value.memory?.retrieval?.embeddingModel || "")
       next.memoryRerankEnabled = config.value.memory?.retrieval?.rerankEnabled === true
@@ -512,7 +512,7 @@ export const AdvancedTab = {
         const confidence = Number(draft.captureMinConfidence)
         const minConfidence = Number.isFinite(confidence) ? Math.min(1, Math.max(0, confidence)) : 0.7
         const maxWindowsPerScan = Math.round(Math.min(64, Math.max(1, Number(draft.captureMaxWindowsPerScan) || 2)))
-        const retrievalResultLimit = Math.round(Math.min(20, Math.max(1, Number(draft.captureRetrievalResultLimit) || 3)))
+        const retrievalResultLimit = Math.round(Math.min(20, Math.max(1, Number(draft.captureRetrievalResultLimit) || 5)))
         const promptTokenBudget = Math.round(Math.min(10000, Math.max(30, Number(draft.capturePromptTokenBudget) || 2000)))
         const promptTemplate = draft.captureUseBuiltInPrompt ? "" : String(draft.capturePromptTemplate || "").trim()
         if (child === "extraction" && !draft.captureUseBuiltInPrompt && !promptTemplate) throw new Error("请填写自定义提示词，或切换为内置默认提示词")
@@ -811,7 +811,7 @@ export const AdvancedTab = {
             <Field v-if="draft.captureScheduleMode === 'time'" label="每天触发时间" type="time" v-model="draft.captureScheduleTime" description="按服务器本地时区执行，例如 03:00。" /> <Field v-if="draft.captureScheduleMode === 'cron'" label="Cron（分 时 日 月 周）" v-model="draft.captureScheduleCron" placeholder="0 3 * * *" description="五段本地 Cron；例如 0 3 * * * = 每天 03:00，*/30 * * * * = 每 30 分钟。" />
           </div>
           <div v-show="activeSubsection === 'recall'" class="settings-stack">
-            <div class="form-grid"><Field label="自动注入记忆条数" type="number" v-model="draft.captureRetrievalResultLimit" description="1–20；默认 3，单群可覆盖。" /> <Field label="记忆提示 Token 预算" type="number" v-model="draft.capturePromptTokenBudget" description="30–10,000；默认 2,000，仅限制日常自动注入。" /></div>
+            <div class="form-grid"><Field label="自动注入记忆条数" type="number" v-model="draft.captureRetrievalResultLimit" description="范围 1–20 条，默认 5 条，可按群覆盖。" /> <Field label="记忆提示 Token 预算" type="number" v-model="draft.capturePromptTokenBudget" description="30–10,000；默认 2,000，仅限制日常自动注入。" /></div>
             <Field label="记忆向量模型" type="select" :options="memoryEmbeddingModelOptions" v-model="draft.captureEmbeddingModel" description="独立选择，与知识库向量模型互不联动；留空只进行本地全文检索。" />
             <p class="muted small">“查询我的全部记忆并总结”使用独立的本人记忆读取与分页，不受日常注入条数限制。</p>
           </div>

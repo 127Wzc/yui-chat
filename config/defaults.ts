@@ -520,7 +520,7 @@ export const defaults = {
     },
     retrieval: {
       // 普通对话融合、重排后的注入条数；显式读取全部个人记忆走独立列表。
-      resultLimit: 3,
+      resultLimit: 5,
       promptTokenBudget: 2000,
       ftsCandidateLimit: 20,
       // 向量召回是增强层：embeddingModel 留空时禁用，只用本地 FTS；

@@ -1,3 +1,4 @@
+import { memoryEligibility, type GroupTopic } from "./eligibility.js"
 import { statusFor } from "./decay.js"
 import { isDerivedMemory, isSingleValueFact } from "./write-policy.js"
 import crypto from "node:crypto"
@@ -37,6 +38,7 @@ interface MemoryScope extends UnknownRecord {
 }
 
 interface RepositoryOptions extends UnknownRecord {
+  topic?: GroupTopic
   limit?: unknown
   includeArchived?: boolean
   includeCold?: boolean
@@ -127,6 +129,18 @@ export function ftsIndexText(value: unknown = ""): string {
 function ftsQuery(value: unknown = ""): string {
   return [...new Set(ftsTokens(value))].map(term => `"${term.replaceAll('"', "")}"`).join(" OR ")
 }
+
+// 每个称呼仅保留最后一次出现。时间相同时按 message_id 排序，避免窗口函数对全部消息排序。
+const senderNames = `SELECT sender_id AS uid, TRIM(sender_name) AS name, MAX(sent_at) AS sent_at,
+    MAX(printf('%020d',sent_at)||message_id) AS last_key
+  FROM group_memory_messages WHERE group_id=? AND sender_id<>'' AND (expires_at=0 OR expires_at>?)
+  GROUP BY sender_id, sender_name`
+
+const latestNames = `SELECT owner_id, alias, seen_at FROM (
+    SELECT uid AS owner_id, name AS alias, sent_at AS seen_at,
+      ROW_NUMBER() OVER (PARTITION BY uid ORDER BY last_key DESC) AS pos
+    FROM (${senderNames}) WHERE name<>''
+  ) WHERE pos=1`
 
 export class MemoryRepository {
   async insert(item: MemoryItem = {}, options: RepositoryOptions = {}): Promise<MemoryItem | null> {
@@ -393,58 +407,66 @@ export class MemoryRepository {
     const key = String(groupId || "").trim()
     if (!key) return []
     const query = String(options.query || "").trim().slice(0, 120)
-    const limit = Math.max(1, Math.min(200, Number(options.limit) || 80))
-    const filter = query ? " AND (member_id LIKE ? OR member_name LIKE ?)" : ""
-    const history=options.includeHistory===true
-    const params = [key, key, ...(history?[]:[Date.now()]), ...(query ? [`%${query}%`, `%${query}%`] : []), limit]
-    const rows = await sqliteClient.all<UnknownRecord>(
-      `SELECT member_id, MAX(member_name) AS member_name, MAX(seen_at) AS last_seen_at,
-        COUNT(DISTINCT NULLIF(memory_id, '')) AS memory_count
-       FROM (
-         SELECT sender_id AS member_id, sender_name AS member_name, sent_at AS seen_at, '' AS memory_id
-         FROM group_memory_messages
-         WHERE group_id=? AND sender_id<>''
-         UNION ALL
-         SELECT owner_id AS member_id, '' AS member_name, updated_at AS seen_at, id AS memory_id
-         FROM memory_items
-         WHERE scope_type='user_group' AND group_id=? AND type NOT IN ('profile','short')
-           AND NOT (type='episode' AND source='interaction')
-           AND ${history?"status<>'deleted'":"status IN ('active','warm','cold') AND (expires_at=0 OR expires_at>?)"}
-           ${options.includeArchived === false ? "AND (status<>'archived' OR validity_reason='pending')" : ""}
-       )
-       WHERE member_id<>''${filter}
-       GROUP BY member_id
-       ORDER BY memory_count DESC, last_seen_at DESC, member_id ASC
-       LIMIT ?`,
-      params,
+    const limit = Math.max(1, Math.min(200, Number(options.limit) || 80)) + (options.lookahead ? 1 : 0)
+    // 先按 QQ 聚合，昵称只决定是否匹配，不能改变计数、当前名或最近活动。
+    const rows = await sqliteClient.all<UnknownRecord>(`
+      WITH search AS (SELECT lower(?) AS needle), messages AS (${senderNames}), facts AS (
+        SELECT owner_id AS uid, COUNT(*) AS total, MAX(updated_at) AS updated
+        FROM memory_items WHERE scope_type='user_group' AND group_id=? AND owner_id<>''
+          AND type NOT IN ('profile','short') AND NOT (type='episode' AND source='interaction')
+          AND ${options.includeHistory === true ? "status<>'deleted'" : "status IN ('active','warm','cold') AND (expires_at=0 OR expires_at>?)"}
+          ${options.includeArchived === false ? "AND (status<>'archived' OR validity_reason='pending')" : ""}
+        GROUP BY owner_id
+      ), people AS (
+        SELECT uid FROM messages UNION SELECT uid FROM facts
+      ), names AS (
+        SELECT uid, name, sent_at AS ts, 1 AS priority, last_key AS tie FROM messages WHERE name<>''
+        UNION ALL
+        SELECT owner_id, TRIM(fact_value), updated_at,
+          CASE fact_key WHEN 'identity.group_card' THEN 0 WHEN 'identity.qq_nickname' THEN 2 ELSE 3 END, id
+        FROM memory_items
+        WHERE ((scope_type='user_group' AND group_id=?) OR (scope_type='user' AND group_id=''))
+          AND fact_key IN ('identity.qq_nickname','identity.group_card','identity.nickname')
+          AND TRIM(fact_value)<>'' AND status IN ('active','warm','cold') AND (expires_at=0 OR expires_at>?)
+      ), ranked AS (
+        SELECT *, ROW_NUMBER() OVER (PARTITION BY uid ORDER BY priority,ts DESC,tie DESC) AS pos,
+          instr(lower(name),needle) AS hit FROM names JOIN people USING(uid) CROSS JOIN search
+      ), matched AS (
+        SELECT uid, MAX(CASE WHEN pos=1 THEN name END) AS current_name,
+          MIN(CASE WHEN hit>0 THEN name END) AS matched_name
+        FROM ranked GROUP BY uid
+      )
+      SELECT uid AS member_id, current_name AS member_name, COALESCE(total,0) AS memory_count,
+        MAX(COALESCE(last_time,0),COALESCE(updated,0)) AS last_seen_at,
+        CASE WHEN instr(lower(current_name),needle)=0 AND instr(uid,needle)=0 THEN matched_name END AS matched_alias
+      FROM people CROSS JOIN search LEFT JOIN facts USING(uid) LEFT JOIN matched USING(uid)
+        LEFT JOIN (SELECT uid,MAX(sent_at) AS last_time FROM messages GROUP BY uid) USING(uid)
+      WHERE instr(uid,needle)>0 OR matched_name IS NOT NULL
+      ORDER BY CASE WHEN needle='' OR uid=needle THEN 0 WHEN lower(current_name)=needle THEN 1
+        WHEN instr(lower(current_name),needle)=1 THEN 2
+        WHEN instr(lower(current_name),needle)>0 OR instr(uid,needle)>0 THEN 3 ELSE 4 END,
+        memory_count DESC, last_seen_at DESC, member_id ASC LIMIT ?`,
+      [query, key, Date.now(), key, ...(options.includeHistory === true ? [] : [Date.now()]), key, Date.now(), limit],
     )
     return rows.map(row => ({
       userId: row.member_id,
       name: row.member_name || "",
+      ...(row.matched_alias ? { matchedAlias: row.matched_alias } : {}),
       lastSeenAt: Number(row.last_seen_at || 0),
       memoryCount: Number(row.memory_count || 0),
     }))
   }
 
   /** 当前群成员可用于文本指代的最新群名片、QQ 昵称和自述别名。 */
-  async listGroupIdentityNames(groupId: unknown, limit: unknown = 500): Promise<UnknownRecord[]> {
+  async listGroupIdentityNames(groupId: unknown, limit: unknown = 500, query = ""): Promise<UnknownRecord[]> {
     const key = String(groupId || "").trim()
     if (!key) return []
     const rows = await sqliteClient.all<UnknownRecord>(
-      `WITH latest_group_names AS (
-         SELECT sender_id AS owner_id, sender_name AS alias, sent_at AS seen_at
-         FROM (
-           SELECT sender_id, sender_name, sent_at,
-             ROW_NUMBER() OVER (PARTITION BY sender_id ORDER BY sent_at DESC, message_id DESC) AS owner_rank
-           FROM group_memory_messages
-           WHERE group_id=? AND sender_id<>'' AND sender_name<>''
-         )
-         WHERE owner_rank=1
-       ), group_members AS (
+      `WITH latest_group_names AS (${latestNames}), group_members AS (
          SELECT owner_id FROM latest_group_names
          UNION
          SELECT owner_id FROM memory_items
-         WHERE scope_type='user_group' AND group_id=? AND status IN ('active','warm','cold')
+         WHERE scope_type='user_group' AND group_id=? AND status IN ('active','warm','cold') AND (expires_at=0 OR expires_at>?)
        ), identity_names AS (
          SELECT m.owner_id, m.fact_value AS alias, m.updated_at AS seen_at
          FROM memory_items m
@@ -460,28 +482,37 @@ export class MemoryRepository {
          UNION ALL
          SELECT owner_id, alias, seen_at FROM identity_names
        )
-       WHERE owner_id<>'' AND TRIM(alias)<>''
+       WHERE owner_id<>'' AND TRIM(alias)<>'' ${query ? 'AND instr(lower(?),lower(TRIM(alias)))>0' : ''}
        GROUP BY owner_id, alias
        ORDER BY seen_at DESC
-       LIMIT ?`,
-      [key, key, Date.now(), key, Math.max(1, Math.min(1000, Number(limit) || 500))],
+       ${query ? "" : "LIMIT ?"}`,
+      [key, Date.now(), key, Date.now(), Date.now(), key, query || Math.max(1, Math.min(1000, Number(limit) || 500))],
     )
     return rows.map(row => ({ ownerId: String(row.owner_id || ""), alias: String(row.alias || "").trim() })).filter(row => row.ownerId && row.alias)
   }
 
+  async recheck(ids: string[], scopes: MemoryScope[], topic?: GroupTopic): Promise<MemoryItem[]> {
+    const { sql, params } = memoryEligibility(scopes, topic)
+    const rows = await sqliteClient.all<MemoryItem>(
+      `SELECT m.*${topic ? ", n.alias AS member_name" : ""} FROM memory_items m
+       ${topic ? `LEFT JOIN (${latestNames}) n ON n.owner_id=m.owner_id` : ""}
+       WHERE m.id IN (SELECT value FROM json_each(?)) AND ${sql}`,
+      [...(topic ? [topic.groupId, Date.now()] : []), JSON.stringify(ids), ...params])
+    return rows.map(row => ({ ...row, tags: parse(row.tags_json) }))
+  }
+
   async search(scopes: MemoryScope[] = [], query: unknown = "", options: RepositoryOptions = {}): Promise<MemoryItem[]> {
     if (!scopes.length || !String(query).trim()) return []
-    const conditions = scopes.map(() => "(m.scope_type=? AND m.owner_id=? AND m.group_id=?)").join(" OR ")
-    const params = scopes.flatMap(scope => [scope.scopeType, scope.ownerId, scope.groupId || ""])
-    const match = ftsQuery(query)
+    const { sql, params } = memoryEligibility(scopes, options.topic)
+    const needle = String(query).trim().slice(0, 512)
+    const match = ftsQuery(needle)
     if (!match) return []
     let rows: MemoryItem[] = []
     try {
-      rows = await sqliteClient.all<MemoryItem>(`SELECT m.*, -bm25(memory_fts) AS score FROM memory_fts JOIN memory_items m ON m.id=memory_fts.memory_id WHERE memory_fts MATCH ? AND (${conditions}) AND m.status IN ('active','warm','cold') AND (m.expires_at = 0 OR m.expires_at > ?) ORDER BY bm25(memory_fts) LIMIT ?`, [match, ...params, Date.now(), Math.max(1, Number(options.limit) || 20)])
-    } catch { /* Unicode FTS 的分词差异不应阻断本地 LIKE 降级。 */ }
+      rows = await sqliteClient.all<MemoryItem>(`SELECT m.*, -bm25(memory_fts) AS score FROM memory_fts JOIN memory_items m ON m.id=memory_fts.memory_id WHERE memory_fts MATCH ? AND ${sql} ORDER BY bm25(memory_fts) LIMIT ?`, [match, ...params, Math.max(1, Number(options.limit) || 20)])
+    } catch { /* 分词失败时降级为字面子串匹配。 */ }
     if (!rows.length) {
-      const like = `%${String(query).trim().slice(0, 200)}%`
-      rows = await sqliteClient.all<MemoryItem>(`SELECT m.*, 0.1 AS score FROM memory_items m WHERE (${conditions}) AND m.status IN ('active','warm','cold') AND (m.expires_at = 0 OR m.expires_at > ?) AND m.text LIKE ? ORDER BY m.importance DESC, m.updated_at DESC LIMIT ?`, [...params, Date.now(), like, Math.max(1, Number(options.limit) || 20)])
+      rows = await sqliteClient.all<MemoryItem>(`SELECT m.*, 0.1 AS score FROM memory_items m WHERE ${sql} AND instr(lower(m.text),lower(?))>0 ORDER BY m.importance DESC, m.updated_at DESC LIMIT ?`, [...params, needle, Math.max(1, Number(options.limit) || 20)])
     }
     return rows.map(row => ({ ...row, tags: parse(row.tags_json) }))
   }

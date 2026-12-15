@@ -744,6 +744,42 @@ try {
     filterView.memberScope = "portrait"
     await settle()
     assert(/\sdisabled(?:[\s=>])/.test(await renderFilter()), "memory archive filtering is disabled in the portrait view so it cannot discard portrait drafts")
+    filterView.memberScope = "user_group"
+    await settle()
+    const waiting = []
+    global.fetch = async url => new Promise(resolve => waiting.push({ url, respond: workspace => resolve({ ok: true, json: async () => ({ ok: true, workspace }) }) }))
+    const pending = filterView.loadGroupWorkspace({ silent: true })
+    filterView.memberQuery = "小"
+    waiting.shift().respond({ members: [{ userId: "old" }] })
+    await pending
+    assert.equal(filterView.members[0].userId, "filter-member", "changing search invalidates the earlier call before debounce fires")
+    const search = filterView.loadGroupWorkspace({ silent: true })
+    const result = { userId: "second", name: "阿白", matchedAlias: "小白", memoryCount: 2 }
+    waiting.shift().respond({ members: [result, { userId: "third", name: "小安" }] })
+    await search
+    assert.equal(filterView.selectedMember, null)
+    assert.equal(filterView.memberWorkspace, null)
+    assert((await renderWorkspace()).includes("曾用名命中 · 小白"))
+    filterView.memberScope = "user_group"
+    await settle()
+    const loadA = filterView.selectMember(result)
+    assert.equal(filterView.memberWorkspace, null, "old detail cannot appear under a new heading")
+    const loadB = filterView.selectMember({ userId: "third", name: "小安" })
+    const [requestA, requestB] = waiting.splice(0, 2)
+    requestB.respond({ userId: "third" })
+    await loadB
+    requestA.respond({ userId: "second" })
+    await loadA
+    assert.equal(filterView.memberWorkspace.userId, "third")
+    const keep = filterView.loadGroupWorkspace({ silent: true })
+    filterView.showProfileDrawer = true
+    waiting.shift().respond({ members: [] })
+    await keep
+    assert.equal(filterView.memberOutsideFilter, true)
+    assert.equal(filterView.selectedMember.userId, "third")
+    filterView.showProfileDrawer = false
+    await settle()
+    assert.equal(filterView.selectedMember, null)
   } finally {
     filterApp.unmount()
     global.fetch = originalClientFetch

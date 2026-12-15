@@ -30,6 +30,153 @@ try {
   await configStore.load()
   await sqliteClient.init(defaults)
   await configStore.attachRuntimeConfigRepository(new SqliteRuntimeConfigRepository(sqliteClient))
+  // 全部使用构造的群消息和真实 SQLite，专门检查进入请求的事实，而非仅检查回复措辞。
+  {
+    const { resolveMemoryRecallPlan } = await import("../output/runtime/memory/retrieval.js")
+    const { recentContextStore } = await import("../output/runtime/core/chat/recent-context.js")
+    const { buildMemoryPrompt } = await import("../output/runtime/memory/prompt.js")
+    const group = "recall-test"
+    const a = "60001", b = "60002", c = "60003"
+    const e = { user_id: a, group_id: group, isGroup: true, self_id: "60000" }
+    const at = { ...e, message: [{ type: "at", data: { qq: b } }] }
+    const time = Date.now()
+    const message = async (user, name, body, index) => {
+      const id = `context-${index}`
+      await sqliteClient.run("INSERT INTO group_memory_messages(id,group_id,message_id,sender_id,sender_name,sent_at,text_content,content_hash) VALUES(?,?,?,?,?,?,?,?)",
+        [id, group, id, user, name, time + index, body, id])
+      return { sourceType: `group-message:${group}`, sourceEventId: id, messageId: id }
+    }
+    const pref = (ownerId, text, source, global = false) => memoryRepository.insert({
+      scopeType: global ? "user" : "user_group", groupId: global ? "" : group, ownerId, text, factKey: "preference.food", source: "group-window:fixture",
+    }, { evidence: source ? [source] : [] })
+    await sqliteClient.run("INSERT INTO group_memory_policies(group_id,enabled,created_at,updated_at) VALUES(?,1,?,?)", [group,time,time])
+    await message(b, "小白", "旧名", 1)
+    await message(c, "小白", "旧名", 2)
+    await pref(a, "用户不能吃辣", await message(a, "小明", "我不能吃辣", 3))
+    const source = await message(b, "阿白", "我能吃辣", 4)
+    await pref(b, "用户能吃辣", source)
+    await pref(b, "用户喜欢咖啡", await message(b, "阿白", "我喜欢咖啡", 5), true)
+    await pref(b, "用户今天想吃清淡点", null)
+    await pref(c, "用户能吃辣", null, true)
+    await pref(c, "用户喜欢香菜", await message(c, "小安", "我喜欢香菜", 6))
+    const members = async memberQuery => (await sqliteMemoryStore.getGroupWorkspace(group, { memberQuery })).members
+    const byName = await members("小白")
+    assert.deepEqual(byName.map(row => [row.name, row.memoryCount, row.matchedAlias]), [["阿白",2,"小白"],["小安",1,"小白"]])
+    assert.equal((await members("小")).find(row => row.userId === b).memoryCount, 2)
+    assert.deepEqual(await members("%"), [])
+    assert.deepEqual(await members("_"), [])
+    assert.equal((await members(b))[0].name, "阿白")
+    assert.equal((await sqliteMemoryStore.getGroupWorkspace(group, { memberLimit: 1 })).hasMore, true)
+    const query = async (event, prompt, context = {}) => {
+      const recall = { ...context, diagnostics: {} }
+      const content = await sqliteMemoryStore.buildPrompt(event, prompt, recall)
+      return { ...recall, content }
+    }
+    for (const [event, prompt] of [[at, "能吃辣吗"], [e, "阿白能吃辣吗"], [e, "阿白喜欢吃辣吗"]]) {
+      const result = await query(event, prompt)
+      assert.deepEqual(result.plan.targetUserIds, [b])
+      assert.match(result.content, /用户能吃辣/)
+      assert(!result.content.includes(a))
+      assert(!JSON.stringify(result.diagnostics).includes(b))
+    }
+    const literal = { ...e, msg: `[CQ:at,qq=${b}] 能吃辣吗`, message: [{ type: "text", text: `[CQ:at,qq=${b}] 能吃辣吗` }] }
+    assert.deepEqual((await resolveMemoryRecallPlan(literal, "能吃辣吗")).targetUserIds, [])
+    for (const prompt of ["你看我能吃辣吗", "今天天气怎么样", "明天下雨吗", "？", ""]) {
+      assert.deepEqual((await resolveMemoryRecallPlan(at, prompt, { messages: [{ id: "old", text: "阿白能吃辣吗", author: c }] })).targetUserIds, [], prompt)
+    }
+    const first = { id: "one", text: "火锅能吃多辣", author: a }
+    const second = { id: "two", text: "算我一个", author: b, replyTo: "one" }
+    const batch = async (prompts, mode, ids, ctx = {}, event = e) => {
+      for (const prompt of prompts) {
+        const plan = await resolveMemoryRecallPlan(event, prompt, ctx)
+        assert.equal(plan.mode, mode, prompt)
+        assert.deepEqual(plan.targetUserIds, ids, prompt)
+        if (mode !== "speaker" && mode !== "comparison") assert(!plan.scopes.some(scope => scope.ownerId === a), prompt)
+      }
+    }
+    await batch(["阿白能吃辣吗", "阿白会做饭吗", "阿白想要什么", "给阿白点什么", "阿白以前说过啥", "阿白有忌口吗", "阿白最喜欢谁", "阿白适合玩什么", "阿白要不要参加", "阿白有什么偏好", "阿白怎么选", "阿白能不能喝咖啡"], "target", [b])
+    await batch(["他呢", "那他呢？", "那她呢", "他怎么样", "你怎么看", "你觉得呢", "你觉得怎么样", "怎么样", "那行吗", "他点啥", "那他点什么", "那他能行吗"], "target", [b], { messages: [first, second], quote: second })
+    await batch(["大家能吃辣吗", "大家有没有忌口", "大家要吃什么", "大家要喝什么", "大家想吃什么", "咱们怎么选", "我们点什么", "一起买什么", "大伙喜欢啥", "各位想要什么", "聚餐怎么安排", "组队玩什么"], "participants", [b], { messages: [second, { id: "third", author: c, text: "我也去" }, { id: "last", author: c, text: "我不去了" }] })
+    await batch(["群里谁能吃辣", "群内谁喜欢桌游", "本群谁玩这个", "咱群谁爱打球", "大家谁喝咖啡", "群里有人喜欢茶吗", "群里哪些人能吃辣", "群里哪位会画画", "谁喜欢读书", "有没有人能吃辣", "群里谁说过自己喜欢辣", "有谁想去爬山"], "group", [])
+    await batch(["我能吃辣吗", "我喜欢什么", "你觉得我适合吃什么", "我想要什么", "帮我选一个", "给我推荐一款游戏", "我有没有忌口", "我之前说过什么", "快看", "过来看看这个", "在吗", "你好"], "speaker", [], {}, at)
+    const follow = await query(e, "那他呢", { messages: [first, second], quote: second })
+    assert.equal(follow.plan.targetSource, "reply")
+    assert.match(follow.content, /用户能吃辣/)
+    const tool = new MemoryManageTool()
+    for (const q of ["喜欢吃辣吗", "吃辣"]) {
+      const output = await tool.execute({ action: "search", query: q }, { e, prompt: "那他呢", memoryPlan: follow.plan })
+      assert(output.includes(b) && !output.includes(a))
+    }
+    for (const context of [{ e: { ...e, group_id: "elsewhere" }, prompt: "那他呢" }, { e: { ...e, user_id: c }, prompt: "那他呢" }, { e, prompt: "我能吃辣吗" }]) {
+      const output = await tool.execute({ action: "search", query: "吃辣" }, { ...context, memoryPlan: follow.plan })
+      assert(!output.includes(b), "不能跨群、跨人或跨问题复用检索目标")
+    }
+    const self = await tool.execute({ action: "search", query: "阿白喜欢吃辣吗" }, { e, prompt: "我能吃辣吗" })
+    assert(!self.includes(b))
+    assert.equal((await query(e, "那他呢")).plan.mode, "unresolved")
+    const order = { id: "order", author: b, text: "我要特辣的" }
+    const implicit = await query(e, "你觉得他能行吗", { messages: [{ id: "dinner", author: a, text: "今晚一起去吃火锅吧" }, order] })
+    assert.deepEqual(implicit.plan.targetUserIds, [b])
+    assert.match(implicit.content, /用户能吃辣/)
+    const competing = await query(e, "你觉得他能行吗", { messages: [order, { id: "another", author: c, text: "我想吃凉的" }] })
+    assert.equal(competing.plan.mode, "unresolved")
+    const ask = { id: "three", text: "阿白能吃辣吗", author: c }
+    assert.match((await query(e, "你觉得呢", { messages: [ask] })).content, /用户能吃辣/)
+    assert.equal((await query(e, "你觉得呢", { messages: [first, ask] })).plan.mode, "unresolved")
+    assert.equal((await query(e, "给我推荐一台显示器", { messages: [ask] })).plan.semanticQuery, "给我推荐一台显示器")
+    const compare = await query(e, "我和阿白谁能吃辣")
+    assert(compare.content.includes(a) && compare.content.includes(b))
+    const party = await query(e, "大家能吃辣吗", { messages: [second, { id: "four", author: c, text: "菜单给你们" }] })
+    assert.deepEqual(party.plan.targetUserIds, [b])
+    assert.match(party.content, /用户能吃辣/)
+    for (const q of ["群里谁能吃辣", "群里谁说过自己能吃辣", "群里谁喜欢咖啡？"]) {
+      const result = await query(e, q)
+      assert.equal(result.plan.mode, "group", q)
+      assert(result.content.includes(b) && result.content.includes("阿白") && !result.content.includes(a) && !result.content.includes(c), q)
+    }
+    await memoryRepository.insert({ scopeType: "user", ownerId: b, text: "用户说过自己有痔疮，不能吃辣", factKey: "health.history" })
+    await memoryRepository.insert({ scopeType: "user", ownerId: b, text: "私聊提过吃辣", type: "episode" })
+    await memoryRepository.insert({ scopeType: "user", ownerId: b, text: "私聊提过吃辣的约定", source: "explicit-user" })
+    for (const prompt of ["阿白说过自己有痔疮吗", "阿白能吃辣吗", "我和阿白谁能吃辣"]) {
+      assert.doesNotMatch((await query(e, prompt)).content, /痔疮|私聊/)
+    }
+    const thirdParty = await tool.execute({ action: "search", query: "痔疮" }, { e, prompt: "阿白能吃辣吗" })
+    assert.match(thirdParty, /用户能吃辣/)
+    assert.doesNotMatch(thirdParty, /痔疮|私聊/)
+    assert.match((await query({ user_id: b }, "我说过自己有痔疮吗")).content, /痔疮/)
+    await sqliteClient.run("UPDATE group_memory_messages SET expires_at=1 WHERE id=?", [source.sourceEventId])
+    assert(!(await query(e, "群里谁能吃辣")).content.includes(b))
+    await sqliteClient.run("UPDATE group_memory_policies SET enabled=0 WHERE group_id=?", [group])
+    assert(!(await query(e, "群里谁喜欢咖啡")).content.includes(b))
+    const noTarget = await query(e, "小安喜欢咖啡吗")
+    assert(!noTarget.content.includes(a) && !noTarget.content.includes(b))
+    await message(c, "阿白", "同名", 7)
+    assert.equal((await query(e, "阿白能吃辣吗")).plan.mode, "unresolved")
+    const scope = { scopeType: "user", ownerId: a, groupId: "" }
+    for (let i=0; i<23; i++) await memoryRepository.insert({ ...scope, type: "episode", source: "interaction", text: `奶茶 ${i}` })
+    await memoryRepository.insert({ ...scope, text: "用户平时喜欢香芋口味的奶茶" })
+    assert.match((await query(e, "我喜欢什么奶茶")).content, /香芋/)
+    const tiny = buildMemoryPrompt({ memories: [{ text: "很长的".repeat(90) + "不喝奶茶" }], tokenBudget: 60 })
+    assert.equal(tiny, "", "never cut off a condition or negation")
+    recentContextStore.clear()
+    for (const row of [first, second]) {
+      assert(recentContextStore.record({ ...e, message_id: row.id, user_id: row.author, msg: row.text, reply_id: row.replyTo }))
+    }
+    const recall = {}
+    recentContextStore.buildReference({ ...e, reply_id: "two" }, "那他呢", { recall, maxTokens: 1200 })
+    assert.equal(recall.quote?.author, b)
+    assert.match((await query(e, "那他呢", recall)).content, /用户能吃辣/)
+    recentContextStore.clear()
+    // 第六条仍能提供话题，更早的另一个问题不能造成歧义。
+    for (const [i, msg] of ["有人喝茶吗", "火锅能吃多辣", "算我一个", "好啊", "等下", "马上到", "来了"].entries()) {
+      assert(recentContextStore.record({ ...e, message_id: String(i), user_id: i === 2 ? b : a, msg }))
+    }
+    const window = {}
+    recentContextStore.buildReference({ ...e, reply_id: "2" }, "那他呢", { recall: window, maxTokens: 1200 })
+    assert.deepEqual(window.messages.map(row => row.id), ["1", "2", "3", "4", "5", "6"])
+    assert.match((await query(e, "那他呢", window)).content, /用户能吃辣/)
+    recentContextStore.clear()
+  }
   const event = { user_id: "caller", isGroup: true, group_id: "current" }
   const scopes = [{ scopeType: "user", ownerId: "caller", groupId: "" }]
   const now = Date.now()
@@ -122,7 +269,9 @@ try {
     memoryRepository.search = async () => lexical
     assert.equal((await retrieveMemory(event, "我以前喜欢什么", { scopes, allowVector: true }))[0].id, ordered[1].id)
     assert.equal(vectorCalls, 1, "vector route must run even when FTS already meets the configured count")
-    assert.equal((await retrieveMemory(event, "咖啡", { scopes, allowVector: false })).length, 3)
+    memoryRepository.search = async () => memoryRepository.getMany(own.slice(0, 6).map(item => item.id))
+    assert.equal((await retrieveMemory(event, "咖啡", { scopes, allowVector: false })).length, 5)
+    memoryRepository.search = async () => lexical
     assert.equal(vectorCalls, 1, "ordinary unrelated chat must not incur embedding")
     await configStore.update(config => { config.memory.retrieval.resultLimit = 2; config.memory.injectProfile = false })
     const prompt = await sqliteMemoryStore.buildPrompt(event, "我的咖啡喜好")
@@ -196,11 +345,19 @@ try {
   global.localStorage = { getItem() { return null } }
   const { createSSRApp, compile } = await import("vue")
   const { renderToString } = await import("vue/server-renderer")
+  const { LogContextView } = await import("../output/runtime/web/client/features/logs/log-context-display.js")
+  const logged = { mode: "target", targetSource: "reply", targets: 1, contextMessages: 2, lexical: 2, semantic: 0, vectorState: "disabled",
+    fused: 2, rerank: "skipped", invalidated: 0, injected: 2, selected: 2, elapsedMs: 5, retained: true }
+  const snapshot = { request: { metadata: { memoryRecall: logged } }, messages: [] }
+  const logApp = createSSRApp(LogContextView, { snapshot })
+  const { components } = await import("../output/runtime/web/client/ui/components.js")
+  for (const [name, component] of Object.entries(components)) logApp.component(name, component)
+  const logHtml = await renderToString(logApp)
+  assert(logHtml.includes("指定成员") && logHtml.includes("引用") && logHtml.includes("注入 2 条"))
   const advancedUrl = new URL("../output/runtime/web/client/features/advanced/advanced-tab.js", import.meta.url)
   const storeImport = (await fs.readFile(advancedUrl, "utf8")).match(/from "([^"]*app\/store\/store\.js[^"]*)"/)[1]
   const { store: clientStore } = await import(new URL(storeImport, advancedUrl))
   const { AdvancedTab } = await import("../output/runtime/web/client/features/advanced/advanced-tab.js")
-  const { components } = await import("../output/runtime/web/client/ui/components.js")
   const templateErrors = []
   compile(AdvancedTab.template, { onError: error => templateErrors.push(error.message), onWarn() {} })
   assert.deepEqual(templateErrors, [])

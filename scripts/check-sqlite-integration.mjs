@@ -94,7 +94,8 @@ try {
   assert.equal((await sqliteClient.get("SELECT source_type FROM memory_evidence WHERE memory_id=?", [fact.id]))?.source_type, "explicit-user", "memory evidence must retain only the source reference")
 
   await groupCaptureStore.init()
-  assert.equal(await resolveMemoryRetrievalLimit({ isGroup: false, user_id: "baseline-user" }), 3, "global automatic memory retrieval default should be three results")
+  assert.equal(await resolveMemoryRetrievalLimit({ isGroup: false, user_id: "baseline-user" }), 5, "global automatic memory retrieval default should be five results")
+  assert.equal(await resolveMemoryRetrievalLimit(event), 5, "groups without an override inherit the global limit")
   await groupCaptureStore.setPolicy("group", event.group_id, { enabled: true, overrides: { retrievalResultLimit: true }, retrievalResultLimit: 2 })
   assert.equal((await groupCaptureStore.listPolicies({ includeMessageStats: false })).find(policy => policy.scopeId === event.group_id)?.retrievalResultLimit, 2, "group memory policy should expose its retrieval result limit override")
   assert.equal(await resolveMemoryRetrievalLimit(event), 2, "automatic memory retrieval should apply the group override")

@@ -56,12 +56,14 @@ export const MemoryManageWorkspace = {
             <div class="memory-section-head"><div><h2>群成员</h2><p>显示有记忆或已采集发言的成员，默认按记忆块数排列。</p></div></div>
             <SearchInput v-model="view.memberQuery" placeholder="搜索成员 QQ 或昵称" />
             <div class="group-member-rows">
-              <button v-for="member in view.members" :key="member.userId" class="group-member-row" :class="{ active: view.selectedMember?.userId === member.userId }" type="button" @click="view.selectMember(member)"><span class="memory-target-icon"><Icon name="bot" :size="15" /></span><span class="group-member-copy"><strong>{{ member.name || '用户 ' + member.userId }}</strong><small>QQ {{ member.userId }}</small></span><span v-if="member.memoryCount" class="badge">{{ member.memoryCount }}</span></button>
+              <button v-for="member in view.members" :key="member.userId" class="group-member-row" :class="{ active: view.selectedMember?.userId === member.userId }" type="button" @click="view.selectMember(member)"><span class="memory-target-icon"><Icon name="bot" :size="15" /></span><span class="group-member-copy"><strong>{{ member.name || '用户 ' + member.userId }}</strong><small>QQ {{ member.userId }}</small><small v-if="member.matchedAlias" :title="member.matchedAlias">曾用名命中 · {{ member.matchedAlias }}</small></span><span v-if="member.memoryCount" class="badge">{{ member.memoryCount }}</span></button>
+              <EmptyHint v-if="view.groupWorkspace.hasMore" text="仅显示前 100 位，请缩小搜索范围。" />
               <EmptyHint v-if="!view.members.length" text="暂无匹配成员。" />
             </div>
           </aside>
 
           <section v-if="view.selectedMember && view.memberWorkspace" class="member-memory-panel">
+            <p v-if="view.memberOutsideFilter" class="muted">当前编辑的成员不在筛选结果中。</p>
             <header class="member-memory-head"><div><h2>{{ view.selectedMemberName }}</h2><p>{{ view.memberScope === 'portrait' ? '结合本群发言和有效记忆生成，各类型每人每群每月一次。' : (view.memberScope === 'user_group' ? '展示本群个人记忆，有效记忆仅在当前群召回' : '展示全局个人记忆，有效记忆可跨群召回') + '；归档历史可勾选查看；热度随时间降低，长期事实仍可查询，到期另行标记。' }}</p></div><div v-if="view.memberScope !== 'portrait'" class="row"><MemoryMaintenanceDialog :group-id="view.selectedGroupId" :user-id="view.selectedMember.userId" :name="view.selectedMemberName" @submitted="view.openMaintenanceTasks" /><UiButton variant="outline" small icon="bot" @click="view.openProfileEditor">编辑画像</UiButton><UiButton variant="primary" small icon="plus" @click="view.openMemoryEditor(null, view.targetForMember())">添加记忆</UiButton></div></header>
             <SegmentedControl class="member-memory-tabs" label="成员记忆范围" v-model="view.memberScope"
               :options="[{value:'user_group', label:'本群记忆', count:view.memberWorkspace.groupMemory.total}, {value:'user', label:'全局记忆', count:view.memberWorkspace.globalMemory.total}, {value:'portrait', label:'聊天画像'}]" />

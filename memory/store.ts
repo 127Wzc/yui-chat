@@ -1,3 +1,4 @@
+import type { RecallContext, MemoryRecallPlan } from "./recall-plan.js"
 import { sqliteMemoryStore } from "./sqlite-store.js"
 import type { UnknownRecord } from "../core/message/types.js"
 import type { MemoryImageRead, MemoryImageSelection } from "./image-request.js"
@@ -19,14 +20,14 @@ export interface MemoryStoreContract extends MemoryBackend {
   setProfile(userId: unknown, profile: unknown, options?: UnknownRecord): Promise<UnknownRecord>
   updateMemory(userId: unknown, memoryId: unknown, patch: UnknownRecord): Promise<UnknownRecord>
   addFact(event: unknown, text: unknown, options?: UnknownRecord): Promise<UnknownRecord>
-  search(event: unknown, query: unknown, limit?: unknown): Promise<UnknownRecord[]>
+  search(event: unknown, query: unknown, limit?: unknown, request?: { prompt: unknown; plan?: MemoryRecallPlan }): Promise<UnknownRecord[]>
   listOwnMemories(event: unknown): Promise<{ items: UnknownRecord[]; complete: boolean; warning?: string }>
   listImageMemories(event: unknown, selection: MemoryImageSelection): Promise<MemoryImageRead>
   listMemories(event: unknown, options?: UnknownRecord): Promise<UnknownRecord[]>
   getProfile(event: unknown): Promise<{ userId: string; profile: UnknownRecord; facts: UnknownRecord[]; updatedAt?: unknown }>
   updateProfile(event: unknown, patch: UnknownRecord): Promise<{ userId: string; profile: UnknownRecord; facts?: UnknownRecord[]; updatedAt?: unknown }>
   forgetMemory(event: unknown, memoryId: unknown): Promise<UnknownRecord>
-  buildPrompt(event: unknown, prompt: unknown): Promise<string>
+  buildPrompt(event: unknown, prompt: unknown, recall?: RecallContext): Promise<string>
   flush(): Promise<unknown>
   stats(): UnknownRecord
 }

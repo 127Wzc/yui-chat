@@ -21,6 +21,14 @@ export interface ContextSnapshot extends UnknownRecord {
   request?: UnknownRecord
 }
 
+const recallLabels: Record<string, string> = {
+  speaker: "本人", target: "指定成员", comparison: "成员比较", group: "群内找人", participants: "共同参与", unresolved: "未确定",
+  self: "本人", mention: "真实提及", name: "群内称呼", reply: "引用", context: "群聊语境", ambiguous: "指代不清", topic: "话题",
+  applied: "已应用", cached: "缓存", failed_fallback: "失败后降级", input_budget: "输入预算不足",
+  ok: "已查询", skipped: "跳过", disabled: "未启用", failed: "失败", short: "文本过短", unavailable: "不可用",
+  "no-index": "索引未就绪", empty: "没有候选", "large-group": "候选过多", budget: "预算不足",
+}
+
 const sources: Record<string, { label: string; icon: string; tone: string }> = {
   "system-context": { label: "系统上下文", icon: "sliders", tone: "system" },
   "step-instruction": { label: "步骤指令", icon: "list", tone: "system" },
@@ -74,7 +82,9 @@ function messageBody(value: unknown): string {
 }
 
 export function buildContextDisplay(snapshot: ContextSnapshot | null | undefined) {
-  const metadata = asRecord(asRecord(asRecord(snapshot?.request).metadata).context)
+  const requestMetadata = asRecord(asRecord(snapshot?.request).metadata)
+  const metadata = asRecord(requestMetadata.context)
+  const recall = asRecord(requestMetadata.memoryRecall)
   const items = Array.isArray(metadata.items) ? metadata.items.map(item => asRecord<ContextItem>(item)) : []
   const sections = Array.isArray(metadata.sections) ? metadata.sections.map(item => asRecord<ContextSection>(item)) : []
   const itemByIndex = new Map(items.map(item => [Number(item.index), item]))
@@ -126,7 +136,7 @@ export function buildContextDisplay(snapshot: ContextSnapshot | null | undefined
     chars: entries.reduce((sum, item) => sum + item.chars, 0),
     tokens: entries.reduce((sum, item) => sum + item.tokens, 0), unavailable: false,
   })
-  return { messages, groups, hasSources: sections.length > 0 || items.some(item => item.source) }
+  return { messages, groups, recall, hasSources: sections.length > 0 || items.some(item => item.source) }
 }
 
 export const LogContextView = {
@@ -140,6 +150,9 @@ export const LogContextView = {
     const display = computed(() => buildContextDisplay(props.snapshot))
     return {
       view, display, sourceStyle, displayText, renderRichContent,
+      recallLabel(value: unknown) {
+        return recallLabels[String(value)] || String(value || "—")
+      },
       developerMode: computed(() => props.developerMode),
       number: (value: unknown) => Number(value || 0).toLocaleString("zh-CN"),
       references: (indexes: number[]) => indexes.map(index => `#${index + 1}`).join("、"),
@@ -153,6 +166,14 @@ export const LogContextView = {
         <SegmentedControl class="logs-context-switch" label="上下文展示方式" v-model="view"
           :options="[{ value: 'messages', label: '按消息顺序' }, { value: 'sources', label: '按来源' }]" />
       </div>
+      <p v-if="display.recall.mode" class="logs-context-note">
+        记忆召回 · {{ recallLabel(display.recall.mode) }}（{{ recallLabel(display.recall.targetSource) }}） · 目标 {{ display.recall.targets }} 人 · 语境 {{ display.recall.contextMessages }} 条
+        <template v-if="display.recall.fused != null">
+          · 全文 {{ display.recall.lexicalFailed ? '失败' : display.recall.lexical }} · 向量 {{ display.recall.semantic }}（{{ recallLabel(display.recall.vectorState) }}）
+          · 融合 {{ display.recall.fused }} · 重排 {{ recallLabel(display.recall.rerank) }} · 失效 {{ display.recall.invalidated }}
+          · 入选 {{ display.recall.selected }} · 注入 {{ display.recall.retained ? display.recall.injected : 0 }} 条 · {{ display.recall.elapsedMs }} ms
+        </template>
+      </p>
       <p v-if="display.messages.length && !display.hasSources" class="logs-context-note">此日志未记录来源分类，以下按消息展示，不推断注入类型。</p>
       <div v-if="view === 'sources'" class="logs-prompt-list">
         <details v-for="group in display.groups" :key="group.id" class="logs-prompt-card" :data-tone="sourceStyle(group.source).tone" :open="group.source === 'current'">

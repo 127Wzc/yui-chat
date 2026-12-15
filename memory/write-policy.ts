@@ -39,7 +39,7 @@ function isPaymentCard(value: unknown = ""): boolean {
   return sum > 0 && sum % 10 === 0
 }
 
-/** 仅保留旧画像的资料指纹算法；当前记忆写入不使用敏感内容筛查。 */
+/** 用于画像资料指纹和跨成员召回筛查，不限制本人记忆写入。 */
 export function containsSensitiveMemoryData(value: unknown = ""): boolean {
   const text = String(value || "")
   if (sensitiveKeyword.test(text) || containsMobileNumber(text) || oneTimeCode.test(text) || identityNumber.test(text) || preciseAddress.test(text)) return true
