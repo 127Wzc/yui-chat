@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto"
+import { setTimeout as delay } from "node:timers/promises"
 import { fetchWithTimeout } from "../../core/network/fetch-timeout.js"
+import { hostRuntime } from "../../core/runtime/host-runtime.js"
 import type { ToolExecutionContext } from "../support/tool-contract.js"
 
 type RecordValue = Record<string, unknown>
@@ -7,6 +9,51 @@ function record(value: unknown): RecordValue {
   return value && typeof value === "object" && !Array.isArray(value) ? value as RecordValue : {}
 }
 function text(value: unknown): string { return String(value ?? "").replace(/<\/?em>/gi, "").trim() }
+
+async function searchMusic(keyword: string, signal?: AbortSignal): Promise<RecordValue> {
+  for (let attempt = 1; ; attempt++) {
+    signal?.throwIfAborted()
+    let httpStatus: number | undefined
+    let code: unknown
+    let searchCode: unknown
+    try {
+      const data = record(await fetchWithTimeout("https://u.y.qq.com/cgi-bin/musicu.fcg", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0", Referer: "https://y.qq.com/" },
+        signal,
+        timeoutMs: 15000,
+        body: JSON.stringify({
+          comm: { uin: "0", authst: "", ct: 29 },
+          search: {
+            method: "DoSearchForQQMusicMobile", module: "music.search.SearchCgiService",
+            param: {
+              grp: 1, num_per_page: 1, page_num: 1, query: keyword,
+              remoteplace: "miniapp.1109523715", search_type: 0,
+              searchid: String(Math.floor(Math.random() * 10000000)),
+            },
+          },
+        }),
+        consume: async response => {
+          httpStatus = response.status
+          if (!response.ok) throw new Error(`QQ 音乐搜索失败：HTTP ${response.status}`)
+          return response.json()
+        },
+      }))
+      const search = record(data.search)
+      code = data.code
+      searchCode = search.code
+      if (code !== 0 || (searchCode !== undefined && searchCode !== 0)) throw new Error("QQ 音乐搜索服务返回错误。")
+      return search
+    } catch (error) {
+      signal?.throwIfAborted()
+      hostRuntime.logger?.debug?.(`[yui-chat] QQ 音乐搜索失败 (${attempt}/3)：HTTP=${httpStatus ?? "-"} code=${typeof code === "number" ? code : "-"} search.code=${typeof searchCode === "number" ? searchCode : "-"}`)
+      // 只重试未投递的搜索请求；无结果及非暂时性错误仍直接结束。
+      const retryable = httpStatus === undefined || httpStatus === 408 || httpStatus === 429 || httpStatus >= 500 || code === 2001 || searchCode === 2001
+      if (attempt >= 3 || !retryable) throw error
+      await delay(attempt * 1000, undefined, { signal })
+    }
+  }
+}
 
 export class MusicPlayTool {
   name = "music_play"
@@ -29,26 +76,7 @@ export class MusicPlayTool {
     const keyword = text(args.keyword)
     if (!keyword) throw new Error("请提供歌曲名或歌手关键词。")
     const signal = context.agent?.signal || context.signal
-    signal?.throwIfAborted()
-    const data = record(await fetchWithTimeout("https://u.y.qq.com/cgi-bin/musicu.fcg", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "User-Agent": "Mozilla/5.0", Referer: "https://y.qq.com/" },
-      signal,
-      timeoutMs: 15000,
-      body: JSON.stringify({
-        comm: { uin: "0", ct: 11, cv: 0, format: "json" },
-        search: {
-          method: "DoSearchForQQMusicMobile", module: "music.search.SearchCgiService",
-          param: { num_per_page: 1, page_num: 1, query: keyword, search_type: 0 },
-        },
-      }),
-      consume: async response => {
-        if (!response.ok) throw new Error(`QQ 音乐搜索失败：HTTP ${response.status}`)
-        return response.json()
-      },
-    }))
-    const search = record(data.search)
-    if (data.code !== 0 || (search.code !== undefined && search.code !== 0)) throw new Error("QQ 音乐搜索服务返回错误。")
+    const search = await searchMusic(keyword, signal)
     const body = record(record(search.data).body)
     const songs = record(body.song).list || body.item_song
     if (!Array.isArray(songs) || !songs.length) return { status: "failed", isError: true, content: `未找到歌曲：${keyword}`, retryAllowed: false }

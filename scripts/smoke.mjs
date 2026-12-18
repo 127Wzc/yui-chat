@@ -1716,8 +1716,13 @@ async function checkMusicPlay() {
   config.tools.policy.allowExternalNetwork = true
   config.tools.boundaryAccess.roles.user.allowedTools = ["music_play", "message_send"]
   const originalFetch = global.fetch
+  const originalDebug = global.logger.debug
+  const debugMessages = []
+  global.logger.debug = message => debugMessages.push(String(message))
   const sent = []
   let failAt = 0
+  let fetchCount = 0
+  const nextResponses = []
   let payload = { code: 0, search: { code: 0, data: { body: { song: { list: [
     { mid: "firstMID", title: "<em>第一首</em>", singer: [{name:"歌手"}], album: {mid:"albumMID"} },
     { mid: "secondMID", title: "第二首" },
@@ -1732,11 +1737,15 @@ async function checkMusicPlay() {
   global.fetch = async (url, options) => {
     assert.equal(String(url), "https://u.y.qq.com/cgi-bin/musicu.fcg")
     const request = JSON.parse(options.body)
+    fetchCount++
     assert.equal(request.search.param.query, "歌曲 歌手")
     assert.equal(request.search.param.num_per_page, 1)
-    assert.equal(request.comm.ct, 11)
+    assert.deepEqual(request.comm, { uin: "0", authst: "", ct: 29 })
+    assert.equal(request.search.param.grp, 1)
+    assert.equal(request.search.param.remoteplace, "miniapp.1109523715")
+    assert.match(request.search.param.searchid, /^\d{1,7}$/)
     assert(options.signal instanceof AbortSignal)
-    return new Response(JSON.stringify(payload), {status:200})
+    return nextResponses.shift() || new Response(JSON.stringify(payload), {status:200})
   }
   try {
     let successfulDispatches = 0
@@ -1749,6 +1758,27 @@ async function checkMusicPlay() {
     assert(JSON.stringify(sent[0]).includes('"type":"music"') && JSON.stringify(sent[0]).includes("第一首"))
     assert(!JSON.stringify(sent[0]).includes("secondMID") && !JSON.stringify(sent[0]).includes('"type":"record"'))
     assert(JSON.stringify(sent[1]).includes("record") && JSON.stringify(sent[1]).includes("firstMID") && !JSON.stringify(sent[1]).includes('"type":"music"'))
+    sent.length = 0
+    const unavailable = { code: 0, search: { code: 2001 } }
+    const unavailableResponse = () => new Response(JSON.stringify(unavailable), {status:200})
+    const beforeRetry = fetchCount
+    nextResponses.push(unavailableResponse(), new Response(null, {status:503}))
+    result = await toolRegistry.execute("music_play", {keyword:"歌曲 歌手"}, context)
+    assert.equal(fetchCount - beforeRetry, 3, "only the search phase should retry transient failures")
+    assert.equal(result.status, "success")
+    assert.equal(sent.length, 2, "search retries must not duplicate card or audio delivery")
+    assert(debugMessages.some(message => /HTTP=200 code=0 search\.code=2001/.test(message)))
+    assert(debugMessages.some(message => /HTTP=503/.test(message)))
+    sent.length = 0
+    const beforeExhaustion = fetchCount
+    nextResponses.push(unavailableResponse(), unavailableResponse(), unavailableResponse())
+    let retryDispatches = 0
+    await assert.rejects(toolRegistry.execute("music_play", {keyword:"歌曲 歌手"}, {
+      ...context, execution: { markDispatched: () => { retryDispatches++ } },
+    }), /搜索服务返回错误/)
+    assert.equal(fetchCount - beforeExhaustion, 3, "music search must stop after three total attempts")
+    assert.equal(retryDispatches, 0)
+    assert.equal(sent.length, 0)
     const { chatService } = await import("../output/runtime/core/chat/chat-service.js")
     const { adapterRegistry } = await import("../output/runtime/models/adapters/registry.js")
     const mock = adapterRegistry.get("mock")
@@ -1801,11 +1831,15 @@ async function checkMusicPlay() {
     assert.equal(result.sentCount, 0)
     failAt = 0
     payload = {code:0,search:{data:{body:{item_song:[]}}}}
+    const beforeNoResult = fetchCount
     result = await toolRegistry.execute("music_play", {keyword:"歌曲 歌手"}, context)
     assert.equal(result.isError, true)
     assert.equal(sent.length, 0)
+    assert.equal(fetchCount - beforeNoResult, 1, "empty results are not retried")
     payload = {code:0,search:{code:1}}
+    const beforeBusinessError = fetchCount
     await assert.rejects(toolRegistry.execute("music_play", {keyword:"歌曲 歌手"}, context), /搜索服务返回错误/)
+    assert.equal(fetchCount - beforeBusinessError, 1, "other business errors are not retried")
     let dispatched = 0
     await assert.rejects(toolRegistry.execute("music_play", {keyword:"歌曲 歌手"}, {
       ...context, execution: { markDispatched: () => { dispatched++ } },
@@ -1850,6 +1884,7 @@ async function checkMusicPlay() {
     await assert.rejects(toolRegistry.execute("music_play", {keyword:"歌曲 歌手"}, context), /未启用/)
   } finally {
     global.fetch = originalFetch
+    global.logger.debug = originalDebug
   }
 }
 
