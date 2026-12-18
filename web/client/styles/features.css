@@ -1552,24 +1552,49 @@
 .permission-overview { display: grid; gap: 14px; min-width: 0; container-type: inline-size; }
 .permission-context-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 12px; align-items: end; }
 .permission-comparison-head, .permission-comparison-row { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(4, minmax(0, 1fr)); gap: 10px; align-items: center; padding: 14px 12px; }
-.permission-comparison-head { color: var(--muted-foreground); background: var(--muted); font-size: 12px; }
-.permission-comparison-head > span:not(:first-child) { text-align: center; }
-.permission-comparison-head:has(> span:nth-child(2):last-child), .permission-comparison-row.single-role { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.permission-comparison-head { color: var(--muted-foreground); background: var(--muted); font-size: 12px; border-radius: var(--radius); padding-block: 8px; }
+.permission-comparison-head:has(> button:nth-child(2):last-child), .permission-comparison-row.single-role { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .permission-comparison-row { border-bottom: 1px solid var(--border); }
 .permission-comparison-copy { min-width: 0; overflow-wrap: anywhere; }
 .permission-comparison-copy small { display: block; color: var(--muted-foreground); margin: 4px 0; }
-.permission-decision { border: 0; border-radius: var(--radius-sm); background: transparent; padding: 9px 4px; color: var(--muted-foreground); cursor: pointer; min-width: 0; overflow-wrap: anywhere; }
-.permission-decision.allowed { color: var(--good); }
-.permission-decision:hover { background: var(--muted); }
+.permission-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; color: var(--muted-foreground); font-size: 11px; }
+.permission-decision { min-width: 0; text-align: center; color: var(--muted-foreground); overflow-wrap: anywhere; }
+.permission-decision.allowed { color: color-mix(in srgb, var(--good) 76%, var(--foreground)); }
 .permission-decision small { display: block; color: var(--muted-foreground); margin-top: 4px; }
+.permission-setting {
+  display: grid;
+  grid-template-columns: 1fr 56px 22px;
+  align-items: center;
+  width: min(100%, 124px);
+  margin-inline: auto;
+}
+.permission-inline-select {
+  grid-area: 1 / 1 / 2 / -1;
+  appearance: none;
+  min-width: 0;
+  text-align: start;
+  background: var(--muted);
+  border-color: transparent;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.permission-setting[data-rule="allow"] select { background: var(--warn-weak); }
+.permission-decision.allowed [data-rule="allow"] select { background: var(--good-weak); }
+.permission-setting[data-rule="deny"] select { background: var(--bad-weak); color: color-mix(in srgb, var(--bad) 78%, var(--foreground)); }
+.permission-inline-select:enabled:hover { border-color: var(--input); }
+.permission-inline-select:disabled { cursor: not-allowed; }
+.permission-setting:has(:disabled) { opacity: .65; }
+.permission-outcome {
+  grid-area: 1 / 2;
+  pointer-events: none;
+  border-inline-start: 1px solid color-mix(in srgb, var(--foreground) 12%, transparent);
+  font-size: 11px;
+  line-height: 1.2;
+}
+.permission-setting > .icon { grid-area: 1 / 3; pointer-events: none; color: var(--muted-foreground); }
 .permission-mobile-role { display: none; }
 .permission-comparison-items + .pager { padding: 12px; }
-@container (max-width: 650px) {
-  .permission-context-fields { grid-template-columns: minmax(0, 1fr); }
-  .permission-comparison-row, .permission-comparison-row.single-role { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .permission-comparison-copy { grid-column: 1 / -1; }
-  .permission-mobile-role { display: block; font-size: 11px; color: var(--muted-foreground); }
-}
 .permission-overview-options { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .permission-boundary-status { font-size: 11px; color: var(--muted-foreground); }
 .permission-boundary-status.active { color: var(--good); }
@@ -1578,12 +1603,17 @@
 .permission-role-column:hover { background: var(--background); }
 .permission-role-column > span { display: inline-flex; align-items: center; gap: 5px; }
 .permission-role-column small { display: block; font-size: 10px; color: var(--muted-foreground); margin-top: 4px; }
-.permission-comparison-head:has(> button:nth-child(2):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@container (max-width: 650px) {
+@container (max-width: 760px) {
+  .permission-context-fields { grid-template-columns: minmax(0, 1fr); }
+  .permission-comparison-head, .permission-comparison-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .permission-comparison-copy, .permission-comparison-row.single-role .permission-decision { grid-column: 1 / -1; }
+  .permission-mobile-role { display: block; margin-bottom: 4px; font-size: 11px; color: var(--muted-foreground); }
   .permission-overview-options { gap: 8px; }
-  .permission-comparison-head { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; }
   .permission-comparison-head > span:first-child { display: none; }
-  .permission-role-column { flex: 1 1 100px; }
+  .permission-role-column:only-of-type { grid-column: 1 / -1; }
+}
+@container (max-width: 280px) {
+  .permission-comparison-row { grid-template-columns: minmax(0, 1fr); }
 }
 .permission-edit-layout { display: grid; gap: 16px; min-width: 0; }
 .permission-edit-tabs { display: flex; flex-wrap: wrap; }
@@ -1598,9 +1628,6 @@
   .permission-edit-item { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .permission-edit-layout .permission-role-switcher { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-
-.permission-inline-select { display: block; margin: 0 auto 6px; width: min(100%, 110px); min-height: 32px; cursor: pointer; }
-.permission-decision:has(.permission-inline-select) { cursor: default; text-align: center; }
 
 .command-maintenance-settings { min-height: 0; flex: 1; overflow: auto; }
 .knowledge-document-card.is-muted { color: var(--muted-foreground); background: var(--muted); filter: grayscale(1); }

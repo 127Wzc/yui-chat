@@ -95,19 +95,20 @@ pnpm i
 ## 架构概览
 
 ```mermaid
-flowchart LR
-    Chat["Yunzai 消息 / 命令"] --> Pipeline["对话流程<br/>访问控制 · 上下文 · 工具循环"]
+flowchart TB
+    Chat["Yunzai 对话入口"] -->|访问检查| Pipeline["对话编排与工具循环"]
     Web["Vue 管理台"] --> API["鉴权 API / WebSocket"]
     API -->|对话测试| Pipeline
     API -->|配置与管理| Services["配置 / 记忆 / 知识 / 扩展"]
     Services -->|上下文与能力| Pipeline
     Pipeline --> Models["任务选模 / 协议适配"]
-    Pipeline --> Tools["工具 Registry<br/>内置 / Custom / MCP"]
-    Pipeline --> Delivery["文本 / 图片 / 语音投递"]
-    Services --> Storage["SQLite / 文件存储"]
+    Pipeline --> Tools["工具注册与执行"]
+    Pipeline --> Delivery["宿主回复 / Web 结果"]
+    Pipeline -->|会话历史| Storage["SQLite / 文件存储"]
+    Services --> Storage
 ```
 
-入口共用对话与权限逻辑，模型协议、工具执行和数据存储各自独立。详见 [模块边界与对话流程](docs/architecture.md)。
+宿主和 Web 各自验证身份，共用对话编排。开发时从[模块边界](docs/architecture.md#模块边界)和[一次对话的时序](docs/architecture.md#对话与上下文)入手，再按需查看[记忆召回](docs/memory.md#召回与资料引用)、[工具注册与发现](docs/tool-authoring-guide.md#注册与发现)和[模型路由与故障回退](docs/architecture.md#模型路由与故障回退)。
 
 ## 文档
 

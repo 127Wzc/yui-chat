@@ -507,8 +507,10 @@ try {
   const { createSSRApp, h, ref } = await import('vue')
   const { renderToString } = await import('vue/server-renderer')
   const { compile } = await import('vue')
-  const { store } = await import('../output/runtime/web/client/app/store/store.js')
-  const { setDirtyScope, setTab, discardPendingNavigation } = await import('../output/runtime/web/client/app/store/store.js')
+  // 使用构建产物引用的同一版本，避免测试和组件各自持有一份 store。
+  const overviewUrl = new URL('../output/runtime/web/client/features/tools/permission-overview.js', import.meta.url)
+  const storeImport = (await fs.readFile(overviewUrl, 'utf8')).match(/from "([^"]*store\/store\.js[^"]*)"/)[1]
+  const { store, setDirtyScope, setTab, discardPendingNavigation } = await import(new URL(storeImport, overviewUrl))
   global.history = {replaceState(){}}
   store.activeTab = 'tools'
   setDirtyScope('tool-permissions',true)
@@ -533,7 +535,7 @@ try {
   assert(html.includes('工具需要主人'))
   assert(html.includes('单独设置 2 个工具'))
   assert(html.includes('普通用户') && html.includes('管理员') && html.includes('群主') && html.includes('主人'))
-  const { PermissionOverview } = await import('../output/runtime/web/client/features/tools/permission-overview.js')
+  const { PermissionOverview } = await import(overviewUrl)
   const { components } = await import('../output/runtime/web/client/ui/components.js')
   function createUiView(render) {
     const app = createSSRApp({ render })
@@ -546,6 +548,8 @@ try {
   for (const label of ['权限总览', '权限查询', '用户单独权限', '推荐方案']) assert(permissionsHtml.includes(label))
   const queryHtml = await renderToString(createUiView(() => h(PermissionOverview, {mode:"query"})))
   assert(queryHtml.includes("查询权限") && !queryHtml.includes("permission-inline-select"))
+  store.config.tools.boundaryAccess.roles.user = { allowedTools: ['two'], deniedTools: [] }
+  matrix.value.rows[1].tool.common.defaultRoleLabel = '默认仅主人'
   const overviewView = createUiView(() => h(PermissionOverview))
   overviewView.provide('capabilityAccessMatrix', matrix)
   overviewView.provide('capabilityAccessSaving', ref(false))
@@ -554,6 +558,8 @@ try {
   assert(!overviewHtml.includes('查询权限') && overviewHtml.includes('one') && overviewHtml.includes('two'))
   assert(overviewHtml.includes('工具需要主人') && overviewHtml.includes('只看角色差异'))
   assert(overviewHtml.includes('permission-inline-select') && !overviewHtml.includes('保存此项'), 'matrix edits inline without a save drawer')
+  assert.equal(overviewHtml.split('默认仅主人').length - 1, 1, 'show the default policy once per capability')
+  assert.match(overviewHtml, /<select[^>]*value="allow"[^>]*aria-label="two · 普通用户权限"[^>]*aria-description="当前不可用"/, 'a role grant may still be unavailable')
   assert(overviewHtml.includes('permission-role-column') && overviewHtml.includes('aria-pressed="false"'))
   assert(!overviewHtml.includes('type="checkbox"'), 'difference filtering uses a compact button')
   // Exercise inline selection against success/failure responses without opening a confirmation dialog.

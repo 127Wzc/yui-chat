@@ -101,14 +101,33 @@ export const PermissionOverview = {
         <div class="permission-comparison-head"><span>能力 / 风险</span><button v-for="role in roles" :key="role.value" class="permission-role-column" :title="'配置' + role.label + '的默认权限'" @click="$emit('open-role', role.value)"><span><span class="role-dot role-identity" :data-role="role.value"></span>{{ role.label }} <Icon name="sliders" :size="12" /></span><small>{{ matrix.rows.filter(row => row.decisions?.[role.value]?.allowed).length }} / {{ matrix.rows.length }} 项可用</small></button></div>
         <PagedList :rows="rows" :page-size="10" label="能力" empty="没有匹配的权限结果。" list-class="permission-comparison-items" v-slot="{ item }">
           <div class="permission-comparison-row" :class="{ 'single-role': roles.length === 1 }">
-            <div class="permission-comparison-copy"><strong>{{ toolDisplayName(item.tool) }}</strong><small>{{ sourceLabel(toolSource(item.tool)) }} · {{ item.tool.name }}</small><CapabilityRisk :tool="item.tool" /><span v-if="!item.tool.enabled" class="badge">未启用</span></div>
-            <div v-for="role in roles" :key="role.value" class="permission-decision" :class="{ allowed: item.decisions?.[role.value]?.allowed }" :title="String(item.decisions?.[role.value]?.reason || '符合当前规则')">
-              <SelectInput v-if="mode === 'overview'" class="permission-inline-select" :aria-label="toolDisplayName(item.tool) + ' · ' + role.label + '权限'" :model-value="savedOverride(item.tool.name, role.value)" :disabled="saving || editingBlocked" @change="changeItem(item, role.value, $event)"
-                :options="[{ value: 'default', label: '默认' }, { value: 'allow', label: '允许' }, { value: 'deny', label: '禁止' }]" />
-              <small v-if="pending === item.tool.name + ':' + role.value">保存中…</small>
-              <span class="permission-mobile-role">{{ role.label }}</span><span>{{ item.decisions?.[role.value]?.allowed ? '✓ 可用' : '○ 不可用' }}{{ savedOverride(item.tool.name, role.value) !== 'default' ? ' ·' : '' }}</span>
-              <small>{{ savedOverride(item.tool.name, role.value) === 'allow' ? '角色允许' : savedOverride(item.tool.name, role.value) === 'deny' ? '角色禁止' : item.tool.common?.defaultRoleLabel || '未单独设置' }}</small>
-              <small v-if="mode === 'query'">{{ item.decisions?.[role.value]?.reason }}</small>
+            <div class="permission-comparison-copy">
+              <strong>{{ toolDisplayName(item.tool) }}</strong>
+              <small>{{ sourceLabel(toolSource(item.tool)) }} · {{ item.tool.name }}</small>
+              <div class="permission-meta">
+                <CapabilityRisk :tool="item.tool" /><span v-if="!item.tool.enabled" class="badge">未启用</span>
+                <span v-if="mode === 'overview'">{{ item.tool.common?.defaultRoleLabel }}</span>
+              </div>
+            </div>
+            <div v-for="role in roles" :key="role.value" class="permission-decision" :class="{ allowed: item.decisions?.[role.value]?.allowed }" :title="item.decisions?.[role.value]?.reason">
+              <span class="permission-mobile-role">{{ role.label }}</span>
+              <div v-if="mode === 'overview'" class="permission-setting" :data-rule="savedOverride(item.tool.name, role.value)">
+                <SelectInput class="permission-inline-select"
+                  :aria-label="toolDisplayName(item.tool) + ' · ' + role.label + '权限'"
+                  :aria-description="item.decisions?.[role.value]?.allowed ? '当前可用' : '当前不可用'"
+                  :model-value="savedOverride(item.tool.name, role.value)" :disabled="saving || editingBlocked"
+                  :options="[{ value: 'default', label: '默认' }, { value: 'allow', label: '允许' }, { value: 'deny', label: '禁止' }]"
+                  @change="changeItem(item, role.value, $event)" />
+                <span class="permission-outcome" aria-hidden="true">
+                  {{ pending === item.tool.name + ':' + role.value ? '保存中' : item.decisions?.[role.value]?.allowed ? '可用' : '不可用' }}
+                </span>
+                <Icon name="chevron-down" :size="13" />
+              </div>
+              <template v-else>
+                <span>{{ item.decisions?.[role.value]?.allowed ? '✓ 可用' : '○ 不可用' }}</span>
+                <small>{{ savedOverride(item.tool.name, role.value) === 'allow' ? '角色允许' : savedOverride(item.tool.name, role.value) === 'deny' ? '角色禁止' : item.tool.common?.defaultRoleLabel || '未单独设置' }}</small>
+                <small>{{ item.decisions?.[role.value]?.reason }}</small>
+              </template>
             </div>
           </div>
         </PagedList>

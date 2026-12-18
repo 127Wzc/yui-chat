@@ -1,16 +1,6 @@
 # AI Tool 创建与集成指南
 
-工具的公共契约与执行入口：
-
-- 公共类型：`tools/support/tool-contract.ts`
-- 归一化与参数校验：`tools/support/contract.ts`
-- 注册与调用边界：`tools/support/registry.ts`
-- 单次请求的 Agent Loop：`core/chat/agent-turn-state.ts`、`core/chat/model-step-executor.ts`
-- 次数、重试与副作用账本：`tools/support/execution-runtime.ts`
-- 模型结构化终止状态：`models/protocol/types.ts`、`models/protocol/normalize.ts`
-- Chat/Responses 工具转换：`models/adapters/openai/{chat,responses}/`
-- 结构化消息和工具结果：`core/message-chain/types.ts`
-- 内置工具目录：`tools/builtins/index.ts`
+[工具契约](../tools/support/tool-contract.ts) 定义参数和执行上下文，[契约校验](../tools/support/contract.ts) 负责归一化与参数检查。消息和投递结构见 [MessageChain](../core/message-chain/types.ts)，完整请求时序见[对话与上下文](architecture.md#对话与上下文)。
 
 ## 1. 先确定工具形态
 
@@ -21,7 +11,28 @@
 | 能力已由外部 MCP 服务提供 | MCP Tool | MCP 配置，不复制一份本地实现 |
 | 只需要给模型提供方法和规则，不执行代码 | Skill | `skills/`，不要伪装成 Tool |
 
-不要绕过 `toolRegistry` 直接调用工具实例。不要为新工具保留旧名称别名；只有已经存在外部导入时才考虑兼容转发。
+### 注册与发现
+
+[注册表](../tools/support/registry.ts) 初始化时依次载入[内置工具](../tools/builtins/index.ts)、Custom 和 MCP。同名工具保留先注册的定义并记录冲突。新工具不保留旧名别名，兼容转发仅用于已有外部导入。Custom 随包启停，无需加入 `tools.enabledTools`。MCP 工具版本变化时仅替换 MCP 来源。Skill 刷新后由人格链注入提示词，不参与工具调用。
+
+```mermaid
+flowchart TB
+    Sources["内置 / Custom / MCP"] --> Registry["注册、归一化与重名检查"]
+    Registry --> Allowed["按启停、身份和模型策略筛选"]
+    Allowed -->|本地选择| Select["按相关性和预算选取定义"]
+    Allowed -->|原生发现| Native["Responses 延迟加载"]
+    Select --> Model["模型决策"]
+    Native --> Model
+    Model -->|请求本地工具| Guard["检查额度、重复调用和副作用"]
+    Guard -->|允许| Execute["Registry 复核权限与参数后执行"]
+    Guard -->|拦截| Result["配对的工具结果"]
+    Execute --> Result
+    Result -->|需要续答| Model
+```
+
+- **定义如何进入请求**　[单渠道执行器](../core/chat/model-step-executor.ts) 先取得允许的候选。启用本地筛选时按相关性、数量和定义预算选取，再合并允许的固定工具（如 `message_send`）与动态加载项。因此筛选上限只约束初选集合。
+- **首轮未展示的工具**　启用本地 [tool_search](../tools/builtins/discovery.ts) 时，搜索返回摘要，默认通过 `metadata.loadTools` 把匹配名称交给下一轮。完整定义从本次候选中取，搜索不能扩大权限。原生发现由供应商处理，具体见 [Responses 工具来源](responses-api.md#工具来源)。
+- **调用如何执行**　[工具轮次执行器](../core/chat/tool-round-executor.ts) 先检查整批调用。仅当每项都获准执行或改写、均为只读且 `parallelSafe` 时才并行，否则串行。结果按请求顺序与调用 ID 配对。每次实际调用仍经 `toolRegistry.execute`，禁止直接调用工具实例。
 
 ## 2. 最小工具结构
 
@@ -167,7 +178,7 @@ parameters = {
 
 管理台表单、批量覆盖与保存交互见[工具执行配置](operations.md#工具执行配置)。
 
-全局工具设置提供后台队列默认值，默认每队列并发 4、等待 50、完成状态保留 24 小时，不表示插件总并发上限；生图仍使用按图片模型隔离的专属队列（默认并发 1、等待 3）。前台查询只有同轮全部工具为只读且允许并行时才并行。Custom 编辑器保留源码默认声明和高级执行 JSON，日常运行调整使用工具行配置；没有 `action` 参数时不显示源码的按 action 覆盖。
+全局工具设置提供后台队列默认值，默认每队列并发 4、等待 50、完成状态保留 24 小时，不表示插件总并发上限；生图仍使用按图片模型隔离的专属队列（默认并发 1、等待 3）。Custom 编辑器保留源码默认声明和高级执行 JSON，日常运行调整使用工具行配置；没有 `action` 参数时不显示源码的按 action 覆盖。
 
 静默后台复用有界队列，`timeoutMs` 从入队开始计时，排队过期后不执行。网络请求必须传递 `context.agent.signal`；忽略取消信号的自定义代码无法被强制终止，但超时后运行时不会再投递其媒体计划。队列满、失败和超时不主动发提示、不重新执行工具，也不要求模型补救；执行状态保留在下文的会话与日志记录中。它不会随正常对话结束而取消，也不在重启后恢复。实际执行及媒体发送前重新校验启用状态和权限。
 
@@ -332,25 +343,24 @@ return {
 
 ### 7.1 单 Turn Agent Loop 与终止状态
 
-一次用户消息只创建一个 `AgentTurnState`。模型调用、工具调用和最后回复都属于这一个 Turn；工具轮次只是 Turn 内部循环，不会各自产生总结回复。
+[模型步骤](../core/chat/model-step-executor.ts) 每次尝试一个渠道时创建一份 `AgentTurnState`。同一尝试中的多轮工具调用共用状态，模型正常收尾时直接采用其正文。切换渠道的边界见[模型路由与故障回退](architecture.md#模型路由与故障回退)。
 
 ```mermaid
-flowchart TD
-  U[用户消息] --> M[model_decision<br/>模型决策]
-  M -->|stopReason = tool_calls| T[tool_execution<br/>执行本轮工具]
-  T --> R[追加 assistant tool_calls<br/>和结构化 tool results]
-  R --> M
-  M -->|end_turn 且有文本| C[completed<br/>复用为唯一最终回复]
-  M -->|end_turn 且允许静默| S[completed_silent]
-  M -->|空文本且必须回复| F[finalizing<br/>一次性无工具收束]
-  M -->|达到工具轮次上限| F
-  M -->|max_tokens| X[保留已有文本并附截断说明<br/>丢弃工具块，不再请求模型]
-  X --> C
-  F -->|有文本| C
-  F -->|仍为空或失败| S
+flowchart TB
+    M["模型决策"] -->|完整工具调用且有额度| T["执行工具并追加配对结果"]
+    T -->|仍需处理| M
+    T -->|最终正文已送达且无待办| D["结束，跳过重复投递"]
+    T -->|无需续答| S["结束，不追加正文"]
+    M -->|正常正文| C["返回正文"]
+    M -->|允许静默| S
+    M -->|截断或异常终态| X["丢弃工具块，返回已有文字或说明"]
+    M -->|达到轮次上限或工具后缺少必要回复| F["一次无工具收束"]
+    T -->|触发保护且需要回复| F
+    F -->|有正文| C
+    F -->|仍为空或失败| E["结束循环，由请求层处理空结果"]
 ```
 
-模型适配器必须把供应商状态归一化为以下 `stopReason`：
+[协议层](../models/protocol/normalize.ts) 将供应商状态统一为 [ModelStopReason](../models/protocol/types.ts)，执行器读取 `stopReason` 决定是否继续。
 
 | 状态 | 含义 | Turn 行为 |
 | --- | --- | --- |
@@ -361,12 +371,7 @@ flowchart TD
 | `refusal`、`error` | 拒绝或错误 | 作为终态直接返回已有文本或稳定的本地说明，不再次请求模型。 |
 | `unknown` | 无法识别 | 不执行同时返回的工具块；有正常文本时仍可展示，但保留状态供日志诊断。 |
 
-状态职责分为两层：
-
-- `AgentTurnState` 只管理 `model_decision → tool_execution → finalizing/completed`、是否必须最终回复，以及最多一次空回复恢复。
-- `execution-runtime` 只管理工具调用上限、操作额度、去重、重试、副作用和不确定结果；它不决定人格回复。
-- 工具返回模型后，运行时注入一条很短的循环指令：未完成就继续调用工具，完成就输出唯一自然回复。模型正常收尾时直接复用该文本，因此常规路径不会增加额外模型请求。
-- `continueConversation` 是 Turn 级锁存值。同轮或后续轮只要出现一个 `true`，最终必须有一条自然回复；`false` 不能覆盖它。只有模型最终返回空文本或 `<EMPTY>` 才允许一次无工具恢复，恢复后不再循环。
+[回合状态](../core/chat/agent-turn-state.ts) 记录是否需要最终回复、是否已经投递以及收束原因。工具要求 `continueConversation: true` 后，后续的 `false` 不能取消续答。需要续答而模型返回空文本或 `<EMPTY>` 时，最多进行一次无工具恢复。[执行账本](../tools/support/execution-runtime.ts) 独立管理次数、重试、去重和副作用，避免把模型的结束判断当作工具成功回执。
 
 检索结果直接回传模型，沿用正常工具循环：需要后续操作时继续发现并调用已授权工具，只需回答资料时正常输出文字，不强制调用 `message_send`。检索、发现、纠正和执行共用普通轮次与调用额度；预算耗尽后按原流程收束，不增加发送专用轮次。显式发送和自动媒体投递仍通过 Registry 的 `message_send`；来源附加计划仅随实际工具投递使用，不为单独发送来源强制追加调用。工具定义和检索正文均不构成操作授权。
 
