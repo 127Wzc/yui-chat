@@ -172,7 +172,6 @@ export class HostCommandBridge {
 
   private assertLiveCommand(loader: NativeCommandLoader, event: Row, command: string, config: Row): string {
     if (!Array.isArray(loader.priority) || typeof loader.deal !== "function" || typeof loader.dealText !== "function" || typeof loader.filtEvent !== "function" || !loader.groupCD || !loader.singleCD || !loader.msgThrottle) throw new Error("当前宿主不支持安全的原生指令分发。")
-    if (loader.priority.some(entry => /(?:^|[/\\])chatgpt-plugin(?:[/\\]|$)/.test(entry.key))) throw new Error("当前宿主仍加载旧插件，不能安全分发此指令。")
     let text = loader.dealText(command)
     // 与 Loader 的群别名处理顺序一致；原消息真实 @机器人时不会剥离别名。
     const mentionsBot = Array.isArray(event.message) && event.message.some(part => row(part).type === "at" && String(row(part).qq) === String(event.self_id))

@@ -1,6 +1,6 @@
 # Yui Chat 维护指南
 
-适用范围：`plugins/yui-chat/`。先读 [README.md](README.md) 和 [docs/architecture.md](docs/architecture.md)；不得改动插件外部，也不得导入或执行旧 `chatgpt-plugin` 的业务代码。
+适用范围：`plugins/yui-chat/`。先读 [README.md](README.md) 和 [docs/architecture.md](docs/architecture.md)，不得改动插件外部。
 
 ## 工作方式
 
@@ -55,6 +55,7 @@
 
 ### 工具、运行时与输出
 
+- `command_execute` 通过 TRSS 原生 Loader 分发宿主指令，不得导入或直接调用其他插件的业务代码。
 - 子代理默认关闭；不得绕过派发数、深度、全局并发、总时长、每轮工具调用和任务 token 上限。新增网络工具接收 `context.agent.signal` 或设置更短超时。
 - 新工具必须经 `toolRegistry`，声明 `category`、`risk`、`tags`、`policy`；不得直接调用工具实例。高风险动作保持最小权限。
 - Custom 跨插件资源只能经已声明的 `frameworkResources`，不得拼绝对路径。

@@ -431,8 +431,13 @@ try {
   await assert.rejects(execute(nativeFailure, "#椰奶状态"), /native dispatch failed/)
   loader.deal = originalDeal
   assert.equal((await execute(nativeFailure, "＃椰奶状态")).status, "skipped", "ambiguous dispatches cannot be retried with an equivalent spelling")
-  loader.priority.push({ key: "chatgpt-plugin/legacy.js", plugin: {}, class: class { constructor() { throw new Error("must never instantiate") } } })
-  await assert.rejects(execute(incoming(), "#椰奶状态"), /旧插件/)
+  // 仅模拟旧插件的注册项，验证共存及命中时均按原生规则分发。
+  loader.priority.push({ key: "chatgpt-plugin", plugin: { event: "message", rule: [{ reg: /^#共存测试$/, fnc: "query" }] }, class: FixtureCommand })
+  const beforeCoexistence = hits.length
+  for (const command of ["#椰奶状态", "#共存测试"]) {
+    assert.equal((await execute(incoming(), command)).content.replied, true)
+  }
+  assert.deepEqual(hits.slice(beforeCoexistence), ["#椰奶状态", "#共存测试"])
   loader.priority.pop()
   // 真实知识导入、工具循环与 TRSS Loader 共用临时数据库；回复模型由离线夹具提供。
   const { createBuiltinTools } = await import("../output/runtime/tools/builtins/index.js")
