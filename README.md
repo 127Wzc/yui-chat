@@ -33,9 +33,17 @@
 
 ![记忆管理](docs/screenshots/runtime-memory.png)
 
+### 动作中心
+
+![动作中心](docs/screenshots/runtime-actions.jpg)
+
 ### AI 能力
 
 ![AI 能力](docs/screenshots/runtime-tools.jpg)
+
+### 使用权限
+
+![使用权限](docs/screenshots/runtime-permissions.jpg)
 
 </details>
 
